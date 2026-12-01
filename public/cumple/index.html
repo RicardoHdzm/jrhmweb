@@ -20,18 +20,18 @@
 
 <!-- Las dos fuentes de pixel se precargan: ambas se usan arriba del pliegue y,
      sin esto, el navegador no las descubre hasta parsear el CSS de la página. -->
-<link rel="preload" href="/fonts/dotgothic16-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/pixelify-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
 
 <style>
 /* FONTS:START — subconjunto latino, servido desde el propio dominio igual que
    el resto del sitio: ni googleapis ni gstatic. */
 @font-face {
-  font-family: 'DotGothic16';
+  font-family: 'Pixelify Sans';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 400 700;
   font-display: swap;
-  src: url('/fonts/dotgothic16-latin.woff2') format('woff2');
+  src: url('/fonts/pixelify-sans-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
@@ -55,13 +55,13 @@
   --line:rgba(255,255,255,.26);
   --gut: max(18px, env(safe-area-inset-left, 0px));
   --gut-r: max(18px, env(safe-area-inset-right, 0px));
-  --dot:'DotGothic16','Courier New',monospace;
+  --txt:'Pixelify Sans','Courier New',monospace;
   --pix:'Press Start 2P','Courier New',monospace;
   color-scheme: dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);overflow-x:hidden;font-family:var(--dot);
+body{background:var(--bg);color:var(--ink);overflow-x:hidden;font-family:var(--txt);
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 h1,h2,h3{margin:0;text-wrap:balance}
 p,dl,dd{margin:0}
@@ -95,8 +95,8 @@ img{max-width:100%}
 .deco:nth-of-type(3n){animation-duration:5s;animation-delay:-2.4s}
 @media (max-width:760px){ .deco.hide-sm{display:none} }
 
-/* ---------- tipografía de matriz de puntos ---------- */
-.led{font-family:var(--dot);line-height:.95;color:transparent;
+/* ---------- máscara de puntos del titular ---------- */
+.led{font-family:var(--txt);line-height:.95;color:transparent;
   -webkit-background-clip:text;background-clip:text;
   background-image:radial-gradient(circle,var(--hot) 38%,transparent 41%);
   background-size:4px 4px;
@@ -120,10 +120,10 @@ img{max-width:100%}
 .hero{text-align:center;padding-top:24px}
 .eyebrow{font-family:var(--pix);font-size:clamp(.42rem,2vw,.6rem);letter-spacing:.2em;line-height:2.2;
   color:var(--dim)}
-.name{font-size:clamp(3.4rem,20vw,9rem);margin-top:10px;word-break:break-word}
+.name{font-size:clamp(3.4rem,20vw,9rem);font-weight:700;margin-top:10px;word-break:break-word}
 /* El nombre lleva la máscara de puntos; esta línea no: a este cuerpo los puntos
    se comen los trazos y cuesta leerla. */
-.age{font-size:clamp(1.35rem,5.6vw,2.4rem);margin-top:14px;letter-spacing:.08em;color:var(--hot);
+.age{font-size:clamp(1.35rem,5.6vw,2.4rem);font-weight:700;margin-top:14px;letter-spacing:.08em;color:var(--hot);
   text-shadow:0 0 10px rgba(255,255,255,.45),0 0 30px rgba(255,255,255,.18)}
 .when{font-size:clamp(1rem,3.8vw,1.42rem);letter-spacing:.05em;margin-top:16px;
   text-shadow:0 0 14px rgba(255,255,255,.18);line-height:1.6}
@@ -237,7 +237,7 @@ img{max-width:100%}
 .f-row{display:grid;gap:7px;min-width:0}
 .f-row label{font-family:var(--pix);font-size:.44rem;letter-spacing:.13em;color:var(--dim)}
 .f-row input,.f-row select,.f-row textarea{width:100%;min-width:0;background:rgba(6,6,6,.9);
-  border:1px solid var(--line);color:var(--ink);font-family:var(--dot);font-size:1.12rem;
+  border:1px solid var(--line);color:var(--ink);font-family:var(--txt);font-size:1.12rem;
   padding:12px;border-radius:0}
 .f-row textarea{resize:vertical;line-height:1.5}
 .f-row input:focus,.f-row select:focus,.f-row textarea:focus{outline:none;border-color:var(--hot);
@@ -253,7 +253,7 @@ img{max-width:100%}
 .cta:focus-visible,.copy:focus-visible,.snd-btn:focus-visible{outline:2px solid #fff;outline-offset:4px}
 /* Los errores del Worker vienen con acentos, y Press Start 2P dibuja las
    mayúsculas acentuadas como minúsculas: este texto va en la otra fuente. */
-.f-status{font-family:var(--dot);font-size:1.04rem;letter-spacing:.03em;line-height:1.7;
+.f-status{font-family:var(--txt);font-size:1.04rem;letter-spacing:.03em;line-height:1.7;
   min-height:1.7em;text-align:center;color:var(--dim)}
 .f-status.bad{color:#ff8f8f}
 .f-status.ok{color:var(--hot)}
