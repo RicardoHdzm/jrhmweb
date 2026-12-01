@@ -19,3 +19,9 @@
 
 /favicon.gif
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# Los logos de la invitación: mismo criterio que /assets/*. Pueden cambiar de
+# contenido con el mismo nombre, así que un día de caché y, pasado ese tiempo,
+# se sirve la copia vieja mientras se descarga la nueva en segundo plano.
+/cumple/img/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
