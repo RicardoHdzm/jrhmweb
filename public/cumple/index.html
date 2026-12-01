@@ -154,7 +154,8 @@ img{max-width:100%}
   border-block:1px solid var(--line);background:rgba(8,8,8,.7)}
 .parade-track{display:flex;gap:30px;width:max-content;align-items:flex-end;
   animation:march 26s linear infinite}
-.parade-track span{width:40px;display:block;flex:0 0 auto}
+.parade-track span{width:40px;display:grid;place-items:center;flex:0 0 auto}
+.parade-track span.logo{width:auto}
 @keyframes march{to{transform:translateX(-50%)}}
 
 /* ---------- cinta y rejilla ---------- */
@@ -225,6 +226,24 @@ img{max-width:100%}
 .eq i:nth-child(2){animation-delay:.1s}.eq i:nth-child(3){animation-delay:.2s}
 .eq i:nth-child(4){animation-delay:.3s}.eq i:nth-child(5){animation-delay:.15s}
 @keyframes eqa{to{height:100%}}
+
+/* ---------- selección de personaje ----------
+   Los logos son imágenes de verdad: el script los redibuja en una rejilla de
+   ~34 px y cuatro tonos de gris, y aquí se escalan con image-rendering:pixelated
+   para que el pixel quede grande y duro, como un sprite. */
+.roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));
+  gap:20px 14px;padding:22px 16px}
+.pj{margin:0;display:grid;gap:11px;justify-items:center;min-width:0;perspective:700px}
+.pj canvas{display:block;height:74px;width:auto;max-width:100%;image-rendering:pixelated;
+  animation:spinY 6s linear infinite;
+  filter:drop-shadow(0 0 7px rgba(255,255,255,.3))}
+.pj:nth-child(2n) canvas{animation-duration:7.4s;animation-delay:-1.9s}
+.pj:nth-child(3n) canvas{animation-duration:8.8s;animation-delay:-3.7s}
+.pj:nth-child(5n) canvas{animation-duration:5.3s;animation-delay:-2.6s}
+.pj figcaption{font-family:var(--pix);font-size:.42rem;letter-spacing:.1em;color:var(--dim);
+  text-align:center;line-height:1.8}
+.parade-track canvas{display:block;height:36px;width:auto;image-rendering:pixelated;
+  animation:spinY 7s linear infinite}
 
 /* ---------- cuenta regresiva ---------- */
 .count{margin-top:28px;text-align:center;position:relative;z-index:9}
@@ -365,6 +384,17 @@ img{max-width:100%}
           <p class="s">El botón redondo toca un riff hecho aquí, no la canción.</p>
         </div>
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Personajes">
+      <h2 class="card-bar"><i></i> SELECCIONA PERSONAJE</h2>
+      <div class="roster">
+        <figure class="pj"><canvas width="1" height="1" data-logo="img/pika.png"></canvas><figcaption>PIKACHU</figcaption></figure>
+        <figure class="pj"><canvas width="1" height="1" data-logo="img/monster.webp"></canvas><figcaption>MONSTER</figcaption></figure>
+        <figure class="pj"><canvas width="1" height="1" data-logo="img/rm.png"></canvas><figcaption>REAL MADRID</figcaption></figure>
+        <figure class="pj"><canvas width="1" height="1" data-logo="img/pxndx.png"></canvas><figcaption>PXNDX</figcaption></figure>
+        <figure class="pj"><canvas width="1" height="1" data-logo="img/logo.png"></canvas><figcaption>CAIMANES</figcaption></figure>
       </div>
     </section>
 
@@ -681,15 +711,94 @@ document.querySelectorAll("[data-stars]").forEach(function(el){
   }
 });
 
-/* desfile de sprites: la lista va dos veces para que el bucle no se note */
+/* ===== los logos de img/ se convierten en sprites =====
+   Se redibujan en una rejilla chica y en los mismos cuatro grises de la página, así
+   entran en la paleta en vez de pelearse con ella; al escalarlos con
+   image-rendering:pixelated el pixel queda grande, como en una consola vieja. */
+const GRISES = [0x3d3d3d, 0x8e8e8e, 0xd2d2d2, 0xffffff];
+function luminancia(r, g, b){ return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; }
+
+function pixelarLogo(lienzo, ruta, lado){
+  const img = new Image();
+  img.onload = function(){
+    const escala = lado / Math.max(img.width, img.height);
+    const w = Math.max(1, Math.round(img.width * escala));
+    const h = Math.max(1, Math.round(img.height * escala));
+    const tmp = document.createElement("canvas");
+    tmp.width = w; tmp.height = h;
+    const tc = tmp.getContext("2d", { willReadFrequently: true });
+    tc.drawImage(img, 0, 0, w, h);
+    let datos;
+    try { datos = tc.getImageData(0, 0, w, h); } catch(e){ return; }
+    const p = datos.data;
+
+    // ¿Viene sobre fondo blanco opaco en vez de transparente? Dos condiciones: que
+    // las esquinas sean blancas y que la imagen no use transparencia en ningún lado.
+    // Sin la segunda, a un logo con relleno blanco y fondo transparente (el escudo
+    // del Real Madrid) se le harían agujeros por dentro.
+    let usaAlfa = false;
+    for(let i = 3; i < p.length; i += 4){ if(p[i] < 110){ usaAlfa = true; break; } }
+    let esquinaBlanca = false;
+    [0, (w - 1) * 4, (h - 1) * w * 4, ((h - 1) * w + w - 1) * 4].forEach(function(i){
+      if(p[i + 3] > 200 && luminancia(p[i], p[i + 1], p[i + 2]) > .88) esquinaBlanca = true;
+    });
+    const fondoBlanco = esquinaBlanca && !usaAlfa;
+
+    // Primera pasada: qué pixeles se quedan y qué tan claro es el logo en conjunto.
+    const vivos = new Float32Array(w * h);
+    let suma = 0, n = 0;
+    for(let k = 0; k < w * h; k++){
+      const i = k * 4;
+      const l = luminancia(p[i], p[i + 1], p[i + 2]);
+      if(p[i + 3] < 110 || (fondoBlanco && l > .88)){ vivos[k] = -1; continue; }
+      vivos[k] = l; suma += l; n++;
+    }
+    // Un logo casi todo negro (PXNDX) se perdería sobre el fondo: se invierte.
+    const invertir = n > 0 && (suma / n) < .4;
+
+    // Segunda pasada: cada pixel cae en uno de los cuatro grises.
+    for(let k = 0; k < w * h; k++){
+      const i = k * 4;
+      if(vivos[k] < 0){ p[i + 3] = 0; continue; }
+      const l = invertir ? 1 - vivos[k] : vivos[k];
+      const tono = GRISES[Math.min(3, Math.max(0, Math.round(l * 3)))];
+      p[i] = (tono >> 16) & 255; p[i + 1] = (tono >> 8) & 255; p[i + 2] = tono & 255; p[i + 3] = 255;
+    }
+
+    lienzo.width = w; lienzo.height = h;
+    const lc = lienzo.getContext("2d");
+    lc.imageSmoothingEnabled = false;
+    lc.putImageData(datos, 0, 0);
+  };
+  img.src = ruta;
+}
+document.querySelectorAll("[data-logo]").forEach(function(c){
+  pixelarLogo(c, c.dataset.logo, 34);
+});
+
+/* desfile: sprites dibujados y logos mezclados; la lista va dos veces para que
+   el bucle no se note */
 (function(){
-  const orden = ["pokeball","triforce","invader","can","cartridge","dpad","sword","coin","star","heart","cassette"];
+  const orden = [
+    { s: "pokeball" }, { l: "img/pika.png" }, { s: "triforce" }, { l: "img/pxndx.png" },
+    { s: "invader" }, { l: "img/rm.png" }, { s: "can" }, { l: "img/monster.webp" },
+    { s: "cartridge" }, { l: "img/logo.png" }, { s: "dpad" }, { s: "sword" },
+    { s: "coin" }, { s: "star" }, { s: "heart" }, { s: "cassette" }
+  ];
   const pista = document.getElementById("parade");
   for(let v = 0; v < 2; v++){
-    orden.forEach(function(n){
-      const s = document.createElement("span");
-      s.innerHTML = svgSprite(n);
-      pista.appendChild(s);
+    orden.forEach(function(it){
+      const caja = document.createElement("span");
+      if(it.s){
+        caja.innerHTML = svgSprite(it.s);
+      } else {
+        caja.className = "logo";
+        const c = document.createElement("canvas");
+        c.width = 1; c.height = 1;
+        caja.appendChild(c);
+        pixelarLogo(c, it.l, 22);
+      }
+      pista.appendChild(caja);
     });
   }
 })();
