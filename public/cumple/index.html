@@ -178,11 +178,13 @@ img{max-width:100%}
   font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,255,255,.55)}
 .cell span{display:block;font-family:var(--pix);font-size:.4rem;letter-spacing:.13em;color:var(--dim);margin-top:8px}
 
-/* ---------- el gato, candado del formulario ---------- */
-.reto{padding:18px 16px;display:grid;justify-items:center;gap:0}
+/* ---------- el gato: la comprobación antes de enviar ---------- */
+.reto{display:grid;justify-items:center;gap:0}
+/* .reto define display, así que [hidden] hay que apagarlo a mano. */
+.reto[hidden]{display:none}
 .reto-txt{font-size:.44rem;line-height:2;color:var(--dim);text-align:center;max-width:34ch}
 .gato{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:min(100%,216px);
-  margin-top:16px;background:var(--line);border:1px solid var(--line)}
+  margin-top:14px;background:var(--line);border:1px solid var(--line)}
 .gato-c{aspect-ratio:1;display:grid;place-items:center;background:rgba(6,6,6,.92);border:0;
   font-family:var(--pix);font-size:1.05rem;line-height:1;color:var(--hot);cursor:pointer;padding:0}
 .gato-c:hover:not(:disabled){background:rgba(255,255,255,.09)}
@@ -190,15 +192,12 @@ img{max-width:100%}
 .gato-c:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .gato-c.marca{background:rgba(255,255,255,.2)}
 .gato-c.maquina{color:var(--dim)}
-.gato-msg{font-size:.44rem;line-height:2;color:var(--ink);text-align:center;margin-top:16px;
+.gato-msg{font-size:.44rem;line-height:2;color:var(--ink);text-align:center;margin-top:14px;
   min-height:2em}
 .gato-otra{margin-top:4px}
 
 /* ---------- formulario ---------- */
 .rsvp{padding:16px;display:grid;gap:15px}
-/* La regla de arriba es de autor y le gana a la del navegador para [hidden],
-   así que el formulario oculto hay que apagarlo a mano. */
-.rsvp[hidden]{display:none}
 .f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}
 .f-row{display:grid;gap:7px;min-width:0}
 .f-row label{font-family:var(--pix);font-size:.44rem;letter-spacing:.13em;color:var(--dim)}
@@ -323,13 +322,7 @@ img{max-width:100%}
 
     <section class="card" id="rsvp-card" aria-label="Confirmar asistencia">
       <h2 class="card-bar"><i></i> CONFIRMA TU ASISTENCIA</h2>
-      <div class="reto" id="reto">
-        <p class="reto-txt">Para confirmar hay que ganarle al gato. Tú eres la X.</p>
-        <div class="gato" id="gato" role="group" aria-label="Tablero del gato"></div>
-        <p class="gato-msg" id="gato-msg" role="status"></p>
-        <button class="mini-btn gato-otra" id="gato-otra" type="button" hidden>OTRA VEZ</button>
-      </div>
-      <form class="rsvp" id="rsvp-form" novalidate hidden>
+      <form class="rsvp" id="rsvp-form" novalidate>
         <div class="f-row" data-field="nombre">
           <label for="f-nombre">TU NOMBRE</label>
           <input id="f-nombre" name="nombre" type="text" maxlength="60" autocomplete="name" required>
@@ -351,6 +344,12 @@ img{max-width:100%}
           </div>
         </div>
         <button class="cta" type="submit" id="f-btn">CONFIRMAR ASISTENCIA</button>
+        <div class="reto" id="reto" hidden>
+          <p class="reto-txt">Comprueba que no eres un Bot</p>
+          <div class="gato" id="gato" role="group" aria-label="Tablero del gato"></div>
+          <p class="gato-msg" id="gato-msg" role="status"></p>
+          <button class="mini-btn gato-otra" id="gato-otra" type="button" hidden>OTRA VEZ</button>
+        </div>
         <p class="f-status" id="f-status" role="status"></p>
       </form>
     </section>
@@ -624,17 +623,20 @@ function seleccionar(el){
 }
 
 /* ===== el gato =====
-   Candado del formulario: hasta que no se le gana, la confirmación no se ve.
+   La comprobación de "no soy un bot": aparece al pulsar confirmar y, al
+   ganarla, el envío sigue solo. Nadie ve el tablero hasta ese momento.
    La máquina juega en fácil a propósito: cierra su línea si la tiene servida,
    pero nunca bloquea la del visitante, así que quien tome el centro gana. */
+let pedirGato = null;   // lo define el módulo del gato, lo usa el formulario
+let gatoHecho = false;  // una sola comprobación por visita
 (function(){
   const LINEAS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
   const caja = document.getElementById("gato");
   const msg = document.getElementById("gato-msg");
   const otra = document.getElementById("gato-otra");
-  const form = document.getElementById("rsvp-form");
   const reto = document.getElementById("reto");
-  if(!caja || !form) return;
+  if(!caja || !reto) return;
+  let alGanar = null;
 
   const celdas = [];
   for(let k = 0; k < 9; k++){
@@ -677,20 +679,19 @@ function seleccionar(el){
     msg.textContent = texto;
     if(l) l.forEach(function(i){ celdas[i].classList.add("marca"); });
     pintar();
-    if(ganada){
-      form.hidden = false;
-      otra.hidden = true;
-      const foco = document.getElementById("f-nombre");
-      if(foco) foco.focus({ preventScroll: true });
-    } else {
-      otra.hidden = false;
-    }
+    if(!ganada){ otra.hidden = false; return; }
+    otra.hidden = true;
+    // Ya pasó la comprobación: se cierra el tablero y el envío continúa.
+    setTimeout(function(){
+      reto.hidden = true;
+      if(alGanar){ const cb = alGanar; alGanar = null; cb(); }
+    }, 700);
   }
   function juega(i){
     if(cerrado || tab[i]) return;
     tab[i] = "X"; pintar();
     const mia = linea("X");
-    if(mia){ terminar("¡Ganaste! Ya puedes confirmar.", true, mia); return; }
+    if(mia){ gatoHecho = true; terminar("Comprobado. Enviando...", true, mia); return; }
     if(!libres().length){ terminar("Empate. Otra vez.", false); return; }
     cerrado = true; pintar();
     setTimeout(function(){
@@ -712,8 +713,14 @@ function seleccionar(el){
   otra.addEventListener("click", nueva);
   nueva();
 
-  // Cuando el formulario se envía, el reto ya no pinta nada.
-  form.addEventListener("submit", function(){ reto.hidden = true; });
+  // Lo que llama el formulario cuando hace falta comprobar.
+  pedirGato = function(cb){
+    alGanar = cb;
+    reto.hidden = false;
+    nueva();
+    reto.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    celdas[4].focus({ preventScroll: true });
+  };
 })();
 
 /* ===== confirmación: usa POST /api/contact, el mismo endpoint del sitio =====
@@ -728,7 +735,7 @@ function seleccionar(el){
   // Fuera del dominio del sitio (vista previa) no hay endpoint al que llamar.
   const enVivo = location.hostname.endsWith("jrhm.studio") ||
                  location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  let enviando = false;
+  let enviando = false, retando = false;
 
   function marcar(campo, texto){
     const fila = form.querySelector('[data-field="' + campo + '"]');
@@ -742,20 +749,30 @@ function seleccionar(el){
     estado.className = "f-status" + (clase ? " " + clase : "");
   }
 
-  form.addEventListener("submit", async function(ev){
+  form.addEventListener("submit", function(ev){
     ev.preventDefault();
-    if(enviando) return;
+    if(enviando || retando) return;
     limpiar(); decir("");
 
-    const nombre = form.elements.nombre.value.trim();
-    const asiste = form.elements.asiste.value;
-    const acomp = form.elements.acomp.value.trim() || "0";
-
-    if(nombre.length < 2){
+    if(form.elements.nombre.value.trim().length < 2){
       marcar("nombre", "ESCRIBE TU NOMBRE");
       decir("Revisa los campos marcados.", "bad");
       return;
     }
+
+    // Primero la comprobación; el envío va en cuanto se gana.
+    if(!gatoHecho && pedirGato){
+      retando = true;
+      pedirGato(function(){ retando = false; enviar(); });
+      return;
+    }
+    enviar();
+  });
+
+  async function enviar(){
+    const nombre = form.elements.nombre.value.trim();
+    const asiste = form.elements.asiste.value;
+    const acomp = form.elements.acomp.value.trim() || "0";
 
     const payload = {
       // form: "rsvp" le dice al Worker que esta confirmación no trae datos
@@ -799,7 +816,7 @@ function seleccionar(el){
       btn.disabled = false;
       enviando = false;
     }
-  });
+  }
 
   function exito(asiste, demo){
     const viene = asiste === "si";
