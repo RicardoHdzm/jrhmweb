@@ -86,7 +86,7 @@ img{max-width:100%}
 .hud b{color:var(--hot);font-weight:400}
 /* Barra con marco y segmentos a dos tonos, como las de vida de una consola
    de 16 bits: el degradado duro parte cada bloque por la mitad. */
-.xp{display:flex;gap:1px;align-items:stretch;flex:0 1 150px;min-width:88px;height:10px;
+.xp{display:flex;gap:1px;align-items:stretch;flex:1 1 90px;min-width:80px;height:10px;
   padding:1px;border:1px solid var(--line);background:#000}
 .xp i{flex:1 1 0;min-width:1px;display:block;background:rgba(255,255,255,.1)}
 .xp i.on{background:linear-gradient(var(--hot) 0 55%,#a3a3a3 55%)}
@@ -151,25 +151,36 @@ img{max-width:100%}
 .copy:hover{color:var(--hot);border-color:var(--hot)}
 @media (max-width:430px){ .row{grid-template-columns:1fr;gap:5px} }
 
-/* ---------- mini reproductor (va dentro del héroe) ---------- */
-.mini{display:flex;align-items:center;gap:11px;max-width:370px;margin:26px auto 0;
-  padding:9px 11px;border:1px solid var(--line);background:rgba(8,8,8,.8);
-  text-align:left;position:relative;z-index:8}
-.mini-cover{width:24px;flex:0 0 auto}
+/* ---------- mini reproductor (anclado abajo a la derecha) ----------
+   Sustituye al botón redondo que había antes: ocupa casi lo mismo pero además
+   dice qué suena y por dónde va. En pantalla angosta se estira hasta los
+   márgenes en vez de encogerse. */
+.repro{position:fixed;z-index:20;
+  right:calc(14px + env(safe-area-inset-right,0px));
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  width:min(300px, calc(100vw - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+.mini{display:flex;align-items:center;gap:8px;padding:7px 8px;text-align:left;
+  border:1px solid var(--line);background:rgba(8,8,8,.93);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.playing .mini{border-color:rgba(255,255,255,.45)}
+.mini-cover{width:19px;flex:0 0 auto}
 .mini-meta{flex:1 1 auto;min-width:0}
-.mini-t{font-size:.44rem;line-height:1.7;color:var(--hot);
+.mini-t{font-size:.38rem;line-height:1.7;color:var(--hot);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mini-a{font-size:.38rem;line-height:1.9;color:var(--dim);
+.mini-a{font-size:.33rem;line-height:1.9;color:var(--dim);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mini-barra{height:4px;background:rgba(255,255,255,.16);margin-top:7px}
+.mini-barra{height:3px;background:rgba(255,255,255,.16);margin-top:5px}
 .mini-barra i{display:block;height:100%;width:0;background:var(--hot);
   box-shadow:0 0 7px rgba(255,255,255,.5)}
-.mini-btn{font-family:var(--pix);font-size:.46rem;line-height:1;padding:10px 8px;cursor:pointer;
-  background:transparent;border:1px solid var(--line);color:var(--ink);flex:0 0 auto;min-width:32px}
+.mini-btn{font-family:var(--pix);font-size:.4rem;line-height:1;padding:8px 6px;cursor:pointer;
+  background:transparent;border:1px solid var(--line);color:var(--ink);flex:0 0 auto;min-width:27px}
 .mini-btn:hover{color:var(--hot);border-color:var(--hot)}
 .mini-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.mini-nota{font-size:.38rem;line-height:2;color:var(--dim2);margin-top:9px;
-  position:relative;z-index:8}
+.mini-nota{font-size:.33rem;line-height:1.9;color:var(--dim2);padding:5px 8px;
+  border:1px solid var(--line);border-top:0;background:rgba(8,8,8,.93)}
+.mini-nota:empty{display:none}
+/* El gato no necesita su propio tamaño de botón: reutiliza .mini-btn. */
+.gato-otra{padding:10px 12px}
 
 /* ---------- cuenta regresiva ---------- */
 .count{margin-top:30px;text-align:center;position:relative;z-index:8}
@@ -216,7 +227,7 @@ img{max-width:100%}
   box-shadow:0 0 22px rgba(255,255,255,.3),0 0 70px rgba(255,255,255,.14)}
 .cta:hover:not(:disabled){background:#e6e6e6}
 .cta:disabled{opacity:.6;cursor:progress}
-.cta:focus-visible,.copy:focus-visible,.snd-btn:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.cta:focus-visible,.copy:focus-visible{outline:2px solid #fff;outline-offset:4px}
 /* Los errores del Worker vienen con acentos y Press Start 2P dibuja las
    mayúsculas acentuadas como minúsculas, así que estos mensajes van en
    minúscula, donde la fuente sí los resuelve bien. */
@@ -233,21 +244,6 @@ img{max-width:100%}
   line-height:2.4;padding-block:34px 110px;position:relative;z-index:9}
 .foot a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}
 .foot a:hover{color:var(--hot)}
-
-/* ---------- sonido ---------- */
-.snd{position:fixed;z-index:20;display:flex;gap:10px;align-items:center;
-  right:calc(16px + env(safe-area-inset-right,0px));
-  bottom:calc(16px + env(safe-area-inset-bottom,0px))}
-.snd-txt{font-family:var(--pix);font-size:.44rem;letter-spacing:.1em;color:var(--hot)}
-.snd-btn{width:56px;height:56px;border-radius:50%;cursor:pointer;display:grid;place-items:center;
-  border:1px solid rgba(255,255,255,.45);color:var(--hot);background:rgba(10,10,10,.85);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.snd-btn:hover{border-color:var(--hot);box-shadow:0 0 18px rgba(255,255,255,.28)}
-.wave{display:inline-flex;gap:3px;align-items:flex-end;height:15px}
-.wave i{width:3px;height:3px;background:currentColor;display:block}
-.playing .wave i{animation:wv .42s steps(2,end) infinite alternate}
-.wave i:nth-child(2){animation-delay:.12s}.wave i:nth-child(3){animation-delay:.24s}
-@keyframes wv{to{height:15px}}
 
 @media (prefers-reduced-motion: reduce){
   *{animation-duration:.001s!important;animation-iteration-count:1!important}
@@ -274,7 +270,7 @@ img{max-width:100%}
     </div>
 
     <header class="hero">
-      <p class="eyebrow">TE INVITAMOS A LA FIESTA DE</p>
+      <p class="eyebrow">Cumpleaños</p>
       <h1 class="name" data-f="nombre"></h1>
       <p class="age">cumple <span data-f="edad"></span> años</p>
       <p class="when"><b data-f="fecha"></b> · <b data-f="hora"></b><br><span data-f="lugar"></span></p>
@@ -293,22 +289,6 @@ img{max-width:100%}
         </div>
       </section>
 
-      <div class="mini" aria-label="Reproductor de música">
-        <button class="mini-btn" id="p-play" type="button" aria-label="Reproducir o pausar">&gt;</button>
-        <span class="mini-cover" data-spr="cassette"></span>
-        <div class="mini-meta">
-          <p class="mini-t" id="p-titulo"></p>
-          <p class="mini-a" id="p-artista"></p>
-          <div class="mini-barra"><i id="p-barra"></i></div>
-        </div>
-        <button class="mini-btn" id="p-prev" type="button" aria-label="Pista anterior">&lt;&lt;</button>
-        <button class="mini-btn" id="p-next" type="button" aria-label="Pista siguiente">&gt;&gt;</button>
-      </div>
-      <p class="mini-nota" id="p-nota"></p>
-      <!-- preload auto: la pista intenta sonar al abrir, así que conviene que
-           ya se esté descargando en vez de esperar al primer play. -->
-      <audio id="p-audio" preload="auto"></audio>
-
     </header>
   </div>
 
@@ -318,6 +298,7 @@ img{max-width:100%}
     <section class="card pull" aria-label="Cómo llegar">
       <h2 class="card-bar"><i></i> COMO LLEGAR</h2>
       <dl class="rows">
+        <div class="row"><dt>FECHA</dt><dd><b data-f="fecha"></b> · <b data-f="hora"></b></dd></div>
         <div class="row"><dt>LUGAR</dt><dd><b data-f="lugar"></b></dd></div>
         <div class="row"><dt>DIRECCION</dt><dd><span data-f="direccion" id="dir"></span><button class="copy" type="button" data-copy="dir">COPIAR</button></dd></div>
       </dl>
@@ -362,11 +343,22 @@ img{max-width:100%}
   </main>
 </div>
 
-<div class="snd">
-  <span class="snd-txt" id="sndtxt">MUSICA</span>
-  <button class="snd-btn" id="mus" type="button" aria-pressed="false" aria-label="Activar o silenciar la música">
-    <span class="wave"><i></i><i></i><i></i></span>
-  </button>
+<div class="repro">
+  <div class="mini" aria-label="Reproductor de música">
+    <button class="mini-btn" id="p-play" type="button" aria-pressed="false" aria-label="Reproducir o pausar">&gt;</button>
+    <span class="mini-cover" data-spr="cassette"></span>
+    <div class="mini-meta">
+      <p class="mini-t" id="p-titulo"></p>
+      <p class="mini-a" id="p-artista"></p>
+      <div class="mini-barra"><i id="p-barra"></i></div>
+    </div>
+    <button class="mini-btn" id="p-prev" type="button" aria-label="Pista anterior">&lt;&lt;</button>
+    <button class="mini-btn" id="p-next" type="button" aria-label="Pista siguiente">&gt;&gt;</button>
+  </div>
+  <p class="mini-nota" id="p-nota"></p>
+  <!-- preload auto: la pista intenta sonar al abrir, así que conviene que ya
+       se esté descargando en vez de esperar al primer play. -->
+  <audio id="p-audio" preload="auto"></audio>
 </div>
 
 <script>
@@ -981,8 +973,6 @@ const PISTAS = [
   const bPlay = document.getElementById("p-play");
   const bPrev = document.getElementById("p-prev");
   const bNext = document.getElementById("p-next");
-  const bFlot = document.getElementById("mus");
-  const rotulo = document.getElementById("sndtxt");
   const GESTOS = ["pointerdown", "keydown", "touchstart"];
   let i = 0, enRespaldo = false, sonandoAlgo = false, cambiando = false, quitarGesto = null;
 
@@ -1003,8 +993,7 @@ const PISTAS = [
   function pintar(){
     document.body.classList.toggle("playing", sonandoAlgo);
     bPlay.textContent = sonandoAlgo ? "||" : ">";
-    bFlot.setAttribute("aria-pressed", sonandoAlgo ? "true" : "false");
-    rotulo.textContent = sonandoAlgo ? "SILENCIAR" : "MUSICA";
+    bPlay.setAttribute("aria-pressed", sonandoAlgo ? "true" : "false");
   }
 
   function cargar(n){
@@ -1064,7 +1053,6 @@ const PISTAS = [
   });
 
   bPlay.addEventListener("click", alternar);
-  bFlot.addEventListener("click", alternar);
   bPrev.addEventListener("click", function(){ saltar(-1); });
   bNext.addEventListener("click", function(){ saltar(1); });
   if(PISTAS.length < 2){ bPrev.hidden = true; bNext.hidden = true; }
