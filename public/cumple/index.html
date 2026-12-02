@@ -149,28 +149,25 @@ img{max-width:100%}
 .copy:hover{color:var(--hot);border-color:var(--hot)}
 @media (max-width:430px){ .row{grid-template-columns:1fr;gap:5px} }
 
-/* ---------- reproductor ---------- */
-.player{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:16px}
-.player .cover{width:66px;flex:0 0 auto}
-.player .meta{flex:1 1 180px;min-width:0}
-.player .meta .t{font-size:.56rem;line-height:1.8;color:var(--hot)}
-.player .meta .s{font-size:.46rem;color:var(--dim);line-height:2.1;margin-top:8px}
-.player .ctrl{display:flex;gap:6px;flex:0 0 auto}
-.pbtn{font-family:var(--pix);font-size:.5rem;line-height:1;padding:12px 10px;cursor:pointer;
-  background:transparent;border:1px solid var(--line);color:var(--ink);min-width:40px}
-.pbtn:hover{color:var(--hot);border-color:var(--hot)}
-.pbtn:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.barra{height:6px;background:rgba(255,255,255,.14);margin-top:12px}
-.barra i{display:block;height:100%;width:0;background:var(--hot);
-  box-shadow:0 0 8px rgba(255,255,255,.5)}
-.player a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
-.player a:hover{color:var(--hot);border-color:var(--hot)}
-.eq{display:flex;align-items:flex-end;gap:3px;height:30px;flex:0 0 auto;width:62px}
-.eq i{flex:1;background:var(--hot);height:14%;opacity:.8}
-.playing .eq i{animation:eqa .5s ease-in-out infinite alternate}
-.eq i:nth-child(2){animation-delay:.1s}.eq i:nth-child(3){animation-delay:.2s}
-.eq i:nth-child(4){animation-delay:.3s}.eq i:nth-child(5){animation-delay:.15s}
-@keyframes eqa{to{height:100%}}
+/* ---------- mini reproductor (va dentro del héroe) ---------- */
+.mini{display:flex;align-items:center;gap:11px;max-width:370px;margin:26px auto 0;
+  padding:9px 11px;border:1px solid var(--line);background:rgba(8,8,8,.8);
+  text-align:left;position:relative;z-index:8}
+.mini-cover{width:24px;flex:0 0 auto}
+.mini-meta{flex:1 1 auto;min-width:0}
+.mini-t{font-size:.44rem;line-height:1.7;color:var(--hot);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-a{font-size:.38rem;line-height:1.9;color:var(--dim);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-barra{height:4px;background:rgba(255,255,255,.16);margin-top:7px}
+.mini-barra i{display:block;height:100%;width:0;background:var(--hot);
+  box-shadow:0 0 7px rgba(255,255,255,.5)}
+.mini-btn{font-family:var(--pix);font-size:.46rem;line-height:1;padding:10px 8px;cursor:pointer;
+  background:transparent;border:1px solid var(--line);color:var(--ink);flex:0 0 auto;min-width:32px}
+.mini-btn:hover{color:var(--hot);border-color:var(--hot)}
+.mini-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.mini-nota{font-size:.38rem;line-height:2;color:var(--dim2);margin-top:9px;
+  position:relative;z-index:8}
 
 /* ---------- cuenta regresiva ---------- */
 .count{margin-top:30px;text-align:center;position:relative;z-index:8}
@@ -275,6 +272,22 @@ img{max-width:100%}
         </div>
       </section>
 
+      <div class="mini" aria-label="Reproductor de música">
+        <button class="mini-btn" id="p-play" type="button" aria-label="Reproducir o pausar">&gt;</button>
+        <span class="mini-cover" data-spr="cassette"></span>
+        <div class="mini-meta">
+          <p class="mini-t" id="p-titulo"></p>
+          <p class="mini-a" id="p-artista"></p>
+          <div class="mini-barra"><i id="p-barra"></i></div>
+        </div>
+        <button class="mini-btn" id="p-prev" type="button" aria-label="Pista anterior">&lt;&lt;</button>
+        <button class="mini-btn" id="p-next" type="button" aria-label="Pista siguiente">&gt;&gt;</button>
+      </div>
+      <p class="mini-nota" id="p-nota"></p>
+      <!-- preload auto: la pista intenta sonar al abrir, así que conviene que
+           ya se esté descargando en vez de esperar al primer play. -->
+      <audio id="p-audio" preload="auto"></audio>
+
     </header>
   </div>
 
@@ -291,27 +304,6 @@ img{max-width:100%}
       </dl>
     </section>
 
-    <section class="card" aria-label="Música">
-      <h2 class="card-bar"><i></i> SUENA AHORA</h2>
-      <div class="player">
-        <span class="cover" data-spr="cassette"></span>
-        <div class="meta">
-          <p class="t" id="p-titulo"></p>
-          <p class="s" id="p-artista"></p>
-          <div class="barra"><i id="p-barra"></i></div>
-          <p class="s" id="p-nota"></p>
-        </div>
-        <div class="ctrl">
-          <button class="pbtn" id="p-prev" type="button" aria-label="Pista anterior">&lt;&lt;</button>
-          <button class="pbtn" id="p-play" type="button" aria-label="Reproducir o pausar">&gt;</button>
-          <button class="pbtn" id="p-next" type="button" aria-label="Pista siguiente">&gt;&gt;</button>
-        </div>
-        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      </div>
-      <!-- preload auto: la pista intenta sonar al abrir, así que conviene que
-           ya se esté descargando en vez de esperar al primer play. -->
-      <audio id="p-audio" preload="auto"></audio>
-    </section>
 
 
 
@@ -833,15 +825,13 @@ const PISTAS = [
 
   // Ningún navegador deja sonar audio sin que el visitante haya tocado la
   // página. Cuando bloquean el arranque automático, se queda esperando el
-  // primer gesto, sea donde sea, y la música entra ahí.
+  // primer gesto, sea donde sea, y la música entra ahí sin anunciar nada.
   function esperarGesto(){
     if(quitarGesto) return;
-    elNota.textContent = "Toca en cualquier parte para que arranque la música.";
     const arranca = function(){ soltar(); tocar(true); };
     const soltar = function(){
       GESTOS.forEach(function(e){ document.removeEventListener(e, arranca); });
       quitarGesto = null;
-      elNota.textContent = "";
     };
     GESTOS.forEach(function(e){ document.addEventListener(e, arranca); });
     quitarGesto = soltar;
@@ -914,7 +904,7 @@ const PISTAS = [
   bFlot.addEventListener("click", alternar);
   bPrev.addEventListener("click", function(){ saltar(-1); });
   bNext.addEventListener("click", function(){ saltar(1); });
-  if(PISTAS.length < 2){ bPrev.disabled = true; bNext.disabled = true; }
+  if(PISTAS.length < 2){ bPrev.hidden = true; bNext.hidden = true; }
 
   cargar(0);
   audio.volume = .5;
