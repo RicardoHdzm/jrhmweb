@@ -25,3 +25,8 @@
 # se sirve la copia vieja mientras se descarga la nueva en segundo plano.
 /cumple/img/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# Audio de la invitación: un archivo de varios MB que no cambia nunca una vez
+# subido. Si alguna pista se reemplaza, se le cambia el nombre.
+/cumple/audio/*
+  Cache-Control: public, max-age=31536000, immutable

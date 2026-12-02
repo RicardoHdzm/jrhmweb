@@ -90,7 +90,6 @@ img{max-width:100%}
 .lives .full:nth-child(3n){animation-delay:.2s}
 .lives .full:nth-child(5n){animation-delay:.4s}
 @keyframes beat{50%{transform:scale(1.16)}}
-.lives-tag{color:var(--dim2);font-size:.42rem;letter-spacing:.1em}
 
 /* ---------- héroe ---------- */
 .hero{text-align:center;padding-top:24px}
@@ -119,13 +118,6 @@ img{max-width:100%}
 .relic:focus-visible{outline:2px solid #fff;outline-offset:10px}
 .relic-msg{text-align:center;font-family:var(--pix);font-size:.5rem;letter-spacing:.14em;
   color:var(--dim);line-height:2;min-height:2em;margin-top:14px;position:relative;z-index:8}
-
-/* ---------- reseñas ---------- */
-.quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:18px 22px;margin-top:36px}
-.q{text-align:center;font-size:.5rem;line-height:2;color:var(--ink)}
-.q .stars{display:flex;justify-content:center;gap:3px;margin-bottom:7px}
-.q .stars span{width:14px;display:block}
-.q .who{display:block;color:var(--dim);font-size:.44rem;letter-spacing:.07em;line-height:2;margin-top:8px}
 
 /* ---------- cinta y rejilla ---------- */
 .band{position:relative;z-index:8;overflow:hidden;padding-block:9px;
@@ -187,6 +179,14 @@ img{max-width:100%}
 .player .meta{flex:1 1 180px;min-width:0}
 .player .meta .t{font-size:.56rem;line-height:1.8;color:var(--hot)}
 .player .meta .s{font-size:.46rem;color:var(--dim);line-height:2.1;margin-top:8px}
+.player .ctrl{display:flex;gap:6px;flex:0 0 auto}
+.pbtn{font-family:var(--pix);font-size:.5rem;line-height:1;padding:12px 10px;cursor:pointer;
+  background:transparent;border:1px solid var(--line);color:var(--ink);min-width:40px}
+.pbtn:hover{color:var(--hot);border-color:var(--hot)}
+.pbtn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.barra{height:6px;background:rgba(255,255,255,.14);margin-top:12px}
+.barra i{display:block;height:100%;width:0;background:var(--hot);
+  box-shadow:0 0 8px rgba(255,255,255,.5)}
 .player a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
 .player a:hover{color:var(--hot);border-color:var(--hot)}
 .eq{display:flex;align-items:flex-end;gap:3px;height:30px;flex:0 0 auto;width:62px}
@@ -195,10 +195,6 @@ img{max-width:100%}
 .eq i:nth-child(2){animation-delay:.1s}.eq i:nth-child(3){animation-delay:.2s}
 .eq i:nth-child(4){animation-delay:.3s}.eq i:nth-child(5){animation-delay:.15s}
 @keyframes eqa{to{height:100%}}
-
-/* ---------- rótulo del carrusel ---------- */
-.roster-tag{font-family:var(--pix);font-size:.46rem;letter-spacing:.2em;color:var(--dim);
-  margin-top:34px;position:relative;z-index:8}
 
 /* ---------- cuenta regresiva ---------- */
 .count{margin-top:28px;text-align:center;position:relative;z-index:9}
@@ -281,7 +277,6 @@ img{max-width:100%}
       </div>
       <div class="hud-line">
         <span class="lives" id="lives" aria-label="31 corazones: treinta llenos y el último vacío"></span>
-        <span class="lives-tag">30 COMPLETOS + 1 POR LLENAR</span>
       </div>
     </div>
 
@@ -291,21 +286,15 @@ img{max-width:100%}
       <p class="age">cumple <span data-f="edad"></span> años</p>
       <p class="when"><b data-f="fecha"></b> · <b data-f="hora"></b><br><span data-f="lugar"></span></p>
 
-      <p class="roster-tag">SELECCIONA PERSONAJE</p>
       <button class="relic" id="relic" type="button" aria-label="Detener o soltar el giro de personajes">
         <span class="axis" id="eje"></span>
       </button>
       <p class="relic-msg" id="relicmsg"></p>
 
-      <div class="quotes" id="quotes">
-        <p class="q"><span class="stars" data-stars="5"></span>«la mejor fiesta del año»<span class="who">— mamá</span></p>
-        <p class="q"><span class="stars" data-stars="5"></span>«volvería a ir sin pensarlo»<span class="who">— el vecino de enfrente</span></p>
-        <p class="q"><span class="stars" data-stars="4"></span>«le faltó más botana»<span class="who">— la tía Marta</span></p>
-      </div>
     </header>
   </div>
 
-  <div class="band"><span>· <span data-f="fecha"></span> · <span data-f="hora"></span> · <span data-f="lugar"></span> · CONFIRMA ANTES DEL <span data-f="limite"></span> · TRAE <span data-f="codigo"></span> ·</span></div>
+  <div class="band"><span>· <span data-f="fecha"></span> · <span data-f="hora"></span> · <span data-f="lugar"></span> · CONFIRMA ANTES DEL <span data-f="limite"></span> ·</span></div>
   <div class="horizon"></div>
 
   <main class="in">
@@ -316,8 +305,6 @@ img{max-width:100%}
         <div class="row"><dt>HORA</dt><dd data-f="hora"></dd></div>
         <div class="row"><dt>LUGAR</dt><dd><b data-f="lugar"></b></dd></div>
         <div class="row"><dt>DIRECCION</dt><dd><span data-f="direccion" id="dir"></span><button class="copy" type="button" data-copy="dir">COPIAR</button></dd></div>
-        <div class="row"><dt>CODIGO</dt><dd data-f="codigo"></dd></div>
-        <div class="row"><dt>DUDAS</dt><dd><span data-f="rsvp" id="rsvp"></span><button class="copy" type="button" data-copy="rsvp">COPIAR</button></dd></div>
       </dl>
     </section>
 
@@ -326,12 +313,19 @@ img{max-width:100%}
       <div class="player">
         <span class="cover" data-spr="cassette"></span>
         <div class="meta">
-          <p class="t">Dear Maria, Count Me In</p>
-          <p class="s">All Time Low · <a href="https://www.youtube.com/watch?v=GcNiKCmWdYE" target="_blank" rel="noopener">escúchala en YouTube »</a></p>
-          <p class="s">El botón redondo toca un riff hecho aquí, no la canción.</p>
+          <p class="t" id="p-titulo"></p>
+          <p class="s" id="p-artista"></p>
+          <div class="barra"><i id="p-barra"></i></div>
+          <p class="s" id="p-nota"></p>
+        </div>
+        <div class="ctrl">
+          <button class="pbtn" id="p-prev" type="button" aria-label="Pista anterior">&lt;&lt;</button>
+          <button class="pbtn" id="p-play" type="button" aria-label="Reproducir o pausar">&gt;</button>
+          <button class="pbtn" id="p-next" type="button" aria-label="Pista siguiente">&gt;&gt;</button>
         </div>
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </div>
+      <audio id="p-audio" preload="none"></audio>
     </section>
 
     <section class="ticket" aria-label="Entrada">
@@ -427,8 +421,6 @@ const DATOS = {
   hora:      "6:00 pm",
   lugar:     "Privado Country Club",
   direccion: "Avenida Federalismo S/N, Col. Recursos Hidráulicos, C.P. 80105, Culiacán Rosales, Sinaloa",
-  codigo:    "algo para compartir",
-  rsvp:      "hello@jrhm.studio",
   limite:    "20 de diciembre",
   iso:       "2026-12-23T18:00:00"
 };
@@ -452,28 +444,6 @@ const SPR = {
     ".m....m.",
     "..m..m..",
     "...mm..."
-  ],
-  star:[
-    "....o....",
-    "...ooo...",
-    "...ooo...",
-    "ooooooooo",
-    ".ooooooo.",
-    "..ooooo..",
-    "..ooooo..",
-    ".oo...oo.",
-    ".o.....o."
-  ],
-  star_empty:[
-    "....m....",
-    "...m.m...",
-    "...m.m...",
-    "mmmmmmmmm",
-    ".m.....m.",
-    "..m...m..",
-    "..m...m..",
-    ".mm...mm.",
-    ".m.....m."
   ],
   cassette:[
     "oooooooooooo",
@@ -522,16 +492,6 @@ document.querySelectorAll("[data-spr]").forEach(function(el){ el.innerHTML = svg
     caja.appendChild(s);
   }
 })();
-
-/* estrellas de las reseñas, también como sprites */
-document.querySelectorAll("[data-stars]").forEach(function(el){
-  const n = parseInt(el.dataset.stars, 10);
-  for(let i = 1; i <= 5; i++){
-    const s = document.createElement("span");
-    s.innerHTML = svgSprite(i <= n ? "star" : "star_empty");
-    el.appendChild(s);
-  }
-});
 
 /* ===== los logos de img/ se convierten en sprites =====
    Se redibujan en una rejilla chica y en los mismos cuatro grises de la página, así
@@ -860,7 +820,9 @@ function seleccionar(el){
   }
 })();
 
-/* ===== riff punk sintetizado (sin archivos externos) ===== */
+/* ===== riff punk sintetizado =====
+   Es el respaldo del reproductor: suena solo si el archivo de la pista no se
+   puede cargar, para que la página nunca quede muda. */
 let AC=null, MST=null, CURVA=null, RUIDO=null, sonando=false, reloj=null, compas=0, prox=0;
 const TEMPO = 176, RIFF = [110.00, 87.31, 130.81, 98.00];
 const V = {osc:"sawtooth", lvl:.15, chugs:8, drums:.85, lead:.085, corte:2600};
@@ -929,7 +891,7 @@ function planificar(){
   const largo = 4 * 60 / TEMPO;
   while(prox < AC.currentTime + .5){ tocarCompas(compas++, prox); prox += largo; }
 }
-function arrancar(){
+function arrancarRiff(){
   if(!initAudio()) return;
   if(AC.state === "suspended") AC.resume();
   sonando = true; compas = 0; prox = AC.currentTime + .08;
@@ -937,23 +899,97 @@ function arrancar(){
   MST.gain.setValueAtTime(0, AC.currentTime);
   MST.gain.linearRampToValueAtTime(.5, AC.currentTime + .25);
   planificar(); reloj = setInterval(planificar, 120);
-  document.body.classList.add("playing");
-  sincro();
 }
-function parar(){
+function pararRiff(){
   sonando = false;
   if(reloj){ clearInterval(reloj); reloj = null; }
   if(AC){ MST.gain.cancelScheduledValues(AC.currentTime); MST.gain.setTargetAtTime(0, AC.currentTime, .05); }
-  document.body.classList.remove("playing");
-  sincro();
 }
-function sincro(){
-  const b = document.getElementById("mus");
-  b.setAttribute("aria-pressed", sonando ? "true" : "false");
-  document.getElementById("sndtxt").textContent = sonando ? "SILENCIAR" : "MUSICA";
-}
-document.getElementById("mus").addEventListener("click", function(){ sonando ? parar() : arrancar(); });
-sincro();
+
+/* ===== reproductor =====
+   Las pistas son archivos del propio sitio, en /cumple/audio/. Para agregar o
+   cambiar canciones basta con dejar el archivo ahí y editar esta lista. */
+const PISTAS = [
+  { archivo: "audio/dear-maria.mp3", titulo: "Dear Maria, Count Me In", artista: "All Time Low" }
+];
+
+(function(){
+  const audio = document.getElementById("p-audio");
+  const elTit = document.getElementById("p-titulo");
+  const elArt = document.getElementById("p-artista");
+  const elNota = document.getElementById("p-nota");
+  const barra = document.getElementById("p-barra");
+  const bPlay = document.getElementById("p-play");
+  const bPrev = document.getElementById("p-prev");
+  const bNext = document.getElementById("p-next");
+  const bFlot = document.getElementById("mus");
+  const rotulo = document.getElementById("sndtxt");
+  let i = 0, enRespaldo = false, sonandoAlgo = false, cambiando = false;
+
+  function pintar(){
+    document.body.classList.toggle("playing", sonandoAlgo);
+    bPlay.textContent = sonandoAlgo ? "||" : ">";
+    bFlot.setAttribute("aria-pressed", sonandoAlgo ? "true" : "false");
+    rotulo.textContent = sonandoAlgo ? "SILENCIAR" : "MUSICA";
+  }
+
+  function cargar(n){
+    i = ((n % PISTAS.length) + PISTAS.length) % PISTAS.length;
+    const p = PISTAS[i];
+    elTit.textContent = p.titulo;
+    elArt.textContent = p.artista;
+    elNota.textContent = "";
+    barra.style.width = "0%";
+    audio.src = p.archivo;
+  }
+
+  function tocar(){
+    // El riff solo entra si el archivo falla, así que primero se intenta el archivo.
+    audio.play().then(function(){
+      enRespaldo = false; pararRiff(); sonandoAlgo = true; pintar();
+    }).catch(function(){
+      enRespaldo = true;
+      elNota.textContent = "No encuentro el archivo: suena un riff de respaldo.";
+      arrancarRiff(); sonandoAlgo = true; pintar();
+    });
+  }
+
+  function pausar(){
+    if(enRespaldo) pararRiff(); else audio.pause();
+    sonandoAlgo = false; pintar();
+  }
+
+  function alternar(){ sonandoAlgo ? pausar() : tocar(); }
+
+  function saltar(d){
+    const seguia = sonandoAlgo;
+    // Cambiar el src dispara un "pause" del navegador que no es del usuario.
+    cambiando = true;
+    setTimeout(function(){ cambiando = false; }, 400);
+    if(enRespaldo){ pararRiff(); enRespaldo = false; }
+    cargar(i + d);
+    if(seguia) tocar(); else { sonandoAlgo = false; pintar(); }
+  }
+
+  audio.addEventListener("timeupdate", function(){
+    if(!audio.duration) return;
+    barra.style.width = (audio.currentTime / audio.duration * 100).toFixed(1) + "%";
+  });
+  audio.addEventListener("ended", function(){ saltar(1); });
+  audio.addEventListener("pause", function(){
+    if(cambiando || enRespaldo || !sonandoAlgo || audio.ended) return;
+    sonandoAlgo = false; pintar();
+  });
+
+  bPlay.addEventListener("click", alternar);
+  bFlot.addEventListener("click", alternar);
+  bPrev.addEventListener("click", function(){ saltar(-1); });
+  bNext.addEventListener("click", function(){ saltar(1); });
+  if(PISTAS.length < 2){ bPrev.disabled = true; bNext.disabled = true; }
+
+  cargar(0);
+  pintar();
+})();
 </script>
 </body>
 </html>
