@@ -178,8 +178,27 @@ img{max-width:100%}
   font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,255,255,.55)}
 .cell span{display:block;font-family:var(--pix);font-size:.4rem;letter-spacing:.13em;color:var(--dim);margin-top:8px}
 
+/* ---------- el gato, candado del formulario ---------- */
+.reto{padding:18px 16px;display:grid;justify-items:center;gap:0}
+.reto-txt{font-size:.44rem;line-height:2;color:var(--dim);text-align:center;max-width:34ch}
+.gato{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:min(100%,216px);
+  margin-top:16px;background:var(--line);border:1px solid var(--line)}
+.gato-c{aspect-ratio:1;display:grid;place-items:center;background:rgba(6,6,6,.92);border:0;
+  font-family:var(--pix);font-size:1.05rem;line-height:1;color:var(--hot);cursor:pointer;padding:0}
+.gato-c:hover:not(:disabled){background:rgba(255,255,255,.09)}
+.gato-c:disabled{cursor:default}
+.gato-c:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.gato-c.marca{background:rgba(255,255,255,.2)}
+.gato-c.maquina{color:var(--dim)}
+.gato-msg{font-size:.44rem;line-height:2;color:var(--ink);text-align:center;margin-top:16px;
+  min-height:2em}
+.gato-otra{margin-top:4px}
+
 /* ---------- formulario ---------- */
 .rsvp{padding:16px;display:grid;gap:15px}
+/* La regla de arriba es de autor y le gana a la del navegador para [hidden],
+   así que el formulario oculto hay que apagarlo a mano. */
+.rsvp[hidden]{display:none}
 .f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}
 .f-row{display:grid;gap:7px;min-width:0}
 .f-row label{font-family:var(--pix);font-size:.44rem;letter-spacing:.13em;color:var(--dim)}
@@ -294,22 +313,23 @@ img{max-width:100%}
   <div class="horizon"></div>
 
   <main class="in">
-    <section class="card pull" aria-label="Datos del evento">
-      <h2 class="card-bar"><i></i> DATOS DEL EVENTO</h2>
+    <section class="card pull" aria-label="Cómo llegar">
+      <h2 class="card-bar"><i></i> COMO LLEGAR</h2>
       <dl class="rows">
-        <div class="row"><dt>FECHA</dt><dd data-f="fecha"></dd></div>
-        <div class="row"><dt>HORA</dt><dd data-f="hora"></dd></div>
         <div class="row"><dt>LUGAR</dt><dd><b data-f="lugar"></b></dd></div>
         <div class="row"><dt>DIRECCION</dt><dd><span data-f="direccion" id="dir"></span><button class="copy" type="button" data-copy="dir">COPIAR</button></dd></div>
       </dl>
     </section>
 
-
-
-
     <section class="card" id="rsvp-card" aria-label="Confirmar asistencia">
       <h2 class="card-bar"><i></i> CONFIRMA TU ASISTENCIA</h2>
-      <form class="rsvp" id="rsvp-form" novalidate>
+      <div class="reto" id="reto">
+        <p class="reto-txt">Para confirmar hay que ganarle al gato. Tú eres la X.</p>
+        <div class="gato" id="gato" role="group" aria-label="Tablero del gato"></div>
+        <p class="gato-msg" id="gato-msg" role="status"></p>
+        <button class="mini-btn gato-otra" id="gato-otra" type="button" hidden>OTRA VEZ</button>
+      </div>
+      <form class="rsvp" id="rsvp-form" novalidate hidden>
         <div class="f-row" data-field="nombre">
           <label for="f-nombre">TU NOMBRE</label>
           <input id="f-nombre" name="nombre" type="text" maxlength="60" autocomplete="name" required>
@@ -335,7 +355,7 @@ img{max-width:100%}
       </form>
     </section>
 
-    <p class="foot"><span data-f="lugar"></span> · 23.12<br>GAME OVER NO ES UNA OPCION<br>
+    <p class="foot">23.12 · GAME OVER NO ES UNA OPCION<br>
       <a href="/">jrhm.studio</a></p>
   </main>
 </div>
@@ -602,6 +622,99 @@ function seleccionar(el){
   const r = document.createRange(); r.selectNodeContents(el);
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 }
+
+/* ===== el gato =====
+   Candado del formulario: hasta que no se le gana, la confirmación no se ve.
+   La máquina juega en fácil a propósito: cierra su línea si la tiene servida,
+   pero nunca bloquea la del visitante, así que quien tome el centro gana. */
+(function(){
+  const LINEAS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const caja = document.getElementById("gato");
+  const msg = document.getElementById("gato-msg");
+  const otra = document.getElementById("gato-otra");
+  const form = document.getElementById("rsvp-form");
+  const reto = document.getElementById("reto");
+  if(!caja || !form) return;
+
+  const celdas = [];
+  for(let k = 0; k < 9; k++){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "gato-c";
+    b.setAttribute("aria-label", "Casilla " + (k + 1));
+    b.addEventListener("click", function(){ juega(k); });
+    caja.appendChild(b);
+    celdas.push(b);
+  }
+
+  let tab, cerrado;
+
+  function linea(j){
+    return LINEAS.find(function(l){ return l.every(function(i){ return tab[i] === j; }); });
+  }
+  function pintar(){
+    celdas.forEach(function(b, i){
+      b.textContent = tab[i];
+      b.disabled = cerrado || tab[i] !== "";
+      b.classList.toggle("maquina", tab[i] === "O");
+    });
+  }
+  function libres(){
+    return tab.map(function(v, i){ return v ? -1 : i; }).filter(function(i){ return i >= 0; });
+  }
+  function tiroMaquina(){
+    const l = libres();
+    for(const i of l){
+      tab[i] = "O";
+      const cierra = linea("O");
+      tab[i] = "";
+      if(cierra) return i;
+    }
+    return l[Math.floor(Math.random() * l.length)];
+  }
+  function terminar(texto, ganada, l){
+    cerrado = true;
+    msg.textContent = texto;
+    if(l) l.forEach(function(i){ celdas[i].classList.add("marca"); });
+    pintar();
+    if(ganada){
+      form.hidden = false;
+      otra.hidden = true;
+      const foco = document.getElementById("f-nombre");
+      if(foco) foco.focus({ preventScroll: true });
+    } else {
+      otra.hidden = false;
+    }
+  }
+  function juega(i){
+    if(cerrado || tab[i]) return;
+    tab[i] = "X"; pintar();
+    const mia = linea("X");
+    if(mia){ terminar("¡Ganaste! Ya puedes confirmar.", true, mia); return; }
+    if(!libres().length){ terminar("Empate. Otra vez.", false); return; }
+    cerrado = true; pintar();
+    setTimeout(function(){
+      tab[tiroMaquina()] = "O";
+      cerrado = false; pintar();
+      const suya = linea("O");
+      if(suya){ terminar("Ganó el gato. Otra vez.", false, suya); return; }
+      if(!libres().length) terminar("Empate. Otra vez.", false);
+    }, 320);
+  }
+  function nueva(){
+    tab = ["","","","","","","","",""];
+    cerrado = false;
+    celdas.forEach(function(b){ b.classList.remove("marca"); });
+    msg.textContent = "Te toca.";
+    otra.hidden = true;
+    pintar();
+  }
+  otra.addEventListener("click", nueva);
+  nueva();
+
+  // Cuando el formulario se envía, el reto ya no pinta nada.
+  form.addEventListener("submit", function(){ reto.hidden = true; });
+})();
 
 /* ===== confirmación: usa POST /api/contact, el mismo endpoint del sitio =====
    El Worker exige nombre, (email o teléfono), un "service" y un mensaje de al
