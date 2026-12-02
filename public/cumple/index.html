@@ -325,7 +325,9 @@ img{max-width:100%}
         </div>
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </div>
-      <audio id="p-audio" preload="none"></audio>
+      <!-- preload auto: la pista intenta sonar al abrir, así que conviene que
+           ya se esté descargando en vez de esperar al primer play. -->
+      <audio id="p-audio" preload="auto"></audio>
     </section>
 
     <section class="ticket" aria-label="Entrada">
@@ -924,7 +926,24 @@ const PISTAS = [
   const bNext = document.getElementById("p-next");
   const bFlot = document.getElementById("mus");
   const rotulo = document.getElementById("sndtxt");
-  let i = 0, enRespaldo = false, sonandoAlgo = false, cambiando = false;
+  const GESTOS = ["pointerdown", "keydown", "touchstart"];
+  let i = 0, enRespaldo = false, sonandoAlgo = false, cambiando = false, quitarGesto = null;
+
+  // Ningún navegador deja sonar audio sin que el visitante haya tocado la
+  // página. Cuando bloquean el arranque automático, se queda esperando el
+  // primer gesto, sea donde sea, y la música entra ahí.
+  function esperarGesto(){
+    if(quitarGesto) return;
+    elNota.textContent = "Toca en cualquier parte para que arranque la música.";
+    const arranca = function(){ soltar(); tocar(true); };
+    const soltar = function(){
+      GESTOS.forEach(function(e){ document.removeEventListener(e, arranca); });
+      quitarGesto = null;
+      elNota.textContent = "";
+    };
+    GESTOS.forEach(function(e){ document.addEventListener(e, arranca); });
+    quitarGesto = soltar;
+  }
 
   function pintar(){
     document.body.classList.toggle("playing", sonandoAlgo);
@@ -943,11 +962,14 @@ const PISTAS = [
     audio.src = p.archivo;
   }
 
-  function tocar(){
-    // El riff solo entra si el archivo falla, así que primero se intenta el archivo.
+  // porUsuario distingue el intento automático del clic. Sin gesto previo no
+  // suena nada, ni el archivo ni el riff, así que un fallo automático solo
+  // significa "todavía no": no es motivo para dar el archivo por perdido.
+  function tocar(porUsuario){
     audio.play().then(function(){
       enRespaldo = false; pararRiff(); sonandoAlgo = true; pintar();
     }).catch(function(){
+      if(!porUsuario){ esperarGesto(); return; }
       enRespaldo = true;
       elNota.textContent = "No encuentro el archivo: suena un riff de respaldo.";
       arrancarRiff(); sonandoAlgo = true; pintar();
@@ -955,20 +977,25 @@ const PISTAS = [
   }
 
   function pausar(){
+    if(quitarGesto) quitarGesto();
     if(enRespaldo) pararRiff(); else audio.pause();
     sonandoAlgo = false; pintar();
   }
 
-  function alternar(){ sonandoAlgo ? pausar() : tocar(); }
+  function alternar(){
+    if(quitarGesto) quitarGesto();
+    sonandoAlgo ? pausar() : tocar(true);
+  }
 
   function saltar(d){
+    if(quitarGesto) quitarGesto();
     const seguia = sonandoAlgo;
     // Cambiar el src dispara un "pause" del navegador que no es del usuario.
     cambiando = true;
     setTimeout(function(){ cambiando = false; }, 400);
     if(enRespaldo){ pararRiff(); enRespaldo = false; }
     cargar(i + d);
-    if(seguia) tocar(); else { sonandoAlgo = false; pintar(); }
+    if(seguia) tocar(true); else { sonandoAlgo = false; pintar(); }
   }
 
   audio.addEventListener("timeupdate", function(){
@@ -988,7 +1015,11 @@ const PISTAS = [
   if(PISTAS.length < 2){ bPrev.disabled = true; bNext.disabled = true; }
 
   cargar(0);
+  audio.volume = .5;
   pintar();
+  // Arranque automático al abrir. Si el navegador lo rechaza, esperarGesto()
+  // deja la música lista para el primer toque.
+  tocar(false);
 })();
 </script>
 </body>
