@@ -79,16 +79,19 @@ img{max-width:100%}
 .crt{z-index:4;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
 
 /* ---------- HUD ---------- */
-.hud{border:1px solid var(--line);background:rgba(8,8,8,.86);padding:11px 12px;
-  font-family:var(--pix);font-size:.46rem;letter-spacing:.12em;color:var(--dim);
-  position:relative;z-index:8;display:grid;gap:10px}
-.hud-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hud{border:1px solid var(--line);background:rgba(8,8,8,.86);padding:8px 11px;
+  font-family:var(--pix);font-size:.44rem;letter-spacing:.12em;color:var(--dim);
+  position:relative;z-index:8}
+.hud-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .hud b{color:var(--hot);font-weight:400}
-.xp{display:flex;gap:2px;align-items:stretch;flex:1 1 140px;min-width:0;height:13px}
-.xp i{flex:1 1 0;min-width:2px;display:block;background:rgba(255,255,255,.12)}
-.xp i.on{background:var(--hot);box-shadow:0 0 6px rgba(255,255,255,.45)}
+/* Barra con marco y segmentos a dos tonos, como las de vida de una consola
+   de 16 bits: el degradado duro parte cada bloque por la mitad. */
+.xp{display:flex;gap:1px;align-items:stretch;flex:0 1 150px;min-width:88px;height:10px;
+  padding:1px;border:1px solid var(--line);background:#000}
+.xp i{flex:1 1 0;min-width:1px;display:block;background:rgba(255,255,255,.1)}
+.xp i.on{background:linear-gradient(var(--hot) 0 55%,#a3a3a3 55%)}
 .xp i.punta{animation:pulse 1.1s ease-in-out infinite}
-.xp-num{color:var(--hot);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.xp-num{color:var(--hot);font-variant-numeric:tabular-nums;flex:0 0 auto;font-size:.42rem}
 
 /* ---------- héroe ---------- */
 .hero{text-align:center;padding-top:24px}
@@ -263,8 +266,6 @@ img{max-width:100%}
     <div class="hud">
       <div class="hud-line">
         <span>PLAYER 1</span><b>RICK</b><span>LV.<b id="lv">30</b></span>
-      </div>
-      <div class="hud-line">
         <span>XP</span>
         <span class="xp" id="xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"
               aria-valuenow="0" aria-label="Experiencia hacia el nivel 31"></span>
@@ -444,7 +445,7 @@ document.querySelectorAll("[data-spr]").forEach(function(el){ el.innerHTML = svg
    Mide el año que va de un cumpleaños al siguiente, así que se llena justo
    al cumplir: el 24 de diciembre a las 00:00, que es la fecha del cumpleaños
    y no la de la fiesta (esa es la del contador, el 23 a las 18:00). */
-const XP_SEGMENTOS = 24;
+const XP_SEGMENTOS = 16;
 (function(){
   const caja = document.getElementById("xp");
   const num = document.getElementById("xp-num");
