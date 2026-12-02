@@ -78,13 +78,6 @@ img{max-width:100%}
 .vig{z-index:3;background:radial-gradient(ellipse at 50% 34%,transparent 32%,rgba(0,0,0,.84) 100%)}
 .crt{z-index:4;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
 
-/* ---------- sprites sueltos ---------- */
-.deco{position:absolute;z-index:5;animation:bob 3.2s ease-in-out infinite alternate;opacity:.9}
-@keyframes bob{to{transform:translateY(-12px)}}
-.deco:nth-of-type(2n){animation-duration:4.1s;animation-delay:-1.2s}
-.deco:nth-of-type(3n){animation-duration:5s;animation-delay:-2.4s}
-@media (max-width:760px){ .deco.hide-sm{display:none} }
-
 /* ---------- HUD ---------- */
 .hud{border:1px solid var(--line);background:rgba(8,8,8,.86);padding:11px 12px;
   font-family:var(--pix);font-size:.46rem;letter-spacing:.12em;color:var(--dim);
@@ -281,16 +274,6 @@ img{max-width:100%}
   <div class="vig"></div>
   <div class="crt"></div>
 
-  <span class="deco hide-sm" style="top:330px;left:14px;width:50px" data-spr="pokeball"></span>
-  <span class="deco hide-sm" style="top:500px;right:18px;width:44px" data-spr="invader"></span>
-  <span class="deco hide-sm" style="top:720px;left:26px;width:38px" data-spr="can"></span>
-  <span class="deco hide-sm" style="top:910px;right:24px;width:46px" data-spr="cartridge"></span>
-  <span class="deco hide-sm" style="top:1150px;left:16px;width:42px" data-spr="dpad"></span>
-  <span class="deco hide-sm" style="top:1410px;right:14px;width:40px" data-spr="sword"></span>
-  <span class="deco hide-sm" style="top:1250px;right:30px;width:52px" data-spr="triforce_big"></span>
-  <span class="deco" style="top:210px;right:10px;width:30px" data-spr="star"></span>
-  <span class="deco" style="top:1030px;left:8px;width:28px" data-spr="coin"></span>
-
   <div class="in">
     <div class="hud">
       <div class="hud-line">
@@ -454,37 +437,6 @@ document.querySelectorAll("[data-f]").forEach(el=>{ el.textContent = DATOS[el.da
 /* ===== pixel art: cada sprite es una rejilla de caracteres ===== */
 const PAL = {o:"#ffffff", l:"#d2d2d2", m:"#8e8e8e", d:"#3d3d3d"};
 const SPR = {
-  // Un escalón por fila: con filas repetidas los lados salían curvos y las tres
-  // piezas parecían campanas en vez de triángulos.
-  triforce_big:[
-    ".......oo.......",
-    "......ollo......",
-    ".....ollllo.....",
-    "....oooooooo....",
-    "................",
-    "...oo......oo...",
-    "..ollo....ollo..",
-    ".ollllo..ollllo.",
-    "oooooooooooooooo"
-  ],
-  pokeball:[
-    "......oooo......",
-    "....ollllllo....",
-    "...ollllllllo...",
-    "..ollllllllllo..",
-    "..ollllllllllo..",
-    ".ollllllllllllo.",
-    ".olllloooollllo.",
-    ".oddddolloddddo.",
-    ".oddddolloddddo.",
-    ".ommmmoooommmmo.",
-    ".ommmmmmmmmmmmo.",
-    "..ommmmmmmmmmo..",
-    "..ommmmmmmmmmo..",
-    "...ommmmmmmmo...",
-    "....ommmmmmo....",
-    "......oooo......"
-  ],
   heart:[
     ".oo..oo.",
     "oooooooo",
@@ -522,76 +474,6 @@ const SPR = {
     "..m...m..",
     ".mm...mm.",
     ".m.....m."
-  ],
-  invader:[
-    "..o.....o..",
-    "...o...o...",
-    "..ooooooo..",
-    ".oo.ooo.oo.",
-    "ooooooooooo",
-    "o.ooooooo.o",
-    "o.o.....o.o",
-    "...oo.oo..."
-  ],
-  can:[
-    "..oooo..",
-    ".oooooo.",
-    ".oddddo.",
-    ".oldldo.",
-    ".odldlo.",
-    ".oldldo.",
-    ".oddddo.",
-    ".oddddo.",
-    ".oooooo.",
-    "..oooo.."
-  ],
-  cartridge:[
-    ".oooooooooo.",
-    ".ommmmmmmmo.",
-    ".omoooooomo.",
-    ".omollllomo.",
-    ".omollllomo.",
-    ".omoooooomo.",
-    ".ommmmmmmmo.",
-    ".oooooooooo.",
-    ".o.oo.oo.oo.",
-    ".o.oo.oo.oo.",
-    ".oooooooooo."
-  ],
-  dpad:[
-    "...ooo...",
-    "...olo...",
-    "...olo...",
-    "ooooooooo",
-    "olllolllo",
-    "ooooooooo",
-    "...olo...",
-    "...olo...",
-    "...ooo..."
-  ],
-  sword:[
-    "...o...",
-    "..ooo..",
-    "..olo..",
-    "..olo..",
-    "..olo..",
-    "..olo..",
-    "ooooooo",
-    "...o...",
-    "..mmm..",
-    "...o...",
-    "..ooo..",
-    "...o..."
-  ],
-  coin:[
-    "..oooo..",
-    ".ommmmo.",
-    "ommllmmo",
-    "omlmmlmo",
-    "omlmmlmo",
-    "ommllmmo",
-    ".ommmmo.",
-    "..oooo.."
   ],
   cassette:[
     "oooooooooooo",
