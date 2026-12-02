@@ -115,13 +115,7 @@ img{max-width:100%}
    así que el oculto hay que apagarlo a mano o se apilarían los cinco. */
 .relic .axis canvas[hidden]{display:none}
 
-/* ---------- cinta y rejilla ---------- */
-.band{position:relative;z-index:8;overflow:hidden;padding-block:9px;
-  border-bottom:1px solid var(--line);background:rgba(8,8,8,.8)}
-.band span{display:inline-block;white-space:nowrap;padding-left:100%;
-  font-family:var(--pix);font-size:.52rem;letter-spacing:.14em;color:var(--hot);
-  animation:tick 24s linear infinite}
-@keyframes tick{to{transform:translateX(-100%)}}
+/* ---------- rejilla ---------- */
 .horizon{position:relative;height:190px;overflow:hidden;z-index:7}
 .horizon::before{content:"";position:absolute;left:-30%;right:-30%;top:0;height:300px;
   background-image:
@@ -192,13 +186,12 @@ img{max-width:100%}
 .f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}
 .f-row{display:grid;gap:7px;min-width:0}
 .f-row label{font-family:var(--pix);font-size:.44rem;letter-spacing:.13em;color:var(--dim)}
-.f-row input,.f-row select,.f-row textarea{width:100%;min-width:0;background:rgba(6,6,6,.9);
+.f-row input,.f-row select{width:100%;min-width:0;background:rgba(6,6,6,.9);
   border:1px solid var(--line);color:var(--ink);font-family:var(--pix);font-size:.56rem;line-height:1.8;
   padding:12px;border-radius:0}
-.f-row textarea{resize:vertical;line-height:1.5}
-.f-row input:focus,.f-row select:focus,.f-row textarea:focus{outline:none;border-color:var(--hot);
+.f-row input:focus,.f-row select:focus{outline:none;border-color:var(--hot);
   box-shadow:0 0 0 1px var(--hot)}
-.f-row.bad input,.f-row.bad select,.f-row.bad textarea{border-color:#ff6b6b}
+.f-row.bad input,.f-row.bad select{border-color:#ff6b6b}
 .f-row .err{font-family:var(--pix);font-size:.4rem;letter-spacing:.08em;color:#ff8f8f;min-height:1em}
 .cta{display:block;width:100%;cursor:pointer;
   font-family:var(--pix);font-size:.62rem;letter-spacing:.1em;line-height:1.7;padding:19px 14px;
@@ -285,7 +278,6 @@ img{max-width:100%}
     </header>
   </div>
 
-  <div class="band"><span>· <span data-f="fecha"></span> · <span data-f="hora"></span> · <span data-f="lugar"></span> · CONFIRMA ANTES DEL <span data-f="limite"></span> ·</span></div>
   <div class="horizon"></div>
 
   <main class="in">
@@ -332,23 +324,11 @@ img{max-width:100%}
           <span class="err" aria-live="polite"></span>
         </div>
         <div class="f-grid">
-          <div class="f-row" data-field="correo">
-            <label for="f-correo">CORREO</label>
-            <input id="f-correo" name="correo" type="email" maxlength="120" autocomplete="email" inputmode="email">
-            <span class="err" aria-live="polite"></span>
-          </div>
-          <div class="f-row" data-field="tel">
-            <label for="f-tel">WHATSAPP</label>
-            <input id="f-tel" name="tel" type="tel" maxlength="20" autocomplete="tel" inputmode="tel">
-            <span class="err" aria-live="polite"></span>
-          </div>
-        </div>
-        <div class="f-grid">
           <div class="f-row" data-field="asiste">
-            <label for="f-asiste">¿VIENES?</label>
+            <label for="f-asiste">ASISTENCIA</label>
             <select id="f-asiste" name="asiste">
-              <option value="si">Sí, ahí estaré</option>
-              <option value="no">No voy a poder</option>
+              <option value="si">Confirmo</option>
+              <option value="no">No podré</option>
             </select>
             <span class="err" aria-live="polite"></span>
           </div>
@@ -357,11 +337,6 @@ img{max-width:100%}
             <input id="f-acomp" name="acomp" type="number" min="0" max="10" step="1" value="0" inputmode="numeric">
             <span class="err" aria-live="polite"></span>
           </div>
-        </div>
-        <div class="f-row" data-field="nota">
-          <label for="f-nota">MENSAJE (OPCIONAL)</label>
-          <textarea id="f-nota" name="nota" rows="3" maxlength="400"></textarea>
-          <span class="err" aria-live="polite"></span>
         </div>
         <button class="cta" type="submit" id="f-btn">CONFIRMAR ASISTENCIA</button>
         <p class="f-status" id="f-status" role="status"></p>
@@ -645,7 +620,6 @@ function seleccionar(el){
   const btn = document.getElementById("f-btn");
   const estado = document.getElementById("f-status");
   const tarjeta = document.getElementById("rsvp-card");
-  const correoRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   // Fuera del dominio del sitio (vista previa) no hay endpoint al que llamar.
   const enVivo = location.hostname.endsWith("jrhm.studio") ||
                  location.hostname === "localhost" || location.hostname === "127.0.0.1";
@@ -657,7 +631,7 @@ function seleccionar(el){
     fila.classList.toggle("bad", Boolean(texto));
     fila.querySelector(".err").textContent = texto || "";
   }
-  function limpiar(){ ["nombre","correo","tel"].forEach(function(c){ marcar(c, ""); }); }
+  function limpiar(){ marcar("nombre", ""); }
   function decir(texto, clase){
     estado.textContent = texto || "";
     estado.className = "f-status" + (clase ? " " + clase : "");
@@ -669,36 +643,26 @@ function seleccionar(el){
     limpiar(); decir("");
 
     const nombre = form.elements.nombre.value.trim();
-    const correo = form.elements.correo.value.trim();
-    const tel = form.elements.tel.value.trim();
     const asiste = form.elements.asiste.value;
     const acomp = form.elements.acomp.value.trim() || "0";
-    const nota = form.elements.nota.value.trim();
 
-    let falla = false;
-    if(nombre.length < 2){ marcar("nombre", "ESCRIBE TU NOMBRE"); falla = true; }
-    if(!correo && !tel){
-      marcar("correo", "DEJA CORREO O WHATSAPP");
-      marcar("tel", " ");
-      falla = true;
-    } else if(correo && !correoRe.test(correo)){
-      marcar("correo", "ESE CORREO NO SE VE BIEN"); falla = true;
+    if(nombre.length < 2){
+      marcar("nombre", "ESCRIBE TU NOMBRE");
+      decir("Revisa los campos marcados.", "bad");
+      return;
     }
-    if(falla){ decir("Revisa los campos marcados.", "bad"); return; }
-
-    const lineas = [
-      "Confirmación para el cumpleaños 31 de Rick (23 de diciembre).",
-      "¿Asiste?: " + (asiste === "si" ? "Sí" : "No puede ir"),
-      "Acompañantes: " + acomp
-    ];
-    if(nota) lineas.push("Mensaje: " + nota);
 
     const payload = {
+      // form: "rsvp" le dice al Worker que esta confirmación no trae datos
+      // de contacto, porque quien responde ya está invitado.
+      form: "rsvp",
       name: nombre,
-      email: correo,
-      phone: tel,
       service: "Cumple 31 de Rick (confirmación)",
-      message: lineas.join("\n"),
+      message: [
+        "Confirmación para el cumpleaños 31 de Rick (23 de diciembre).",
+        "¿Asiste?: " + (asiste === "si" ? "Sí" : "No puede ir"),
+        "Acompañantes: " + acomp
+      ].join("\n"),
       lang: "es"
     };
 
