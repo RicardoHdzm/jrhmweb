@@ -96,9 +96,19 @@ img{max-width:100%}
 .hero{text-align:center;padding-top:24px}
 .eyebrow{font-family:var(--pix);font-size:clamp(.42rem,2vw,.6rem);letter-spacing:.2em;line-height:2.2;
   color:var(--dim)}
+.invitado{font-family:var(--pix);font-size:.44rem;letter-spacing:.1em;line-height:2;
+  color:var(--dim);margin-top:14px}
+.invitado b{color:var(--hot);font-weight:400}
 .name{font-size:clamp(1.9rem,11vw,5rem);line-height:1.15;margin-top:16px;word-break:break-word;
   color:var(--hot);
   text-shadow:0 0 12px rgba(255,255,255,.55),0 0 42px rgba(255,255,255,.28)}
+.secreto{font-family:var(--pix);font-size:.42rem;letter-spacing:.2em;line-height:2.2;
+  color:var(--hot);animation:pulse 1s ease-in-out infinite}
+/* Modo fiesta: todo lo que ya se movía, más rápido. */
+.fiesta .gridbg2{animation-duration:4s}
+.fiesta .horizon::before{animation-duration:.7s}
+.fiesta .name{animation:latido 1s ease-in-out infinite alternate}
+@keyframes latido{to{text-shadow:0 0 22px #fff,0 0 60px rgba(255,255,255,.55)}}
 .when{font-size:clamp(.48rem,1.9vw,.7rem);letter-spacing:.05em;margin-top:22px;
   text-shadow:0 0 14px rgba(255,255,255,.18);line-height:2.3}
 .when b{color:var(--hot);font-weight:400}
@@ -255,8 +265,10 @@ img{max-width:100%}
 
   <div class="in">
     <header class="hero">
-      <p class="eyebrow">Player 1</p>
+      <p class="eyebrow" id="p1">Player 1</p>
+      <p class="secreto" id="secreto" hidden>· modo fiesta ·</p>
       <h1 class="name" data-f="nombre"></h1>
+      <p class="invitado" id="invitado" hidden>Invitación para <b></b></p>
       <p class="lvl">
         <span>LV.<b id="lv">30</b></span>
         <span>XP</span>
@@ -370,6 +382,11 @@ const DATOS = {
 };
 document.querySelectorAll("[data-f]").forEach(el=>{ el.textContent = DATOS[el.dataset.f] ?? ""; });
 
+/* Estado que comparten varios módulos de abajo. */
+let velocidadGiro = 1;  // el modo fiesta lo sube
+let pedirGato = null;   // lo define el módulo del gato, lo usa el formulario
+let gatoHecho = false;  // una sola comprobación por visita
+
 /* ===== pixel art: cada sprite es una rejilla de caracteres ===== */
 const PAL = {o:"#ffffff", l:"#d2d2d2", m:"#8e8e8e", d:"#3d3d3d"};
 const SPR = {
@@ -423,6 +440,24 @@ function svgSprite(nombre){
   return '<svg class="spr" viewBox="0 0 ' + w + ' ' + h + '" shape-rendering="crispEdges" aria-hidden="true">' + r + '</svg>';
 }
 document.querySelectorAll("[data-spr]").forEach(function(el){ el.innerHTML = svgSprite(el.dataset.spr); });
+
+/* ===== invitación con nombre =====
+   /cumple/?para=Lu saluda a quien abre y le deja el nombre puesto en el
+   formulario. El valor viene de la URL, así que se recorta, se filtra a
+   letras y se escribe con textContent: nunca como HTML. */
+(function(){
+  const p = new URLSearchParams(location.search);
+  let quien = (p.get("para") || p.get("p") || "").trim().slice(0, 24);
+  quien = quien.replace(/[^\p{L}\p{M}\s'’.-]/gu, "").trim();
+  if(!quien) return;
+  const linea = document.getElementById("invitado");
+  if(linea){
+    linea.querySelector("b").textContent = quien;
+    linea.hidden = false;
+  }
+  const campo = document.getElementById("f-nombre");
+  if(campo && !campo.value) campo.value = quien;
+})();
 
 /* ===== barra de XP =====
    Mide el año que va de un cumpleaños al siguiente, así que se llena justo
@@ -592,7 +627,7 @@ const PERSONAJES = [
     const dt = Math.min(.05, (t - ultimo) / 1000);
     ultimo = t;
     const antes = angulo;
-    angulo = (angulo + GRADOS_POR_SEG * dt) % 360;
+    angulo = (angulo + GRADOS_POR_SEG * velocidadGiro * dt) % 360;
     if(cruzo(antes, angulo, 90) || cruzo(antes, angulo, 270)) mostrar(actual + 1);
     eje.style.transform = "rotateY(" + angulo.toFixed(1) + "deg)";
     requestAnimationFrame(cuadro);
@@ -624,6 +659,7 @@ document.querySelectorAll("[data-copy]").forEach(function(b){
   b.addEventListener("click", function(){
     const el = document.getElementById(b.dataset.copy);
     const ok = function(){
+      blip("tic");
       const antes = b.textContent;
       b.textContent = "COPIADO";
       setTimeout(function(){ b.textContent = antes; }, 1600);
@@ -638,13 +674,46 @@ function seleccionar(el){
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 }
 
+/* ===== modo fiesta =====
+   El código Konami de toda la vida, y cinco toques en "Player 1" para quien
+   lo abra en el teléfono y no tenga teclado. Se activa y se desactiva igual. */
+(function(){
+  const CLAVE = ["ArrowUp","ArrowUp","ArrowDown","ArrowDown",
+                 "ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
+  const aviso = document.getElementById("secreto");
+  let llevo = 0, activo = false;
+
+  function alternarFiesta(){
+    activo = !activo;
+    document.body.classList.toggle("fiesta", activo);
+    velocidadGiro = activo ? 4 : 1;
+    if(aviso) aviso.hidden = !activo;
+    blip(activo ? "fiesta" : "sel");
+  }
+
+  addEventListener("keydown", function(ev){
+    const t = (ev.key || "").length === 1 ? ev.key.toLowerCase() : ev.key;
+    llevo = (t === CLAVE[llevo]) ? llevo + 1 : (t === CLAVE[0] ? 1 : 0);
+    if(llevo === CLAVE.length){ llevo = 0; alternarFiesta(); }
+  });
+
+  const placa = document.getElementById("p1");
+  if(placa){
+    let toques = 0, reloj = null;
+    placa.addEventListener("click", function(){
+      toques++;
+      clearTimeout(reloj);
+      reloj = setTimeout(function(){ toques = 0; }, 1200);
+      if(toques >= 5){ toques = 0; alternarFiesta(); }
+    });
+  }
+})();
+
 /* ===== el gato =====
    La comprobación de "no soy un bot": aparece al pulsar confirmar y, al
    ganarla, el envío sigue solo. Nadie ve el tablero hasta ese momento.
    La máquina juega en fácil a propósito: cierra su línea si la tiene servida,
    pero nunca bloquea la del visitante, así que quien tome el centro gana. */
-let pedirGato = null;   // lo define el módulo del gato, lo usa el formulario
-let gatoHecho = false;  // una sola comprobación por visita
 (function(){
   const LINEAS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
   const caja = document.getElementById("gato");
@@ -660,7 +729,7 @@ let gatoHecho = false;  // una sola comprobación por visita
     b.type = "button";
     b.className = "gato-c";
     b.setAttribute("aria-label", "Casilla " + (k + 1));
-    b.addEventListener("click", function(){ juega(k); });
+    b.addEventListener("click", function(){ blip("tic"); juega(k); });
     caja.appendChild(b);
     celdas.push(b);
   }
@@ -707,14 +776,14 @@ let gatoHecho = false;  // una sola comprobación por visita
     if(cerrado || tab[i]) return;
     tab[i] = "X"; pintar();
     const mia = linea("X");
-    if(mia){ gatoHecho = true; terminar("Comprobado. Enviando...", true, mia); return; }
+    if(mia){ gatoHecho = true; blip("moneda"); terminar("Comprobado. Enviando...", true, mia); return; }
     if(!libres().length){ terminar("Empate. Otra vez.", false); return; }
     cerrado = true; pintar();
     setTimeout(function(){
       tab[tiroMaquina()] = "O";
       cerrado = false; pintar();
       const suya = linea("O");
-      if(suya){ terminar("Ganó el gato. Otra vez.", false, suya); return; }
+      if(suya){ blip("error"); terminar("Ganó el gato. Otra vez.", false, suya); return; }
       if(!libres().length) terminar("Empate. Otra vez.", false);
     }, 320);
   }
@@ -726,7 +795,7 @@ let gatoHecho = false;  // una sola comprobación por visita
     otra.hidden = true;
     pintar();
   }
-  otra.addEventListener("click", nueva);
+  otra.addEventListener("click", function(){ blip("sel"); nueva(); });
   nueva();
 
   // Lo que llama el formulario cuando hace falta comprobar.
@@ -772,6 +841,7 @@ let gatoHecho = false;  // una sola comprobación por visita
 
     if(form.elements.nombre.value.trim().length < 2){
       marcar("nombre", "ESCRIBE TU NOMBRE");
+      blip("error");
       decir("Revisa los campos marcados.", "bad");
       return;
     }
@@ -835,6 +905,7 @@ let gatoHecho = false;  // una sola comprobación por visita
   }
 
   function exito(asiste, demo){
+    blip("listo");
     const viene = asiste === "si";
     const caja = document.createElement("div");
     caja.className = "done";
@@ -865,7 +936,7 @@ let gatoHecho = false;  // una sola comprobación por visita
 /* ===== riff punk sintetizado =====
    Es el respaldo del reproductor: suena solo si el archivo de la pista no se
    puede cargar, para que la página nunca quede muda. */
-let AC=null, MST=null, CURVA=null, RUIDO=null, sonando=false, reloj=null, compas=0, prox=0;
+let AC=null, MST=null, SFX=null, CURVA=null, RUIDO=null, sonando=false, reloj=null, compas=0, prox=0;
 const TEMPO = 176, RIFF = [110.00, 87.31, 130.81, 98.00];
 const V = {osc:"sawtooth", lvl:.15, chugs:8, drums:.85, lead:.085, corte:2600};
 function curva(k){
@@ -879,6 +950,9 @@ function initAudio(){
   if(!Ctx) return false;
   AC = new Ctx();
   MST = AC.createGain(); MST.gain.value = 0; MST.connect(AC.destination);
+  // Los blips van por su propia salida: si no, silenciar la música los
+  // apagaría también, y son respuesta a un clic, no fondo.
+  SFX = AC.createGain(); SFX.gain.value = .3; SFX.connect(AC.destination);
   CURVA = curva(22);
   RUIDO = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
   const d = RUIDO.getChannelData(0);
@@ -946,6 +1020,31 @@ function pararRiff(){
   sonando = false;
   if(reloj){ clearInterval(reloj); reloj = null; }
   if(AC){ MST.gain.cancelScheduledValues(AC.currentTime); MST.gain.setTargetAtTime(0, AC.currentTime, .05); }
+}
+
+/* ===== blips =====
+   Respuesta sonora a cada clic, con el mismo motor del riff. Son tonos
+   cuadrados cortos: lo que haría una consola al mover el cursor. */
+function tono(f, t0, dur, vol){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = "square";
+  o.frequency.setValueAtTime(f, t0);
+  g.gain.setValueAtTime(.0001, t0);
+  g.gain.linearRampToValueAtTime(vol === undefined ? .5 : vol, t0 + .006);
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g); g.connect(SFX);
+  o.start(t0); o.stop(t0 + dur + .02);
+}
+function blip(cual){
+  if(!initAudio()) return;
+  if(AC.state === "suspended") AC.resume();
+  const t = AC.currentTime;
+  if(cual === "tic"){ tono(900, t, .05); }
+  else if(cual === "sel"){ tono(660, t, .05); tono(990, t + .05, .07); }
+  else if(cual === "moneda"){ tono(988, t, .07); tono(1319, t + .07, .15); }
+  else if(cual === "listo"){ [523, 659, 784, 1047].forEach(function(f, i){ tono(f, t + i * .07, .11); }); }
+  else if(cual === "error"){ tono(220, t, .1, .4); tono(165, t + .1, .17, .4); }
+  else if(cual === "fiesta"){ [392, 523, 659, 784, 1047, 1319].forEach(function(f, i){ tono(f, t + i * .06, .12); }); }
 }
 
 /* ===== reproductor =====
@@ -1044,8 +1143,8 @@ const PISTAS = [
   });
 
   bPlay.addEventListener("click", alternar);
-  bPrev.addEventListener("click", function(){ saltar(-1); });
-  bNext.addEventListener("click", function(){ saltar(1); });
+  bPrev.addEventListener("click", function(){ blip("sel"); saltar(-1); });
+  bNext.addEventListener("click", function(){ blip("sel"); saltar(1); });
   if(PISTAS.length < 2){ bPrev.hidden = true; bNext.hidden = true; }
 
   cargar(0);
