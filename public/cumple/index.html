@@ -84,12 +84,11 @@ img{max-width:100%}
   position:relative;z-index:8;display:grid;gap:10px}
 .hud-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .hud b{color:var(--hot);font-weight:400}
-.lives{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
-.lives span{width:13px;display:block;flex:0 0 auto}
-.lives .full{animation:beat 1.4s ease-in-out infinite}
-.lives .full:nth-child(3n){animation-delay:.2s}
-.lives .full:nth-child(5n){animation-delay:.4s}
-@keyframes beat{50%{transform:scale(1.16)}}
+.xp{display:flex;gap:2px;align-items:stretch;flex:1 1 140px;min-width:0;height:13px}
+.xp i{flex:1 1 0;min-width:2px;display:block;background:rgba(255,255,255,.12)}
+.xp i.on{background:var(--hot);box-shadow:0 0 6px rgba(255,255,255,.45)}
+.xp i.punta{animation:pulse 1.1s ease-in-out infinite}
+.xp-num{color:var(--hot);font-variant-numeric:tabular-nums;flex:0 0 auto}
 
 /* ---------- héroe ---------- */
 .hero{text-align:center;padding-top:24px}
@@ -263,10 +262,13 @@ img{max-width:100%}
   <div class="in">
     <div class="hud">
       <div class="hud-line">
-        <span>PLAYER 1</span><b>RICK</b><span>LV.<b>31</b></span>
+        <span>PLAYER 1</span><b>RICK</b><span>LV.<b id="lv">30</b></span>
       </div>
       <div class="hud-line">
-        <span class="lives" id="lives" aria-label="31 corazones: treinta llenos y el último vacío"></span>
+        <span>XP</span>
+        <span class="xp" id="xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+              aria-valuenow="0" aria-label="Experiencia hacia el nivel 31"></span>
+        <span class="xp-num" id="xp-num">--%</span>
       </div>
     </div>
 
@@ -376,7 +378,11 @@ const DATOS = {
   lugar:     "Privado Country Club",
   direccion: "Avenida Federalismo S/N, Col. Recursos Hidráulicos, C.P. 80105, Culiacán Rosales, Sinaloa",
   limite:    "20 de diciembre",
-  iso:       "2026-12-23T18:00:00"
+  iso:       "2026-12-23T18:00:00",
+  // El cumpleaños es el 24 a las 00:00; la fiesta, la noche antes. La barra de
+  // XP va de un cumpleaños al otro, por eso hace falta también el anterior.
+  cumple:         "2026-12-24T00:00:00",
+  cumpleAnterior: "2025-12-24T00:00:00"
 };
 document.querySelectorAll("[data-f]").forEach(el=>{ el.textContent = DATOS[el.dataset.f] ?? ""; });
 
@@ -434,17 +440,43 @@ function svgSprite(nombre){
 }
 document.querySelectorAll("[data-spr]").forEach(function(el){ el.innerHTML = svgSprite(el.dataset.spr); });
 
-/* 31 corazones: 30 llenos por los años cumplidos y el último vacío, el que empieza hoy */
+/* ===== barra de XP =====
+   Mide el año que va de un cumpleaños al siguiente, así que se llena justo
+   al cumplir: el 24 de diciembre a las 00:00, que es la fecha del cumpleaños
+   y no la de la fiesta (esa es la del contador, el 23 a las 18:00). */
+const XP_SEGMENTOS = 24;
 (function(){
-  const caja = document.getElementById("lives");
-  const total = parseInt(DATOS.edad, 10) || 1;
-  for(let i = 0; i < total; i++){
-    const s = document.createElement("span");
-    const lleno = i < total - 1;
-    s.className = lleno ? "full" : "empty";
-    s.innerHTML = svgSprite(lleno ? "heart" : "heart_empty");
-    caja.appendChild(s);
+  const caja = document.getElementById("xp");
+  const num = document.getElementById("xp-num");
+  const lv = document.getElementById("lv");
+  if(!caja) return;
+  const trozos = [];
+  for(let i = 0; i < XP_SEGMENTOS; i++){
+    const t = document.createElement("i");
+    caja.appendChild(t);
+    trozos.push(t);
   }
+  function pinta(){
+    const fin = new Date(DATOS.cumple).getTime();
+    const ini = new Date(DATOS.cumpleAnterior).getTime();
+    const ahora = Date.now();
+    let p = (ahora - ini) / (fin - ini);
+    if(!isFinite(p)) p = 0;
+    p = Math.max(0, Math.min(1, p));
+    const llenos = Math.floor(p * XP_SEGMENTOS);
+    trozos.forEach(function(t, i){
+      t.classList.toggle("on", i < llenos);
+      // El último encendido late, para que se note que la barra sigue subiendo.
+      t.classList.toggle("punta", p < 1 && i === llenos - 1);
+    });
+    const pct = Math.floor(p * 100);
+    num.textContent = p >= 1 ? "MAX" : pct + "%";
+    caja.setAttribute("aria-valuenow", String(pct));
+    if(lv) lv.textContent = p >= 1 ? DATOS.edad : String(parseInt(DATOS.edad, 10) - 1);
+  }
+  pinta();
+  // Un minuto basta: el último segmento tarda horas en encenderse.
+  setInterval(pinta, 60000);
 })();
 
 /* ===== los logos de img/ se convierten en sprites =====
