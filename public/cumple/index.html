@@ -61,6 +61,11 @@ img{max-width:100%}
 .page{position:relative;overflow:hidden;
   margin-top:calc(-1 * env(safe-area-inset-top, 0px));
   padding-top:calc(env(safe-area-inset-top, 0px) + 16px)}
+/* Por debajo de unos 1000px el reproductor anclado arriba a la derecha pisaría
+   las líneas del héroe, que van centradas: se le hace sitio empujando todo. */
+@media (max-width:1000px){
+  .page{padding-top:calc(env(safe-area-inset-top, 0px) + 74px)}
+}
 .in{position:relative;z-index:8;max-width:900px;margin:0 auto;
   padding-left:var(--gut);padding-right:var(--gut-r)}
 
@@ -162,7 +167,7 @@ img{max-width:100%}
    márgenes en vez de encogerse. */
 .repro{position:fixed;z-index:20;
   right:calc(14px + env(safe-area-inset-right,0px));
-  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  top:calc(14px + env(safe-area-inset-top,0px));
   width:min(300px, calc(100vw - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
 .mini{display:flex;align-items:center;gap:8px;padding:7px 8px;text-align:left;
   border:1px solid var(--line);background:rgba(8,8,8,.93);
@@ -246,7 +251,7 @@ img{max-width:100%}
 .done .sub{font-size:.52rem;color:var(--ink);line-height:2.1;max-width:34ch}
 
 .foot{text-align:center;font-family:var(--pix);font-size:.43rem;letter-spacing:.14em;color:var(--dim2);
-  line-height:2.4;padding-block:34px 110px;position:relative;z-index:9}
+  line-height:2.4;padding-block:34px 44px;position:relative;z-index:9}
 .foot a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}
 .foot a:hover{color:var(--hot)}
 
