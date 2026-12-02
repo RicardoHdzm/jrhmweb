@@ -85,13 +85,6 @@ img{max-width:100%}
 .deco:nth-of-type(3n){animation-duration:5s;animation-delay:-2.4s}
 @media (max-width:760px){ .deco.hide-sm{display:none} }
 
-/* ---------- máscara de puntos del titular ---------- */
-.led{font-family:var(--pix);line-height:1.05;color:transparent;
-  -webkit-background-clip:text;background-clip:text;
-  background-image:radial-gradient(circle,var(--hot) 38%,transparent 41%);
-  background-size:4px 4px;
-  filter:drop-shadow(0 0 5px rgba(255,255,255,.7)) drop-shadow(0 0 22px rgba(255,255,255,.35))}
-
 /* ---------- HUD ---------- */
 .hud{border:1px solid var(--line);background:rgba(8,8,8,.86);padding:11px 12px;
   font-family:var(--pix);font-size:.46rem;letter-spacing:.12em;color:var(--dim);
@@ -110,7 +103,9 @@ img{max-width:100%}
 .hero{text-align:center;padding-top:24px}
 .eyebrow{font-family:var(--pix);font-size:clamp(.42rem,2vw,.6rem);letter-spacing:.2em;line-height:2.2;
   color:var(--dim)}
-.name{font-size:clamp(1.9rem,11vw,5rem);margin-top:14px;word-break:break-word}
+.name{font-size:clamp(1.9rem,11vw,5rem);line-height:1.15;margin-top:16px;word-break:break-word;
+  color:var(--hot);
+  text-shadow:0 0 12px rgba(255,255,255,.55),0 0 42px rgba(255,255,255,.28)}
 /* El nombre lleva la máscara de puntos; esta línea no: a este cuerpo los puntos
    se comen los trazos y cuesta leerla. */
 .age{font-size:clamp(.6rem,2.5vw,1.05rem);margin-top:20px;letter-spacing:.08em;line-height:1.9;color:var(--hot);
@@ -309,7 +304,7 @@ img{max-width:100%}
 
     <header class="hero">
       <p class="eyebrow">TE INVITAMOS A LA FIESTA DE</p>
-      <h1 class="led name" data-f="nombre"></h1>
+      <h1 class="name" data-f="nombre"></h1>
       <p class="age">cumple <span data-f="edad"></span> años</p>
       <p class="when"><b data-f="fecha"></b> · <b data-f="hora"></b><br><span data-f="lugar"></span></p>
 
