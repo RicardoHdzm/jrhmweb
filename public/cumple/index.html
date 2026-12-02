@@ -78,15 +78,14 @@ img{max-width:100%}
 .vig{z-index:3;background:radial-gradient(ellipse at 50% 34%,transparent 32%,rgba(0,0,0,.84) 100%)}
 .crt{z-index:4;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
 
-/* ---------- HUD ---------- */
-.hud{border:1px solid var(--line);background:rgba(8,8,8,.86);padding:8px 11px;
-  font-family:var(--pix);font-size:.44rem;letter-spacing:.12em;color:var(--dim);
-  position:relative;z-index:8}
-.hud-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.hud b{color:var(--hot);font-weight:400}
-/* Barra con marco y segmentos a dos tonos, como las de vida de una consola
+/* ---------- nivel y experiencia (línea del héroe) ----------
+   Barra con marco y segmentos a dos tonos, como las de vida de una consola
    de 16 bits: el degradado duro parte cada bloque por la mitad. */
-.xp{display:flex;gap:1px;align-items:stretch;flex:1 1 90px;min-width:80px;height:10px;
+.lvl{display:flex;align-items:center;justify-content:center;gap:11px;
+  max-width:330px;margin:20px auto 0;font-family:var(--pix);font-size:.46rem;
+  letter-spacing:.1em;color:var(--dim);position:relative;z-index:8}
+.lvl b{color:var(--hot);font-weight:400}
+.xp{display:flex;gap:1px;align-items:stretch;flex:1 1 90px;min-width:80px;height:11px;
   padding:1px;border:1px solid var(--line);background:#000}
 .xp i{flex:1 1 0;min-width:1px;display:block;background:rgba(255,255,255,.1)}
 .xp i.on{background:linear-gradient(var(--hot) 0 55%,#a3a3a3 55%)}
@@ -100,11 +99,7 @@ img{max-width:100%}
 .name{font-size:clamp(1.9rem,11vw,5rem);line-height:1.15;margin-top:16px;word-break:break-word;
   color:var(--hot);
   text-shadow:0 0 12px rgba(255,255,255,.55),0 0 42px rgba(255,255,255,.28)}
-/* El nombre lleva la máscara de puntos; esta línea no: a este cuerpo los puntos
-   se comen los trazos y cuesta leerla. */
-.age{font-size:clamp(.6rem,2.5vw,1.05rem);margin-top:20px;letter-spacing:.08em;line-height:1.9;color:var(--hot);
-  text-shadow:0 0 10px rgba(255,255,255,.45),0 0 30px rgba(255,255,255,.18)}
-.when{font-size:clamp(.48rem,1.9vw,.7rem);letter-spacing:.05em;margin-top:20px;
+.when{font-size:clamp(.48rem,1.9vw,.7rem);letter-spacing:.05em;margin-top:22px;
   text-shadow:0 0 14px rgba(255,255,255,.18);line-height:2.3}
 .when b{color:var(--hot);font-weight:400}
 
@@ -259,20 +254,16 @@ img{max-width:100%}
   <div class="crt"></div>
 
   <div class="in">
-    <div class="hud">
-      <div class="hud-line">
-        <span>PLAYER 1</span><b>RICK</b><span>LV.<b id="lv">30</b></span>
+    <header class="hero">
+      <p class="eyebrow">Player 1</p>
+      <h1 class="name" data-f="nombre"></h1>
+      <p class="lvl">
+        <span>LV.<b id="lv">30</b></span>
         <span>XP</span>
         <span class="xp" id="xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"
               aria-valuenow="0" aria-label="Experiencia hacia el nivel 31"></span>
         <span class="xp-num" id="xp-num">--%</span>
-      </div>
-    </div>
-
-    <header class="hero">
-      <p class="eyebrow">Cumpleaños</p>
-      <h1 class="name" data-f="nombre"></h1>
-      <p class="age">cumple <span data-f="edad"></span> años</p>
+      </p>
       <p class="when"><b data-f="fecha"></b> · <b data-f="hora"></b><br><span data-f="lugar"></span></p>
 
       <div class="relic">
