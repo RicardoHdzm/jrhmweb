@@ -107,17 +107,13 @@ img{max-width:100%}
 .when b{color:var(--hot);font-weight:400}
 
 /* ---------- trifuerza giratoria ---------- */
-.relic{display:block;width:100%;max-width:290px;margin:18px auto 0;background:transparent;
-  border:0;padding:0;cursor:pointer;position:relative;z-index:8;perspective:850px}
+.relic{width:100%;max-width:290px;margin:18px auto 0;position:relative;z-index:8;perspective:850px}
 .relic .axis{display:grid;place-items:center;height:clamp(155px,44vw,215px);
   transform-style:preserve-3d;filter:drop-shadow(0 0 14px rgba(255,255,255,.3))}
 .relic .axis canvas{grid-area:1/1;display:block;image-rendering:pixelated}
 /* La regla de arriba es de autor y le gana a la del navegador para [hidden],
    así que el oculto hay que apagarlo a mano o se apilarían los cinco. */
 .relic .axis canvas[hidden]{display:none}
-.relic:focus-visible{outline:2px solid #fff;outline-offset:10px}
-.relic-msg{text-align:center;font-family:var(--pix);font-size:.5rem;letter-spacing:.14em;
-  color:var(--dim);line-height:2;min-height:2em;margin-top:14px;position:relative;z-index:8}
 
 /* ---------- cinta y rejilla ---------- */
 .band{position:relative;z-index:8;overflow:hidden;padding-block:9px;
@@ -141,7 +137,7 @@ img{max-width:100%}
 .card{border:1px solid var(--line);background:var(--panel);position:relative;z-index:9;
   box-shadow:0 18px 60px rgba(0,0,0,.7)}
 .card.pull{margin-top:-16px}
-.card+.card,.ticket{margin-top:22px}
+.card+.card{margin-top:22px}
 .card-bar{display:flex;align-items:center;gap:9px;padding:10px 13px;border-bottom:1px solid var(--line);
   background:rgba(255,255,255,.06);font-family:var(--pix);font-size:.47rem;letter-spacing:.14em;color:var(--hot)}
 .card-bar i{width:7px;height:7px;border-radius:50%;background:var(--hot);display:block;
@@ -158,20 +154,6 @@ img{max-width:100%}
   vertical-align:2px}
 .copy:hover{color:var(--hot);border-color:var(--hot)}
 @media (max-width:430px){ .row{grid-template-columns:1fr;gap:5px} }
-
-/* ---------- entrada ---------- */
-.ticket{display:flex;flex-wrap:wrap;border:1px solid var(--line);
-  background:var(--panel);position:relative;z-index:9}
-.ticket-main{flex:1 1 240px;min-width:0;padding:16px;display:grid;gap:13px}
-.ticket-stub{flex:0 1 170px;min-width:0;padding:16px;border-left:2px dashed var(--line);
-  display:grid;gap:9px;align-content:center;justify-items:center;text-align:center}
-.tk{font-family:var(--pix);font-size:.44rem;letter-spacing:.14em;color:var(--dim)}
-.tv{font-size:.58rem;line-height:1.8;word-break:break-word}
-.ticket-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:13px}
-.tnum{font-family:var(--pix);font-size:.68rem;letter-spacing:.12em;color:var(--hot)}
-.barcode{display:flex;gap:2px;height:38px;align-items:stretch}
-.barcode i{background:var(--ink);display:block;opacity:.85}
-@media (max-width:520px){ .ticket-stub{border-left:0;border-top:2px dashed var(--line);flex-basis:100%} }
 
 /* ---------- reproductor ---------- */
 .player{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:16px}
@@ -197,7 +179,7 @@ img{max-width:100%}
 @keyframes eqa{to{height:100%}}
 
 /* ---------- cuenta regresiva ---------- */
-.count{margin-top:28px;text-align:center;position:relative;z-index:9}
+.count{margin-top:30px;text-align:center;position:relative;z-index:8}
 .count h2{font-family:var(--pix);font-size:.5rem;letter-spacing:.22em;color:var(--dim)}
 .clock{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:14px}
 .cell{min-width:72px;flex:0 1 92px;border:1px solid var(--line);background:rgba(20,20,20,.6);padding:11px 8px}
@@ -286,10 +268,19 @@ img{max-width:100%}
       <p class="age">cumple <span data-f="edad"></span> años</p>
       <p class="when"><b data-f="fecha"></b> · <b data-f="hora"></b><br><span data-f="lugar"></span></p>
 
-      <button class="relic" id="relic" type="button" aria-label="Detener o soltar el giro de personajes">
+      <div class="relic">
         <span class="axis" id="eje"></span>
-      </button>
-      <p class="relic-msg" id="relicmsg"></p>
+      </div>
+
+      <section class="count">
+        <h2>FALTAN</h2>
+        <div class="clock">
+          <div class="cell"><b data-cd="d">--</b><span>DIAS</span></div>
+          <div class="cell"><b data-cd="h">--</b><span>HORAS</span></div>
+          <div class="cell"><b data-cd="m">--</b><span>MIN</span></div>
+          <div class="cell"><b data-cd="s">--</b><span>SEG</span></div>
+        </div>
+      </section>
 
     </header>
   </div>
@@ -330,32 +321,7 @@ img{max-width:100%}
       <audio id="p-audio" preload="auto"></audio>
     </section>
 
-    <section class="ticket" aria-label="Entrada">
-      <div class="ticket-main">
-        <p class="tk">ENTRADA GENERAL · ADMITE UNA PERSONA</p>
-        <div class="ticket-grid">
-          <div><p class="tk">A NOMBRE DE</p><p class="tv">Tú</p></div>
-          <div><p class="tk">LUGAR</p><p class="tv" data-f="lugar"></p></div>
-          <div><p class="tk">PUERTAS</p><p class="tv" data-f="hora"></p></div>
-        </div>
-        <div class="barcode" id="barcode" aria-hidden="true"></div>
-      </div>
-      <div class="ticket-stub">
-        <p class="tk">NUM.</p>
-        <p class="tnum">031</p>
-        <p class="tk">NO TRANSFERIBLE</p>
-      </div>
-    </section>
 
-    <section class="count">
-      <h2>FALTAN</h2>
-      <div class="clock">
-        <div class="cell"><b data-cd="d">--</b><span>DIAS</span></div>
-        <div class="cell"><b data-cd="h">--</b><span>HORAS</span></div>
-        <div class="cell"><b data-cd="m">--</b><span>MIN</span></div>
-        <div class="cell"><b data-cd="s">--</b><span>SEG</span></div>
-      </div>
-    </section>
 
     <section class="card" id="rsvp-card" aria-label="Confirmar asistencia">
       <h2 class="card-bar"><i></i> CONFIRMA TU ASISTENCIA</h2>
@@ -573,12 +539,10 @@ const PERSONAJES = [
   "img/logo.png"
 ];
 (function(){
-  const boton = document.getElementById("relic");
   const eje = document.getElementById("eje");
-  const aviso = document.getElementById("relicmsg");
   const lienzos = [];
   const GRADOS_POR_SEG = 72;
-  let actual = 0, angulo = 0, ultimo = null, pausado = false, cargados = 0;
+  let actual = 0, angulo = 0, ultimo = null, cargados = 0;
 
   PERSONAJES.forEach(function(ruta, i){
     pixelarLogo(ruta, 40, function(c){
@@ -594,7 +558,7 @@ const PERSONAJES = [
   // Cada logo tiene su propia proporción, así que se escala por JavaScript para
   // que quepa en la caja sin deformarse.
   function ajustar(){
-    const cajaW = boton.clientWidth || 280;
+    const cajaW = eje.clientWidth || 280;
     const cajaH = eje.clientHeight || 190;
     lienzos.forEach(function(c){
       if(!c) return;
@@ -622,46 +586,20 @@ const PERSONAJES = [
   }
 
   function cuadro(t){
-    if(pausado){
-      ultimo = null;
-    } else {
-      if(ultimo === null) ultimo = t;
-      const dt = Math.min(.05, (t - ultimo) / 1000);
-      ultimo = t;
-      const antes = angulo;
-      angulo = (angulo + GRADOS_POR_SEG * dt) % 360;
-      if(cruzo(antes, angulo, 90) || cruzo(antes, angulo, 270)) mostrar(actual + 1);
-      eje.style.transform = "rotateY(" + angulo.toFixed(1) + "deg)";
-    }
+    if(ultimo === null) ultimo = t;
+    const dt = Math.min(.05, (t - ultimo) / 1000);
+    ultimo = t;
+    const antes = angulo;
+    angulo = (angulo + GRADOS_POR_SEG * dt) % 360;
+    if(cruzo(antes, angulo, 90) || cruzo(antes, angulo, 270)) mostrar(actual + 1);
+    eje.style.transform = "rotateY(" + angulo.toFixed(1) + "deg)";
     requestAnimationFrame(cuadro);
   }
 
   if(matchMedia("(prefers-reduced-motion: reduce)").matches){
-    setInterval(function(){ if(!pausado) mostrar(actual + 1); }, 3500);
+    setInterval(function(){ mostrar(actual + 1); }, 3500);
   } else {
     requestAnimationFrame(cuadro);
-  }
-
-  boton.addEventListener("click", function(){
-    pausado = !pausado;
-    if(pausado){
-      angulo = 0;
-      eje.style.transform = "rotateY(0deg)";
-      aviso.textContent = "EN PAUSA";
-    } else {
-      aviso.textContent = "";
-    }
-  });
-})();
-
-/* ===== código de barras ===== */
-(function(){
-  const c = document.getElementById("barcode");
-  for(let i = 0; i < 46; i++){
-    const b = document.createElement("i");
-    b.style.width = (1 + Math.floor(Math.random() * 3)) + "px";
-    b.style.opacity = (.45 + Math.random() * .5).toFixed(2);
-    c.appendChild(b);
   }
 })();
 
