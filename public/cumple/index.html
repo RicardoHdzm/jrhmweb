@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Cumple 31 de Rick</title>
+
+<!-- Invitación privada: no debe aparecer en buscadores ni en el sitemap. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#060606">
+<meta name="description" content="Invitación al cumpleaños 31 de Rick. Miércoles 23 de diciembre, 6:00 pm, Privado Country Club.">
+<link rel="icon" href="/favicon.gif" type="image/gif">
+
+<!-- Open Graph: lo que se ve al pegar el enlace en WhatsApp. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cumple 31 de Rick">
+<meta property="og:description" content="Miércoles 23 de diciembre · 6:00 pm · Privado Country Club">
+<meta property="og:url" content="https://jrhm.studio/cumple/">
+<meta property="og:locale" content="es_MX">
+
+<!-- Las dos fuentes de pixel se precargan: ambas se usan arriba del pliegue y,
+     sin esto, el navegador no las descubre hasta parsear el CSS de la página. -->
+<link rel="preload" href="/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
+
+<style>
+/* FONTS:START — subconjunto latino, servido desde el propio dominio igual que
+   el resto del sitio: ni googleapis ni gstatic. */
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/press-start-2p-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* FONTS:END */
+
+/* Layout: una sola pantalla de scroll con cuadrícula de fondo y HUD de videojuego.
+   Paleta de tres valores: negro, blanco encendido y grises; todo el arte es pixel art.
+   Los símbolos (estrellas, corazones, flechas) son sprites y no caracteres, para no
+   depender de que la fuente los traiga. */
+:root{
+  --bg:#060606; --panel:rgba(18,18,18,.88);
+  --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
+  --hot:#ffffff;
+  --line:rgba(255,255,255,.26);
+  --gut: max(18px, env(safe-area-inset-left, 0px));
+  --gut-r: max(18px, env(safe-area-inset-right, 0px));
+  --pix:'Press Start 2P','Courier New',monospace;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);overflow-x:hidden;font-family:var(--pix);
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+h1,h2,h3{margin:0;text-wrap:balance}
+p,dl,dd{margin:0}
+img{max-width:100%}
+.spr{display:block;width:100%;height:auto;image-rendering:pixelated}
+
+.page{position:relative;overflow:hidden;
+  margin-top:calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top:calc(env(safe-area-inset-top, 0px) + 16px)}
+.in{position:relative;z-index:8;max-width:900px;margin:0 auto;
+  padding-left:var(--gut);padding-right:var(--gut-r)}
+
+/* ---------- cuadrícula de fondo ---------- */
+.gridbg,.gridbg2,.vig,.crt{position:absolute;inset:0;pointer-events:none}
+.gridbg{background-image:
+  linear-gradient(rgba(255,255,255,.085) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.085) 1px,transparent 1px);
+  background-size:38px 38px}
+.gridbg2{background-image:
+  linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:9.5px 9.5px;animation:pan 26s linear infinite}
+@keyframes pan{to{background-position:9.5px 9.5px,9.5px 9.5px}}
+.vig{z-index:3;background:radial-gradient(ellipse at 50% 34%,transparent 32%,rgba(0,0,0,.84) 100%)}
+.crt{z-index:4;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px)}
+
+/* ---------- nivel y experiencia (línea del héroe) ----------
+   Barra con marco y segmentos a dos tonos, como las de vida de una consola
+   de 16 bits: el degradado duro parte cada bloque por la mitad. */
+.lvl{display:flex;align-items:center;justify-content:center;gap:11px;
+  max-width:330px;margin:20px auto 0;font-family:var(--pix);font-size:.46rem;
+  letter-spacing:.1em;color:var(--dim);position:relative;z-index:8}
+.lvl b{color:var(--hot);font-weight:400}
+.xp{display:flex;gap:1px;align-items:stretch;flex:1 1 90px;min-width:80px;height:11px;
+  padding:1px;border:1px solid var(--line);background:#000}
+.xp i{flex:1 1 0;min-width:1px;display:block;background:rgba(255,255,255,.1)}
+.xp i.on{background:linear-gradient(var(--hot) 0 55%,#a3a3a3 55%)}
+.xp i.punta{animation:pulse 1.1s ease-in-out infinite}
+.xp-num{color:var(--hot);font-variant-numeric:tabular-nums;flex:0 0 auto;font-size:.42rem}
+
+/* ---------- héroe ---------- */
+.hero{text-align:center;padding-top:24px}
+.eyebrow{font-family:var(--pix);font-size:clamp(.42rem,2vw,.6rem);letter-spacing:.2em;line-height:2.2;
+  color:var(--dim)}
+.invitado{font-family:var(--pix);font-size:.44rem;letter-spacing:.1em;line-height:2;
+  color:var(--dim);margin-top:14px}
+.invitado b{color:var(--hot);font-weight:400}
+.name{font-size:clamp(1.9rem,11vw,5rem);line-height:1.15;margin-top:16px;word-break:break-word;
+  color:var(--hot);
+  text-shadow:0 0 12px rgba(255,255,255,.55),0 0 42px rgba(255,255,255,.28)}
+.secreto{font-family:var(--pix);font-size:.42rem;letter-spacing:.2em;line-height:2.2;
+  color:var(--hot);animation:pulse 1s ease-in-out infinite}
+/* Modo fiesta: todo lo que ya se movía, más rápido. */
+.fiesta .gridbg2{animation-duration:4s}
+.fiesta .horizon::before{animation-duration:.7s}
+.fiesta .name{animation:latido 1s ease-in-out infinite alternate}
+@keyframes latido{to{text-shadow:0 0 22px #fff,0 0 60px rgba(255,255,255,.55)}}
+.when{font-size:clamp(.48rem,1.9vw,.7rem);letter-spacing:.05em;margin-top:22px;
+  text-shadow:0 0 14px rgba(255,255,255,.18);line-height:2.3}
+.when b{color:var(--hot);font-weight:400}
+
+/* ---------- trifuerza giratoria ---------- */
+.relic{width:100%;max-width:290px;margin:18px auto 0;position:relative;z-index:8;perspective:850px}
+.relic .axis{display:grid;place-items:center;height:clamp(155px,44vw,215px);
+  transform-style:preserve-3d;filter:drop-shadow(0 0 14px rgba(255,255,255,.3))}
+.relic .axis canvas{grid-area:1/1;display:block;image-rendering:pixelated}
+/* La regla de arriba es de autor y le gana a la del navegador para [hidden],
+   así que el oculto hay que apagarlo a mano o se apilarían los cinco. */
+.relic .axis canvas[hidden]{display:none}
+
+/* ---------- rejilla ---------- */
+.horizon{position:relative;height:190px;overflow:hidden;z-index:7}
+.horizon::before{content:"";position:absolute;left:-30%;right:-30%;top:0;height:300px;
+  background-image:
+    repeating-linear-gradient(90deg,transparent 0 54px,rgba(255,255,255,.3) 54px 56px),
+    repeating-linear-gradient(0deg,transparent 0 46px,rgba(255,255,255,.3) 46px 48px);
+  transform:perspective(190px) rotateX(70deg);transform-origin:50% 0;
+  animation:scroll 2.6s linear infinite}
+@keyframes scroll{to{background-position:0 48px,0 48px}}
+.horizon::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--hot);
+  box-shadow:0 0 10px var(--hot),0 0 40px rgba(255,255,255,.5)}
+
+/* ---------- paneles ---------- */
+.card{border:1px solid var(--line);background:var(--panel);position:relative;z-index:9;
+  box-shadow:0 18px 60px rgba(0,0,0,.7)}
+.card.pull{margin-top:-16px}
+.card+.card{margin-top:22px}
+.card-bar{display:flex;align-items:center;gap:9px;padding:10px 13px;border-bottom:1px solid var(--line);
+  background:rgba(255,255,255,.06);font-family:var(--pix);font-size:.47rem;letter-spacing:.14em;color:var(--hot)}
+.card-bar i{width:7px;height:7px;border-radius:50%;background:var(--hot);display:block;
+  box-shadow:0 0 9px var(--hot);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.rows{display:grid;gap:1px;background:rgba(255,255,255,.14)}
+.row{display:grid;grid-template-columns:minmax(100px,28%) 1fr;gap:14px;align-items:baseline;
+  background:rgba(8,8,8,.94);padding:14px}
+.row dt{font-family:var(--pix);font-size:.49rem;letter-spacing:.1em;color:var(--dim)}
+.row dd{font-size:.58rem;min-width:0;word-break:break-word;line-height:2}
+.row dd b{color:var(--hot);font-weight:400}
+.copy{font-family:var(--pix);font-size:.42rem;letter-spacing:.1em;color:var(--dim);
+  background:transparent;border:1px solid var(--line);padding:6px 8px;cursor:pointer;margin-left:8px;
+  vertical-align:2px}
+.copy:hover{color:var(--hot);border-color:var(--hot)}
+@media (max-width:430px){ .row{grid-template-columns:1fr;gap:5px} }
+
+/* ---------- mini reproductor (anclado abajo a la derecha) ----------
+   Sustituye al botón redondo que había antes: ocupa casi lo mismo pero además
+   dice qué suena y por dónde va. En pantalla angosta se estira hasta los
+   márgenes en vez de encogerse. */
+.repro{position:fixed;z-index:20;
+  right:calc(14px + env(safe-area-inset-right,0px));
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  width:min(300px, calc(100vw - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+.mini{display:flex;align-items:center;gap:8px;padding:7px 8px;text-align:left;
+  border:1px solid var(--line);background:rgba(8,8,8,.93);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.playing .mini{border-color:rgba(255,255,255,.45)}
+.mini-cover{width:19px;flex:0 0 auto}
+.mini-meta{flex:1 1 auto;min-width:0}
+.mini-t{font-size:.38rem;line-height:1.7;color:var(--hot);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-a{font-size:.33rem;line-height:1.9;color:var(--dim);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-barra{height:3px;background:rgba(255,255,255,.16);margin-top:5px}
+.mini-barra i{display:block;height:100%;width:0;background:var(--hot);
+  box-shadow:0 0 7px rgba(255,255,255,.5)}
+.mini-btn{font-family:var(--pix);font-size:.4rem;line-height:1;padding:8px 6px;cursor:pointer;
+  background:transparent;border:1px solid var(--line);color:var(--ink);flex:0 0 auto;min-width:27px}
+.mini-btn:hover{color:var(--hot);border-color:var(--hot)}
+.mini-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.mini-nota{font-size:.33rem;line-height:1.9;color:var(--dim2);padding:5px 8px;
+  border:1px solid var(--line);border-top:0;background:rgba(8,8,8,.93)}
+.mini-nota:empty{display:none}
+/* El gato no necesita su propio tamaño de botón: reutiliza .mini-btn. */
+.gato-otra{padding:10px 12px}
+
+/* ---------- cuenta regresiva ---------- */
+.count{margin-top:30px;text-align:center;position:relative;z-index:8}
+.count h2{font-family:var(--pix);font-size:.5rem;letter-spacing:.22em;color:var(--dim)}
+.clock{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:14px}
+.cell{min-width:72px;flex:0 1 92px;border:1px solid var(--line);background:rgba(20,20,20,.6);padding:11px 8px}
+.cell b{display:block;font-size:1.1rem;line-height:1.3;color:var(--hot);font-weight:400;
+  font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,255,255,.55)}
+.cell span{display:block;font-family:var(--pix);font-size:.4rem;letter-spacing:.13em;color:var(--dim);margin-top:8px}
+
+/* ---------- el gato: la comprobación antes de enviar ---------- */
+.reto{display:grid;justify-items:center;gap:0}
+/* .reto define display, así que [hidden] hay que apagarlo a mano. */
+.reto[hidden]{display:none}
+.reto-txt{font-size:.44rem;line-height:2;color:var(--dim);text-align:center;max-width:34ch}
+.gato{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:min(100%,216px);
+  margin-top:14px;background:var(--line);border:1px solid var(--line)}
+.gato-c{aspect-ratio:1;display:grid;place-items:center;background:rgba(6,6,6,.92);border:0;
+  font-family:var(--pix);font-size:1.05rem;line-height:1;color:var(--hot);cursor:pointer;padding:0}
+.gato-c:hover:not(:disabled){background:rgba(255,255,255,.09)}
+.gato-c:disabled{cursor:default}
+.gato-c:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.gato-c.marca{background:rgba(255,255,255,.2)}
+.gato-c.maquina{color:var(--dim)}
+.gato-msg{font-size:.44rem;line-height:2;color:var(--ink);text-align:center;margin-top:14px;
+  min-height:2em}
+.gato-otra{margin-top:4px}
+
+/* ---------- formulario ---------- */
+.rsvp{padding:16px;display:grid;gap:15px}
+.f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}
+.f-row{display:grid;gap:7px;min-width:0}
+.f-row label{font-family:var(--pix);font-size:.44rem;letter-spacing:.13em;color:var(--dim)}
+.f-row input,.f-row select{width:100%;min-width:0;background:rgba(6,6,6,.9);
+  border:1px solid var(--line);color:var(--ink);font-family:var(--pix);font-size:.56rem;line-height:1.8;
+  padding:12px;border-radius:0}
+.f-row input:focus,.f-row select:focus{outline:none;border-color:var(--hot);
+  box-shadow:0 0 0 1px var(--hot)}
+.f-row.bad input,.f-row.bad select{border-color:#ff6b6b}
+.f-row .err{font-family:var(--pix);font-size:.4rem;letter-spacing:.08em;color:#ff8f8f;min-height:1em}
+.cta{display:block;width:100%;cursor:pointer;
+  font-family:var(--pix);font-size:.62rem;letter-spacing:.1em;line-height:1.7;padding:19px 14px;
+  color:#070707;background:var(--hot);border:0;
+  box-shadow:0 0 22px rgba(255,255,255,.3),0 0 70px rgba(255,255,255,.14)}
+.cta:hover:not(:disabled){background:#e6e6e6}
+.cta:disabled{opacity:.6;cursor:progress}
+.cta:focus-visible,.copy:focus-visible{outline:2px solid #fff;outline-offset:4px}
+/* Los errores del Worker vienen con acentos y Press Start 2P dibuja las
+   mayúsculas acentuadas como minúsculas, así que estos mensajes van en
+   minúscula, donde la fuente sí los resuelve bien. */
+.f-status{font-size:.48rem;letter-spacing:.03em;line-height:2.1;
+  min-height:2.1em;text-align:center;color:var(--dim)}
+.f-status.bad{color:#ff8f8f}
+.f-status.ok{color:var(--hot)}
+.done{padding:34px 18px;text-align:center;display:grid;gap:14px;justify-items:center}
+.done .ico{width:52px}
+.done .big{font-family:var(--pix);font-size:.7rem;letter-spacing:.12em;color:var(--hot);line-height:2}
+.done .sub{font-size:.52rem;color:var(--ink);line-height:2.1;max-width:34ch}
+
+.foot{text-align:center;font-family:var(--pix);font-size:.43rem;letter-spacing:.14em;color:var(--dim2);
+  line-height:2.4;padding-block:34px 110px;position:relative;z-index:9}
+.foot a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}
+.foot a:hover{color:var(--hot)}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001s!important;animation-iteration-count:1!important}
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+  <div class="gridbg"></div>
+  <div class="gridbg2"></div>
+  <div class="vig"></div>
+  <div class="crt"></div>
+
+  <div class="in">
+    <header class="hero">
+      <p class="eyebrow" id="p1">Player 1</p>
+      <p class="secreto" id="secreto" hidden>· modo fiesta ·</p>
+      <h1 class="name" data-f="nombre"></h1>
+      <p class="invitado" id="invitado" hidden>Invitación para <b></b></p>
+      <p class="lvl">
+        <span>LV.<b id="lv">30</b></span>
+        <span>XP</span>
+        <span class="xp" id="xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+              aria-valuenow="0" aria-label="Experiencia hacia el nivel 31"></span>
+        <span class="xp-num" id="xp-num">--%</span>
+      </p>
+      <p class="when"><b data-f="fecha"></b> · <b data-f="hora"></b><br><span data-f="lugar"></span></p>
+
+      <div class="relic">
+        <span class="axis" id="eje"></span>
+      </div>
+
+      <section class="count">
+        <h2>FALTAN</h2>
+        <div class="clock">
+          <div class="cell"><b data-cd="d">--</b><span>DIAS</span></div>
+          <div class="cell"><b data-cd="h">--</b><span>HORAS</span></div>
+          <div class="cell"><b data-cd="m">--</b><span>MIN</span></div>
+          <div class="cell"><b data-cd="s">--</b><span>SEG</span></div>
+        </div>
+      </section>
+
+    </header>
+  </div>
+
+  <div class="horizon"></div>
+
+  <main class="in">
+    <section class="card pull" aria-label="Cómo llegar">
+      <h2 class="card-bar"><i></i> COMO LLEGAR</h2>
+      <dl class="rows">
+        <div class="row"><dt>FECHA</dt><dd><b data-f="fecha"></b> · <b data-f="hora"></b></dd></div>
+        <div class="row"><dt>LUGAR</dt><dd><b data-f="lugar"></b></dd></div>
+        <div class="row"><dt>DIRECCION</dt><dd><span data-f="direccion" id="dir"></span><button class="copy" type="button" data-copy="dir">COPIAR</button></dd></div>
+      </dl>
+    </section>
+
+    <section class="card" id="rsvp-card" aria-label="Confirmar asistencia">
+      <h2 class="card-bar"><i></i> CONFIRMA TU ASISTENCIA</h2>
+      <form class="rsvp" id="rsvp-form" novalidate>
+        <div class="f-row" data-field="nombre">
+          <label for="f-nombre">TU NOMBRE</label>
+          <input id="f-nombre" name="nombre" type="text" maxlength="60" autocomplete="name" required>
+          <span class="err" aria-live="polite"></span>
+        </div>
+        <div class="f-grid">
+          <div class="f-row" data-field="asiste">
+            <label for="f-asiste">ASISTENCIA</label>
+            <select id="f-asiste" name="asiste">
+              <option value="si">Confirmo</option>
+              <option value="no">No podré</option>
+            </select>
+            <span class="err" aria-live="polite"></span>
+          </div>
+          <div class="f-row" data-field="acomp">
+            <label for="f-acomp">INVITADOS EXTRA</label>
+            <input id="f-acomp" name="acomp" type="number" min="0" max="10" step="1" value="0" inputmode="numeric">
+            <span class="err" aria-live="polite"></span>
+          </div>
+        </div>
+        <button class="cta" type="submit" id="f-btn">CONFIRMAR ASISTENCIA</button>
+        <div class="reto" id="reto" hidden>
+          <p class="reto-txt">Comprueba que no eres un Bot</p>
+          <div class="gato" id="gato" role="group" aria-label="Tablero del gato"></div>
+          <p class="gato-msg" id="gato-msg" role="status"></p>
+          <button class="mini-btn gato-otra" id="gato-otra" type="button" hidden>OTRA VEZ</button>
+        </div>
+        <p class="f-status" id="f-status" role="status"></p>
+      </form>
+    </section>
+
+    <p class="foot">23.12 · GAME OVER NO ES UNA OPCION<br>
+      <a href="/">jrhm.studio</a></p>
+  </main>
+</div>
+
+<div class="repro">
+  <div class="mini" aria-label="Reproductor de música">
+    <button class="mini-btn" id="p-play" type="button" aria-pressed="false" aria-label="Reproducir o pausar">&gt;</button>
+    <span class="mini-cover" data-spr="cassette"></span>
+    <div class="mini-meta">
+      <p class="mini-t" id="p-titulo"></p>
+      <p class="mini-a" id="p-artista"></p>
+      <div class="mini-barra"><i id="p-barra"></i></div>
+    </div>
+    <button class="mini-btn" id="p-prev" type="button" aria-label="Pista anterior">&lt;&lt;</button>
+    <button class="mini-btn" id="p-next" type="button" aria-label="Pista siguiente">&gt;&gt;</button>
+  </div>
+  <p class="mini-nota" id="p-nota"></p>
+  <!-- preload auto: la pista intenta sonar al abrir, así que conviene que ya
+       se esté descargando en vez de esperar al primer play. -->
+  <audio id="p-audio" preload="auto"></audio>
+</div>
+
+<script>
+/* ===== datos de la fiesta — cambia solo esto ===== */
+const DATOS = {
+  nombre:    "RICK",
+  edad:      "31",
+  fecha:     "miércoles 23 de diciembre",
+  hora:      "6:00 pm",
+  lugar:     "Privado Country Club",
+  direccion: "Avenida Federalismo S/N, Col. Recursos Hidráulicos, C.P. 80105, Culiacán Rosales, Sinaloa",
+  limite:    "20 de diciembre",
+  iso:       "2026-12-23T18:00:00",
+  // El cumpleaños es el 24 a las 00:00; la fiesta, la noche antes. La barra de
+  // XP va de un cumpleaños al otro, por eso hace falta también el anterior.
+  cumple:         "2026-12-24T00:00:00",
+  cumpleAnterior: "2025-12-24T00:00:00"
+};
+document.querySelectorAll("[data-f]").forEach(el=>{ el.textContent = DATOS[el.dataset.f] ?? ""; });
+
+/* Estado que comparten varios módulos de abajo. */
+let velocidadGiro = 1;  // el modo fiesta lo sube
+let pedirGato = null;   // lo define el módulo del gato, lo usa el formulario
+let gatoHecho = false;  // una sola comprobación por visita
+
+/* ===== pixel art: cada sprite es una rejilla de caracteres ===== */
+const PAL = {o:"#ffffff", l:"#d2d2d2", m:"#8e8e8e", d:"#3d3d3d"};
+const SPR = {
+  heart:[
+    ".oo..oo.",
+    "oooooooo",
+    "oooooooo",
+    ".oooooo.",
+    "..oooo..",
+    "...oo..."
+  ],
+  heart_empty:[
+    ".mm..mm.",
+    "m..mm..m",
+    "m......m",
+    ".m....m.",
+    "..m..m..",
+    "...mm..."
+  ],
+  cassette:[
+    "oooooooooooo",
+    "od........do",
+    "od.oooooo.do",
+    "od.o.mm.o.do",
+    "od.oooooo.do",
+    "od........do",
+    "od.o....o.do",
+    "od.oo..oo.do",
+    "od........do",
+    "oooooooooooo",
+    ".o.o....o.o.",
+    ".oo......oo."
+  ]
+};
+function svgSprite(nombre){
+  const filas = SPR[nombre];
+  if(!filas) return "";
+  const w = filas[0].length, h = filas.length;
+  let r = "";
+  filas.forEach(function(fila, y){
+    let x = 0;
+    while(x < fila.length){
+      const ch = fila[x];
+      if(!PAL[ch]){ x++; continue; }
+      let n = 1;
+      while(x + n < fila.length && fila[x + n] === ch) n++;
+      r += '<rect x="' + x + '" y="' + y + '" width="' + n + '" height="1" fill="' + PAL[ch] + '"/>';
+      x += n;
+    }
+  });
+  return '<svg class="spr" viewBox="0 0 ' + w + ' ' + h + '" shape-rendering="crispEdges" aria-hidden="true">' + r + '</svg>';
+}
+document.querySelectorAll("[data-spr]").forEach(function(el){ el.innerHTML = svgSprite(el.dataset.spr); });
+
+/* ===== invitación con nombre =====
+   /cumple/?para=Lu saluda a quien abre y le deja el nombre puesto en el
+   formulario. El valor viene de la URL, así que se recorta, se filtra a
+   letras y se escribe con textContent: nunca como HTML. */
+(function(){
+  const p = new URLSearchParams(location.search);
+  let quien = (p.get("para") || p.get("p") || "").trim().slice(0, 24);
+  quien = quien.replace(/[^\p{L}\p{M}\s'’.-]/gu, "").trim();
+  if(!quien) return;
+  const linea = document.getElementById("invitado");
+  if(linea){
+    linea.querySelector("b").textContent = quien;
+    linea.hidden = false;
+  }
+  const campo = document.getElementById("f-nombre");
+  if(campo && !campo.value) campo.value = quien;
+})();
+
+/* ===== barra de XP =====
+   Mide el año que va de un cumpleaños al siguiente, así que se llena justo
+   al cumplir: el 24 de diciembre a las 00:00, que es la fecha del cumpleaños
+   y no la de la fiesta (esa es la del contador, el 23 a las 18:00). */
+const XP_SEGMENTOS = 16;
+(function(){
+  const caja = document.getElementById("xp");
+  const num = document.getElementById("xp-num");
+  const lv = document.getElementById("lv");
+  if(!caja) return;
+  const trozos = [];
+  for(let i = 0; i < XP_SEGMENTOS; i++){
+    const t = document.createElement("i");
+    caja.appendChild(t);
+    trozos.push(t);
+  }
+  function pinta(){
+    const fin = new Date(DATOS.cumple).getTime();
+    const ini = new Date(DATOS.cumpleAnterior).getTime();
+    const ahora = Date.now();
+    let p = (ahora - ini) / (fin - ini);
+    if(!isFinite(p)) p = 0;
+    p = Math.max(0, Math.min(1, p));
+    const llenos = Math.floor(p * XP_SEGMENTOS);
+    trozos.forEach(function(t, i){
+      t.classList.toggle("on", i < llenos);
+      // El último encendido late, para que se note que la barra sigue subiendo.
+      t.classList.toggle("punta", p < 1 && i === llenos - 1);
+    });
+    const pct = Math.floor(p * 100);
+    num.textContent = p >= 1 ? "MAX" : pct + "%";
+    caja.setAttribute("aria-valuenow", String(pct));
+    if(lv) lv.textContent = p >= 1 ? DATOS.edad : String(parseInt(DATOS.edad, 10) - 1);
+  }
+  pinta();
+  // Un minuto basta: el último segmento tarda horas en encenderse.
+  setInterval(pinta, 60000);
+})();
+
+/* ===== los logos de img/ se convierten en sprites =====
+   Se redibujan en una rejilla chica y en los mismos cuatro grises de la página, así
+   entran en la paleta en vez de pelearse con ella; al escalarlos con
+   image-rendering:pixelated el pixel queda grande, como en una consola vieja. */
+const GRISES = [0x3d3d3d, 0x8e8e8e, 0xd2d2d2, 0xffffff];
+function luminancia(r, g, b){ return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; }
+
+function pixelarLogo(ruta, lado, listo){
+  const img = new Image();
+  img.onload = function(){
+    const escala = lado / Math.max(img.width, img.height);
+    const w = Math.max(1, Math.round(img.width * escala));
+    const h = Math.max(1, Math.round(img.height * escala));
+    const tmp = document.createElement("canvas");
+    tmp.width = w; tmp.height = h;
+    const tc = tmp.getContext("2d", { willReadFrequently: true });
+    tc.drawImage(img, 0, 0, w, h);
+    let datos;
+    try { datos = tc.getImageData(0, 0, w, h); } catch(e){ return; }
+    const p = datos.data;
+
+    // ¿Viene sobre fondo blanco opaco en vez de transparente? Dos condiciones: que
+    // las esquinas sean blancas y que la imagen no use transparencia en ningún lado.
+    // Sin la segunda, a un logo con relleno blanco y fondo transparente (el escudo
+    // del Real Madrid) se le harían agujeros por dentro.
+    let usaAlfa = false;
+    for(let i = 3; i < p.length; i += 4){ if(p[i] < 110){ usaAlfa = true; break; } }
+    let esquinaBlanca = false;
+    [0, (w - 1) * 4, (h - 1) * w * 4, ((h - 1) * w + w - 1) * 4].forEach(function(i){
+      if(p[i + 3] > 200 && luminancia(p[i], p[i + 1], p[i + 2]) > .88) esquinaBlanca = true;
+    });
+    const fondoBlanco = esquinaBlanca && !usaAlfa;
+
+    // Primera pasada: qué pixeles se quedan y qué tan claro es el logo en conjunto.
+    const vivos = new Float32Array(w * h);
+    let suma = 0, n = 0;
+    for(let k = 0; k < w * h; k++){
+      const i = k * 4;
+      const l = luminancia(p[i], p[i + 1], p[i + 2]);
+      if(p[i + 3] < 110 || (fondoBlanco && l > .88)){ vivos[k] = -1; continue; }
+      vivos[k] = l; suma += l; n++;
+    }
+    // Un logo casi todo negro (PXNDX) se perdería sobre el fondo: se invierte.
+    const invertir = n > 0 && (suma / n) < .4;
+
+    // Segunda pasada: cada pixel cae en uno de los cuatro grises.
+    for(let k = 0; k < w * h; k++){
+      const i = k * 4;
+      if(vivos[k] < 0){ p[i + 3] = 0; continue; }
+      const l = invertir ? 1 - vivos[k] : vivos[k];
+      const tono = GRISES[Math.min(3, Math.max(0, Math.round(l * 3)))];
+      p[i] = (tono >> 16) & 255; p[i + 1] = (tono >> 8) & 255; p[i + 2] = tono & 255; p[i + 3] = 255;
+    }
+
+    const fuera = document.createElement("canvas");
+    fuera.width = w; fuera.height = h;
+    const fc = fuera.getContext("2d");
+    fc.imageSmoothingEnabled = false;
+    fc.putImageData(datos, 0, 0);
+    listo(fuera);
+  };
+  img.src = ruta;
+}
+
+/* ===== carrusel del héroe =====
+   Un solo sprite grande girando sobre su eje. El cambio de personaje ocurre
+   justo cuando el giro pasa por los 90 y los 270 grados, es decir cuando el
+   sprite está de canto y no se ve: así el relevo queda escondido dentro del
+   propio giro. El ángulo se lleva en JavaScript y no con una animación CSS
+   precisamente para poder enganchar ese momento. */
+const PERSONAJES = [
+  "img/pika.png",
+  "img/monster.png",
+  "img/rm.png",
+  "img/pxndx.png",
+  "img/logo.png"
+];
+(function(){
+  const eje = document.getElementById("eje");
+  const lienzos = [];
+  const GRADOS_POR_SEG = 72;
+  let actual = 0, angulo = 0, ultimo = null, cargados = 0;
+
+  PERSONAJES.forEach(function(ruta, i){
+    pixelarLogo(ruta, 40, function(c){
+      c.hidden = true;
+      lienzos[i] = c;
+      eje.appendChild(c);
+      ajustar();
+      cargados++;
+      if(cargados === 1){ actual = i; mostrar(i); }
+    });
+  });
+
+  // Cada logo tiene su propia proporción, así que se escala por JavaScript para
+  // que quepa en la caja sin deformarse.
+  function ajustar(){
+    const cajaW = eje.clientWidth || 280;
+    const cajaH = eje.clientHeight || 190;
+    lienzos.forEach(function(c){
+      if(!c) return;
+      const e = Math.min(cajaW / c.width, cajaH / c.height);
+      c.style.width = Math.round(c.width * e) + "px";
+      c.style.height = Math.round(c.height * e) + "px";
+    });
+  }
+  addEventListener("resize", ajustar);
+
+  function mostrar(i){
+    const n = PERSONAJES.length;
+    let intentos = 0;
+    actual = ((i % n) + n) % n;
+    // Si alguno todavía no termina de cargar, se salta en vez de dejar hueco.
+    while(!lienzos[actual] && intentos < n){ actual = (actual + 1) % n; intentos++; }
+    if(!lienzos[actual]) return;
+    lienzos.forEach(function(c, k){ if(c) c.hidden = k !== actual; });
+  }
+
+  // ¿El giro pasó por el ángulo p entre un cuadro y el siguiente?
+  function cruzo(a, b, p){
+    if(b >= a) return a < p && p <= b;
+    return p > a || p <= b;
+  }
+
+  function cuadro(t){
+    if(ultimo === null) ultimo = t;
+    const dt = Math.min(.05, (t - ultimo) / 1000);
+    ultimo = t;
+    const antes = angulo;
+    angulo = (angulo + GRADOS_POR_SEG * velocidadGiro * dt) % 360;
+    if(cruzo(antes, angulo, 90) || cruzo(antes, angulo, 270)) mostrar(actual + 1);
+    eje.style.transform = "rotateY(" + angulo.toFixed(1) + "deg)";
+    requestAnimationFrame(cuadro);
+  }
+
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){
+    setInterval(function(){ mostrar(actual + 1); }, 3500);
+  } else {
+    requestAnimationFrame(cuadro);
+  }
+})();
+
+/* ===== cuenta regresiva ===== */
+function cuenta(){
+  const falta = new Date(DATOS.iso) - new Date();
+  const ok = isFinite(falta) && falta > 0;
+  const v = {
+    d: ok ? String(Math.floor(falta / 86400000)) : "0",
+    h: ok ? String(Math.floor(falta / 3600000) % 24).padStart(2, "0") : "00",
+    m: ok ? String(Math.floor(falta / 60000) % 60).padStart(2, "0") : "00",
+    s: ok ? String(Math.floor(falta / 1000) % 60).padStart(2, "0") : "00"
+  };
+  document.querySelectorAll("[data-cd]").forEach(function(el){ el.textContent = v[el.dataset.cd]; });
+}
+cuenta(); setInterval(cuenta, 1000);
+
+/* ===== copiar dirección y contacto ===== */
+document.querySelectorAll("[data-copy]").forEach(function(b){
+  b.addEventListener("click", function(){
+    const el = document.getElementById(b.dataset.copy);
+    const ok = function(){
+      blip("tic");
+      const antes = b.textContent;
+      b.textContent = "COPIADO";
+      setTimeout(function(){ b.textContent = antes; }, 1600);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(el.textContent).then(ok).catch(function(){ seleccionar(el); });
+    } else seleccionar(el);
+  });
+});
+function seleccionar(el){
+  const r = document.createRange(); r.selectNodeContents(el);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+
+/* ===== modo fiesta =====
+   El código Konami de toda la vida, y cinco toques en "Player 1" para quien
+   lo abra en el teléfono y no tenga teclado. Se activa y se desactiva igual. */
+(function(){
+  const CLAVE = ["ArrowUp","ArrowUp","ArrowDown","ArrowDown",
+                 "ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
+  const aviso = document.getElementById("secreto");
+  let llevo = 0, activo = false;
+
+  function alternarFiesta(){
+    activo = !activo;
+    document.body.classList.toggle("fiesta", activo);
+    velocidadGiro = activo ? 4 : 1;
+    if(aviso) aviso.hidden = !activo;
+    blip(activo ? "fiesta" : "sel");
+  }
+
+  addEventListener("keydown", function(ev){
+    const t = (ev.key || "").length === 1 ? ev.key.toLowerCase() : ev.key;
+    llevo = (t === CLAVE[llevo]) ? llevo + 1 : (t === CLAVE[0] ? 1 : 0);
+    if(llevo === CLAVE.length){ llevo = 0; alternarFiesta(); }
+  });
+
+  const placa = document.getElementById("p1");
+  if(placa){
+    let toques = 0, reloj = null;
+    placa.addEventListener("click", function(){
+      toques++;
+      clearTimeout(reloj);
+      reloj = setTimeout(function(){ toques = 0; }, 1200);
+      if(toques >= 5){ toques = 0; alternarFiesta(); }
+    });
+  }
+})();
+
+/* ===== el gato =====
+   La comprobación de "no soy un bot": aparece al pulsar confirmar y, al
+   ganarla, el envío sigue solo. Nadie ve el tablero hasta ese momento.
+   La máquina juega en fácil a propósito: cierra su línea si la tiene servida,
+   pero nunca bloquea la del visitante, así que quien tome el centro gana. */
+(function(){
+  const LINEAS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const caja = document.getElementById("gato");
+  const msg = document.getElementById("gato-msg");
+  const otra = document.getElementById("gato-otra");
+  const reto = document.getElementById("reto");
+  if(!caja || !reto) return;
+  let alGanar = null;
+
+  const celdas = [];
+  for(let k = 0; k < 9; k++){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "gato-c";
+    b.setAttribute("aria-label", "Casilla " + (k + 1));
+    b.addEventListener("click", function(){ blip("tic"); juega(k); });
+    caja.appendChild(b);
+    celdas.push(b);
+  }
+
+  let tab, cerrado;
+
+  function linea(j){
+    return LINEAS.find(function(l){ return l.every(function(i){ return tab[i] === j; }); });
+  }
+  function pintar(){
+    celdas.forEach(function(b, i){
+      b.textContent = tab[i];
+      b.disabled = cerrado || tab[i] !== "";
+      b.classList.toggle("maquina", tab[i] === "O");
+    });
+  }
+  function libres(){
+    return tab.map(function(v, i){ return v ? -1 : i; }).filter(function(i){ return i >= 0; });
+  }
+  function tiroMaquina(){
+    const l = libres();
+    for(const i of l){
+      tab[i] = "O";
+      const cierra = linea("O");
+      tab[i] = "";
+      if(cierra) return i;
+    }
+    return l[Math.floor(Math.random() * l.length)];
+  }
+  function terminar(texto, ganada, l){
+    cerrado = true;
+    msg.textContent = texto;
+    if(l) l.forEach(function(i){ celdas[i].classList.add("marca"); });
+    pintar();
+    if(!ganada){ otra.hidden = false; return; }
+    otra.hidden = true;
+    // Ya pasó la comprobación: se cierra el tablero y el envío continúa.
+    setTimeout(function(){
+      reto.hidden = true;
+      if(alGanar){ const cb = alGanar; alGanar = null; cb(); }
+    }, 700);
+  }
+  function juega(i){
+    if(cerrado || tab[i]) return;
+    tab[i] = "X"; pintar();
+    const mia = linea("X");
+    if(mia){ gatoHecho = true; blip("moneda"); terminar("Comprobado. Enviando...", true, mia); return; }
+    if(!libres().length){ terminar("Empate. Otra vez.", false); return; }
+    cerrado = true; pintar();
+    setTimeout(function(){
+      tab[tiroMaquina()] = "O";
+      cerrado = false; pintar();
+      const suya = linea("O");
+      if(suya){ blip("error"); terminar("Ganó el gato. Otra vez.", false, suya); return; }
+      if(!libres().length) terminar("Empate. Otra vez.", false);
+    }, 320);
+  }
+  function nueva(){
+    tab = ["","","","","","","","",""];
+    cerrado = false;
+    celdas.forEach(function(b){ b.classList.remove("marca"); });
+    msg.textContent = "Te toca.";
+    otra.hidden = true;
+    pintar();
+  }
+  otra.addEventListener("click", function(){ blip("sel"); nueva(); });
+  nueva();
+
+  // Lo que llama el formulario cuando hace falta comprobar.
+  pedirGato = function(cb){
+    alGanar = cb;
+    reto.hidden = false;
+    nueva();
+    reto.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    celdas[4].focus({ preventScroll: true });
+  };
+})();
+
+/* ===== confirmación: usa POST /api/contact, el mismo endpoint del sitio =====
+   El Worker exige nombre, (email o teléfono), un "service" y un mensaje de al
+   menos 10 caracteres, así que el mensaje se arma aquí con las respuestas. */
+(function(){
+  const form = document.getElementById("rsvp-form");
+  if(!form) return;
+  const btn = document.getElementById("f-btn");
+  const estado = document.getElementById("f-status");
+  const tarjeta = document.getElementById("rsvp-card");
+  // Fuera del dominio del sitio (vista previa) no hay endpoint al que llamar.
+  const enVivo = location.hostname.endsWith("jrhm.studio") ||
+                 location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  let enviando = false, retando = false;
+
+  function marcar(campo, texto){
+    const fila = form.querySelector('[data-field="' + campo + '"]');
+    if(!fila) return;
+    fila.classList.toggle("bad", Boolean(texto));
+    fila.querySelector(".err").textContent = texto || "";
+  }
+  function limpiar(){ marcar("nombre", ""); }
+  function decir(texto, clase){
+    estado.textContent = texto || "";
+    estado.className = "f-status" + (clase ? " " + clase : "");
+  }
+
+  form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    if(enviando || retando) return;
+    limpiar(); decir("");
+
+    if(form.elements.nombre.value.trim().length < 2){
+      marcar("nombre", "ESCRIBE TU NOMBRE");
+      blip("error");
+      decir("Revisa los campos marcados.", "bad");
+      return;
+    }
+
+    // Primero la comprobación; el envío va en cuanto se gana.
+    if(!gatoHecho && pedirGato){
+      retando = true;
+      pedirGato(function(){ retando = false; enviar(); });
+      return;
+    }
+    enviar();
+  });
+
+  async function enviar(){
+    const nombre = form.elements.nombre.value.trim();
+    const asiste = form.elements.asiste.value;
+    const acomp = form.elements.acomp.value.trim() || "0";
+
+    const payload = {
+      // form: "rsvp" le dice al Worker que esta confirmación no trae datos
+      // de contacto, porque quien responde ya está invitado.
+      form: "rsvp",
+      name: nombre,
+      service: "Cumple 31 de Rick (confirmación)",
+      message: [
+        "Confirmación para el cumpleaños 31 de Rick (23 de diciembre).",
+        "¿Asiste?: " + (asiste === "si" ? "Sí" : "No puede ir"),
+        "Acompañantes: " + acomp
+      ].join("\n"),
+      lang: "es"
+    };
+
+    if(!enVivo){
+      exito(asiste, true);
+      return;
+    }
+
+    enviando = true;
+    btn.disabled = true;
+    decir("Enviando...");
+    try{
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      let data = {};
+      try{ data = await res.json(); }catch(e){}
+      if(res.ok && data.success){
+        exito(asiste, false);
+      } else {
+        decir(data.error || "No se pudo enviar. Intenta de nuevo.", "bad");
+        btn.disabled = false;
+        enviando = false;
+      }
+    }catch(err){
+      decir("Sin conexión. Intenta de nuevo en un momento.", "bad");
+      btn.disabled = false;
+      enviando = false;
+    }
+  }
+
+  function exito(asiste, demo){
+    blip("listo");
+    const viene = asiste === "si";
+    const caja = document.createElement("div");
+    caja.className = "done";
+    const ico = document.createElement("span");
+    ico.className = "ico";
+    ico.innerHTML = svgSprite(viene ? "heart" : "heart_empty");
+    const big = document.createElement("p");
+    big.className = "big";
+    big.textContent = viene ? "CONFIRMACION GUARDADA" : "ANOTADO";
+    const sub = document.createElement("p");
+    sub.className = "sub";
+    sub.textContent = viene
+      ? "Nos vemos el 23."
+      : "Gracias por avisar.";
+    caja.appendChild(ico); caja.appendChild(big); caja.appendChild(sub);
+    if(demo){
+      const nota = document.createElement("p");
+      nota.className = "sub";
+      nota.style.color = "#8e8e8e";
+      nota.textContent = "(Vista previa: el correo solo sale de verdad desde jrhm.studio.)";
+      caja.appendChild(nota);
+    }
+    form.replaceWith(caja);
+    tarjeta.querySelector(".card-bar").lastChild.textContent = viene ? " ASISTENCIA CONFIRMADA" : " RESPUESTA RECIBIDA";
+  }
+})();
+
+/* ===== riff punk sintetizado =====
+   Es el respaldo del reproductor: suena solo si el archivo de la pista no se
+   puede cargar, para que la página nunca quede muda. */
+let AC=null, MST=null, SFX=null, CURVA=null, RUIDO=null, sonando=false, reloj=null, compas=0, prox=0;
+const TEMPO = 176, RIFF = [110.00, 87.31, 130.81, 98.00];
+const V = {osc:"sawtooth", lvl:.15, chugs:8, drums:.85, lead:.085, corte:2600};
+function curva(k){
+  const n = 1024, c = new Float32Array(n);
+  for(let i = 0; i < n; i++){ const x = i * 2 / n - 1; c[i] = (3 + k) * x * 20 * Math.PI / 180 / (Math.PI + k * Math.abs(x)); }
+  return c;
+}
+function initAudio(){
+  if(AC) return true;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!Ctx) return false;
+  AC = new Ctx();
+  MST = AC.createGain(); MST.gain.value = 0; MST.connect(AC.destination);
+  // Los blips van por su propia salida: si no, silenciar la música los
+  // apagaría también, y son respuesta a un clic, no fondo.
+  SFX = AC.createGain(); SFX.gain.value = .3; SFX.connect(AC.destination);
+  CURVA = curva(22);
+  RUIDO = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+  const d = RUIDO.getChannelData(0);
+  for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return true;
+}
+function acorde(root,t,dur){
+  const g = AC.createGain();
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.linearRampToValueAtTime(V.lvl,t+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  const ws = AC.createWaveShaper(); ws.curve = CURVA; ws.oversample = "2x";
+  const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = V.corte;
+  const post = AC.createGain(); post.gain.value = .45;
+  g.connect(ws); ws.connect(lp); lp.connect(post); post.connect(MST);
+  [1, 1.4983, 2].forEach(function(m){
+    const o = AC.createOscillator(); o.type = V.osc; o.frequency.value = root * m;
+    o.connect(g); o.start(t); o.stop(t + dur + .02);
+  });
+}
+function lead(f,t,dur){
+  const g = AC.createGain();
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(V.lead,t+.01);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  const o = AC.createOscillator(); o.type = "square"; o.frequency.value = f;
+  o.connect(g); g.connect(MST); o.start(t); o.stop(t + dur + .02);
+}
+function bombo(t,amp){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = "sine"; o.frequency.setValueAtTime(142,t); o.frequency.exponentialRampToValueAtTime(45,t+.12);
+  g.gain.setValueAtTime(.9*amp,t); g.gain.exponentialRampToValueAtTime(.001,t+.16);
+  o.connect(g); g.connect(MST); o.start(t); o.stop(t+.18);
+}
+function ruido(t,dur,tipo,frec,amp){
+  const s = AC.createBufferSource(); s.buffer = RUIDO;
+  const f = AC.createBiquadFilter(); f.type = tipo; f.frequency.value = frec;
+  const g = AC.createGain(); g.gain.setValueAtTime(amp,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  s.connect(f); f.connect(g); g.connect(MST); s.start(t); s.stop(t+dur);
+}
+function tocarCompas(i,t0){
+  const beat = 60 / TEMPO, raiz = RIFF[i % 4], paso = beat * 4 / V.chugs;
+  for(let k = 0; k < V.chugs; k++) acorde(raiz, t0 + k * paso, paso * .92);
+  const mel = [0,7,12,7];
+  for(let k = 0; k < 4; k++) lead(raiz * 4 * Math.pow(2, mel[(k + i) % 4] / 12), t0 + k * beat, beat * .5);
+  bombo(t0, V.drums); bombo(t0 + 2 * beat, V.drums);
+  ruido(t0 + beat, .14, "bandpass", 1900, .5 * V.drums);
+  ruido(t0 + 3 * beat, .14, "bandpass", 1900, .5 * V.drums);
+  for(let k = 0; k < 8; k++) ruido(t0 + k * beat / 2, .035, "highpass", 7800, .15 * V.drums);
+}
+function planificar(){
+  if(!AC) return;
+  const largo = 4 * 60 / TEMPO;
+  while(prox < AC.currentTime + .5){ tocarCompas(compas++, prox); prox += largo; }
+}
+function arrancarRiff(){
+  if(!initAudio()) return;
+  if(AC.state === "suspended") AC.resume();
+  sonando = true; compas = 0; prox = AC.currentTime + .08;
+  MST.gain.cancelScheduledValues(AC.currentTime);
+  MST.gain.setValueAtTime(0, AC.currentTime);
+  MST.gain.linearRampToValueAtTime(.5, AC.currentTime + .25);
+  planificar(); reloj = setInterval(planificar, 120);
+}
+function pararRiff(){
+  sonando = false;
+  if(reloj){ clearInterval(reloj); reloj = null; }
+  if(AC){ MST.gain.cancelScheduledValues(AC.currentTime); MST.gain.setTargetAtTime(0, AC.currentTime, .05); }
+}
+
+/* ===== blips =====
+   Respuesta sonora a cada clic, con el mismo motor del riff. Son tonos
+   cuadrados cortos: lo que haría una consola al mover el cursor. */
+function tono(f, t0, dur, vol){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = "square";
+  o.frequency.setValueAtTime(f, t0);
+  g.gain.setValueAtTime(.0001, t0);
+  g.gain.linearRampToValueAtTime(vol === undefined ? .5 : vol, t0 + .006);
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g); g.connect(SFX);
+  o.start(t0); o.stop(t0 + dur + .02);
+}
+function blip(cual){
+  if(!initAudio()) return;
+  if(AC.state === "suspended") AC.resume();
+  const t = AC.currentTime;
+  if(cual === "tic"){ tono(900, t, .05); }
+  else if(cual === "sel"){ tono(660, t, .05); tono(990, t + .05, .07); }
+  else if(cual === "moneda"){ tono(988, t, .07); tono(1319, t + .07, .15); }
+  else if(cual === "listo"){ [523, 659, 784, 1047].forEach(function(f, i){ tono(f, t + i * .07, .11); }); }
+  else if(cual === "error"){ tono(220, t, .1, .4); tono(165, t + .1, .17, .4); }
+  else if(cual === "fiesta"){ [392, 523, 659, 784, 1047, 1319].forEach(function(f, i){ tono(f, t + i * .06, .12); }); }
+}
+
+/* ===== reproductor =====
+   Las pistas son archivos del propio sitio, en /cumple/audio/. Para agregar o
+   cambiar canciones basta con dejar el archivo ahí y editar esta lista. */
+const PISTAS = [
+  { archivo: "audio/el-cuello-perfecto.mp3", titulo: "El Cuello Perfecto", artista: "PXNDX" }
+];
+
+(function(){
+  const audio = document.getElementById("p-audio");
+  const elTit = document.getElementById("p-titulo");
+  const elArt = document.getElementById("p-artista");
+  const elNota = document.getElementById("p-nota");
+  const barra = document.getElementById("p-barra");
+  const bPlay = document.getElementById("p-play");
+  const bPrev = document.getElementById("p-prev");
+  const bNext = document.getElementById("p-next");
+  const GESTOS = ["pointerdown", "keydown", "touchstart"];
+  let i = 0, enRespaldo = false, sonandoAlgo = false, cambiando = false, quitarGesto = null;
+
+  // Ningún navegador deja sonar audio sin que el visitante haya tocado la
+  // página. Cuando bloquean el arranque automático, se queda esperando el
+  // primer gesto, sea donde sea, y la música entra ahí sin anunciar nada.
+  function esperarGesto(){
+    if(quitarGesto) return;
+    const arranca = function(){ soltar(); tocar(true); };
+    const soltar = function(){
+      GESTOS.forEach(function(e){ document.removeEventListener(e, arranca); });
+      quitarGesto = null;
+    };
+    GESTOS.forEach(function(e){ document.addEventListener(e, arranca); });
+    quitarGesto = soltar;
+  }
+
+  function pintar(){
+    document.body.classList.toggle("playing", sonandoAlgo);
+    bPlay.textContent = sonandoAlgo ? "||" : ">";
+    bPlay.setAttribute("aria-pressed", sonandoAlgo ? "true" : "false");
+  }
+
+  function cargar(n){
+    i = ((n % PISTAS.length) + PISTAS.length) % PISTAS.length;
+    const p = PISTAS[i];
+    elTit.textContent = p.titulo;
+    elArt.textContent = p.artista;
+    elNota.textContent = "";
+    barra.style.width = "0%";
+    audio.src = p.archivo;
+  }
+
+  // porUsuario distingue el intento automático del clic. Sin gesto previo no
+  // suena nada, ni el archivo ni el riff, así que un fallo automático solo
+  // significa "todavía no": no es motivo para dar el archivo por perdido.
+  function tocar(porUsuario){
+    audio.play().then(function(){
+      enRespaldo = false; pararRiff(); sonandoAlgo = true; pintar();
+    }).catch(function(){
+      if(!porUsuario){ esperarGesto(); return; }
+      enRespaldo = true;
+      elNota.textContent = "No encuentro el archivo: suena un riff de respaldo.";
+      arrancarRiff(); sonandoAlgo = true; pintar();
+    });
+  }
+
+  function pausar(){
+    if(quitarGesto) quitarGesto();
+    if(enRespaldo) pararRiff(); else audio.pause();
+    sonandoAlgo = false; pintar();
+  }
+
+  function alternar(){
+    if(quitarGesto) quitarGesto();
+    sonandoAlgo ? pausar() : tocar(true);
+  }
+
+  function saltar(d){
+    if(quitarGesto) quitarGesto();
+    const seguia = sonandoAlgo;
+    // Cambiar el src dispara un "pause" del navegador que no es del usuario.
+    cambiando = true;
+    setTimeout(function(){ cambiando = false; }, 400);
+    if(enRespaldo){ pararRiff(); enRespaldo = false; }
+    cargar(i + d);
+    if(seguia) tocar(true); else { sonandoAlgo = false; pintar(); }
+  }
+
+  audio.addEventListener("timeupdate", function(){
+    if(!audio.duration) return;
+    barra.style.width = (audio.currentTime / audio.duration * 100).toFixed(1) + "%";
+  });
+  audio.addEventListener("ended", function(){ saltar(1); });
+  audio.addEventListener("pause", function(){
+    if(cambiando || enRespaldo || !sonandoAlgo || audio.ended) return;
+    sonandoAlgo = false; pintar();
+  });
+
+  bPlay.addEventListener("click", alternar);
+  bPrev.addEventListener("click", function(){ blip("sel"); saltar(-1); });
+  bNext.addEventListener("click", function(){ blip("sel"); saltar(1); });
+  if(PISTAS.length < 2){ bPrev.hidden = true; bNext.hidden = true; }
+
+  cargar(0);
+  audio.volume = .5;
+  pintar();
+  // Arranque automático al abrir. Si el navegador lo rechaza, esperarGesto()
+  // deja la música lista para el primer toque.
+  tocar(false);
+})();
+</script>
+</body>
+</html>

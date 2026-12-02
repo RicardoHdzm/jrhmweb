@@ -48,7 +48,10 @@ function messagesFor(lang) {
   return lang === 'en' ? MESSAGES.en : MESSAGES.es;
 }
 
-function validatePayload({ name, email, phone, service, message }, m) {
+// pideContacto: el formulario del estudio necesita saber a quién responder.
+// El de la invitación (/cumple/) no, porque quien confirma ya está invitado y
+// no hay nada que contestarle; manda form: "rsvp" y se le acepta sin contacto.
+function validatePayload({ name, email, phone, service, message }, m, pideContacto) {
   const errors = [];
 
   if (!name || name.trim().length < 2) errors.push(m.name);
@@ -56,7 +59,7 @@ function validatePayload({ name, email, phone, service, message }, m) {
   const hasEmail = email && email.trim() !== '';
   const hasPhone = phone && phone.trim() !== '';
 
-  if (!hasEmail && !hasPhone) {
+  if (pideContacto && !hasEmail && !hasPhone) {
     errors.push(m.contact);
   }
   if (hasEmail && !emailRegex.test(email.trim())) errors.push(m.email);
@@ -98,7 +101,8 @@ async function handleContact(request, env) {
   }
 
   const m = messagesFor(payload && payload.lang);
-  const errors = validatePayload(payload, m);
+  const pideContacto = !(payload && payload.form === 'rsvp');
+  const errors = validatePayload(payload, m, pideContacto);
   if (errors.length > 0) {
     return json({ error: errors.join(' ') }, 400);
   }
@@ -108,7 +112,7 @@ async function handleContact(request, env) {
   const phone = (payload.phone || '').trim();
   const service = payload.service.trim();
   const message = payload.message.trim();
-  const contactLine = [email, phone].filter(Boolean).join(' · ');
+  const contactLine = [email, phone].filter(Boolean).join(' · ') || 'sin datos de contacto';
 
   // Decir cuáles faltan, no solo que falta algo: si no, un 500 aquí obliga a
   // adivinar. Solo los nombres — los valores no se registran nunca.
