@@ -810,12 +810,12 @@ function seleccionar(el){
     ico.innerHTML = svgSprite(viene ? "heart" : "heart_empty");
     const big = document.createElement("p");
     big.className = "big";
-    big.textContent = viene ? "PARTIDA GUARDADA" : "ANOTADO";
+    big.textContent = viene ? "CONFIRMACION GUARDADA" : "ANOTADO";
     const sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent = viene
-      ? "Nos vemos el miércoles 23 a las 6:00 pm en Privado Country Club."
-      : "Gracias por avisar. Te guardamos pastel de todos modos.";
+      ? "Nos vemos el 23."
+      : "Gracias por avisar.";
     caja.appendChild(ico); caja.appendChild(big); caja.appendChild(sub);
     if(demo){
       const nota = document.createElement("p");
