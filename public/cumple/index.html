@@ -60,6 +60,7 @@ p{margin:0}
 
 .escena{min-height:100%;display:grid;place-items:center;gap:22px;
   grid-template-rows:1fr auto;perspective:1100px;position:relative}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
 .ruido{position:fixed;inset:0;pointer-events:none;z-index:40;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
 
@@ -85,8 +86,36 @@ p{margin:0}
 .cuerpo{position:absolute;left:0;right:0;top:11%;bottom:0;background:#0b0b0b;
   border:2px solid var(--hot);overflow:hidden;
   box-shadow:0 0 34px rgba(255,255,255,.12);
-  display:grid;align-content:center;justify-items:center;gap:10px;padding:14px 10px;
+  display:grid;align-content:center;justify-items:center;gap:9px;
+  padding:30px 12px 46px;
   transition:clip-path .45s ease .1s}
+/* El agujero para colgarlo del gancho, como los sobres de verdad. */
+.agujero{position:absolute;left:50%;top:50%;translate:-50% -50%;
+  width:30px;height:10px;border:2px solid var(--hot);border-radius:99px;background:#060606}
+/* Marcas de registro en las cuatro esquinas. */
+.esquinas{position:absolute;inset:7px;pointer-events:none;opacity:.45;
+  background:
+    linear-gradient(var(--hot) 0 0) 0 0/11px 2px no-repeat,
+    linear-gradient(var(--hot) 0 0) 0 0/2px 11px no-repeat,
+    linear-gradient(var(--hot) 0 0) 100% 0/11px 2px no-repeat,
+    linear-gradient(var(--hot) 0 0) 100% 0/2px 11px no-repeat,
+    linear-gradient(var(--hot) 0 0) 0 100%/11px 2px no-repeat,
+    linear-gradient(var(--hot) 0 0) 0 100%/2px 11px no-repeat,
+    linear-gradient(var(--hot) 0 0) 100% 100%/11px 2px no-repeat,
+    linear-gradient(var(--hot) 0 0) 100% 100%/2px 11px no-repeat}
+/* Sello de garantia arriba a la derecha. */
+.sello{position:absolute;top:11px;right:11px;width:30px;height:30px;border-radius:50%;
+  border:2px solid var(--hot);background:#0b0b0b;display:grid;place-items:center;
+  box-shadow:0 0 12px rgba(255,255,255,.35)}
+.sello svg{width:13px;height:13px;fill:var(--hot);display:block}
+.raya{width:58%;height:2px;background:var(--hot);opacity:.55;position:relative}
+/* Codigo de barras al pie, con anchos irregulares. */
+.barras{position:absolute;left:14px;right:14px;bottom:22px;height:17px;opacity:.85;
+  background:repeating-linear-gradient(90deg,
+    var(--hot) 0 2px,transparent 2px 5px,var(--hot) 5px 6px,transparent 6px 10px,
+    var(--hot) 10px 12px,transparent 12px 13px,var(--hot) 13px 14px,transparent 14px 18px)}
+.chica{position:absolute;left:0;right:0;bottom:7px;font-size:6px;letter-spacing:.1em;
+  color:var(--dim2);text-align:center}
 .cuerpo::before{content:"";position:absolute;inset:0;
   background-image:
     repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 6px,transparent 6px 14px),
@@ -95,12 +124,12 @@ p{margin:0}
   background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.5) 46%,transparent 60%);
   background-size:260% 100%;animation:foil 3.4s linear infinite}
 @keyframes foil{to{background-position:-260% 0}}
-.marca{position:relative;font-size:clamp(17px,6vw,24px);color:var(--hot);letter-spacing:.04em;
-  text-shadow:0 0 12px rgba(255,255,255,.5)}
-.serie{position:relative;font-size:7px;color:var(--dim);letter-spacing:.14em;text-align:center;
-  line-height:2.2}
-.cuantas{position:relative;font-size:7px;letter-spacing:.14em;color:#070707;background:var(--hot);
-  padding:4px 7px}
+.marca{position:relative;font-size:clamp(13px,4.6vw,17px);color:var(--hot);letter-spacing:.03em;
+  line-height:1.7;text-align:center;text-shadow:0 0 12px rgba(255,255,255,.5)}
+.serie{position:relative;font-size:7.5px;color:var(--ink);letter-spacing:.12em;text-align:center;
+  line-height:2.1}
+.cuantas{position:relative;font-size:7px;letter-spacing:.12em;color:#070707;background:var(--hot);
+  padding:5px 9px;margin-top:2px}
 .pide{font-size:9px;letter-spacing:.2em;color:var(--hot);animation:guina 1.1s steps(2,end) infinite}
 @keyframes guina{50%{opacity:0}}
 
@@ -130,7 +159,7 @@ p{margin:0}
   background:linear-gradient(160deg,#141414,#060606 60%);
   border:2px solid var(--hot);box-shadow:0 0 0 4px #000,0 0 38px rgba(255,255,255,.14);
   padding:9px;display:flex;flex-direction:column;gap:7px}
-.dorso{transform:rotateY(180deg);overflow-y:auto}
+.dorso{transform:rotateY(180deg);overflow-y:auto;padding:13px;gap:0}
 .brillo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;
   transition:opacity .3s ease;
   background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.3),transparent 62%)}
@@ -173,25 +202,26 @@ p{margin:0}
 
 /* ---------------- dorso: confirmar ---------------- */
 .dorso h2{margin:0;font-size:9px;color:var(--hot);letter-spacing:.12em;line-height:2;
-  border-bottom:1px solid var(--line);padding-bottom:7px}
-.form{flex:1 1 auto;display:grid;align-content:start;gap:9px;padding-top:9px}
+  border-bottom:1px solid var(--line);padding-bottom:9px;flex:0 0 auto}
+.form{flex:1 1 auto;display:grid;align-content:center;gap:13px;padding:6px 0}
 /* .form, .reto y .hecho definen display, así que [hidden] hay que apagarlo a
    mano: la regla de autor le gana a la del navegador. */
 .form[hidden],.reto[hidden],.hecho[hidden]{display:none}
-.campo{display:grid;gap:5px}
+.campo{display:grid;gap:6px;min-width:0}
 .campo label{font-size:7px;color:var(--dim);letter-spacing:.12em}
 .campo input,.campo select{width:100%;background:#000;border:1px solid var(--line);
-  color:var(--ink);font-family:var(--pix);font-size:8.5px;padding:7px;border-radius:0}
+  color:var(--ink);font-family:var(--pix);font-size:8.5px;padding:9px 8px;border-radius:0}
 .campo input:focus,.campo select:focus{outline:none;border-color:var(--hot)}
 .campo.mal input{border-color:#ff6b6b}
-.dupla{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.estado{font-size:7px;line-height:2;color:var(--dim);min-height:2em;text-align:center}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.estado{font-size:7px;line-height:2;color:var(--dim);min-height:2em;text-align:center;
+  flex:0 0 auto;margin-top:auto;padding-top:6px}
 .estado.mal{color:#ff8f8f}
 .estado.bien{color:var(--hot)}
 
-.reto{flex:1 1 auto;display:grid;align-content:start;justify-items:center;gap:9px;padding-top:9px}
+.reto{flex:1 1 auto;display:grid;align-content:center;justify-items:center;gap:13px;padding:6px 0}
 .reto .texto{font-size:7px;color:var(--dim);letter-spacing:.1em;text-align:center;line-height:2}
-.gato{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:min(100%,150px);
+.gato{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:min(100%,168px);
   background:var(--line);border:1px solid var(--line)}
 .gato button{aspect-ratio:1;background:#000;border:0;color:var(--hot);font-family:var(--pix);
   font-size:13px;line-height:1;cursor:pointer;padding:0}
@@ -226,17 +256,38 @@ p{margin:0}
 
 <div class="ruido"></div>
 
+<!-- La estrella pixelada, definida una vez: la usan el sello del sobre y la
+     fila de cinco de la carta. -->
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <defs><g id="e5">
+    <rect x="4" y="0" width="1" height="1"/>
+    <rect x="3" y="1" width="3" height="2"/>
+    <rect x="0" y="3" width="9" height="1"/>
+    <rect x="1" y="4" width="7" height="1"/>
+    <rect x="2" y="5" width="5" height="2"/>
+    <rect x="1" y="7" width="2" height="1"/><rect x="6" y="7" width="2" height="1"/>
+    <rect x="1" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/>
+  </g></defs>
+</svg>
+
 <div class="escena" id="escena">
 
   <button class="sobre" id="sobre" type="button" aria-label="Abrir el sobre">
     <span class="pack">
-      <span class="tira"></span>
+      <span class="tira"><span class="agujero"></span></span>
       <span class="dientes"></span>
       <span class="cuerpo">
         <span class="foil"></span>
-        <span class="marca">RICK</span>
-        <span class="serie">SERIE 31<br>EDICION LIMITADA</span>
-        <span class="cuantas">1 CARTA</span>
+        <span class="esquinas"></span>
+        <span class="sello">
+          <svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#e5"/></svg>
+        </span>
+        <span class="marca">Cumpleaños<br>Rick</span>
+        <span class="raya"></span>
+        <span class="serie">Serie 31<br>Edicion limitada</span>
+        <span class="cuantas">Incluye 1 Carta</span>
+        <span class="barras"></span>
+        <span class="chica">no se aceptan devoluciones</span>
       </span>
     </span>
     <span class="pide">TOCA PARA ABRIR</span>
@@ -284,15 +335,6 @@ p{margin:0}
             <div class="fila">
               <span class="estrellas" role="img" aria-label="Cinco estrellas de cinco">
                 <svg viewBox="0 0 59 9" shape-rendering="crispEdges" aria-hidden="true">
-                  <defs><g id="e5">
-                    <rect x="4" y="0" width="1" height="1"/>
-                    <rect x="3" y="1" width="3" height="2"/>
-                    <rect x="0" y="3" width="9" height="1"/>
-                    <rect x="1" y="4" width="7" height="1"/>
-                    <rect x="2" y="5" width="5" height="2"/>
-                    <rect x="1" y="7" width="2" height="1"/><rect x="6" y="7" width="2" height="1"/>
-                    <rect x="1" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/>
-                  </g></defs>
                   <use href="#e5" x="0"/><use href="#e5" x="12.5"/><use href="#e5" x="25"/>
                   <use href="#e5" x="37.5"/><use href="#e5" x="50"/>
                 </svg>
@@ -326,7 +368,7 @@ p{margin:0}
                 <input id="f-acomp" name="acomp" type="number" min="0" max="10" value="0" inputmode="numeric">
               </div>
             </div>
-            <button class="btn lleno" type="submit" id="f-btn">ENVIAR</button>
+            <button class="btn lleno" type="submit" id="f-btn" style="width:100%">ENVIAR</button>
           </form>
 
           <div class="reto" id="reto" hidden>
