@@ -142,14 +142,9 @@ p{margin:0}
 .jefe .lv b{color:var(--hot);font-weight:400}
 
 .ventana{position:relative;flex:0 0 auto;height:34%;border:1px solid var(--line);
-  background:#000;display:grid;place-items:center;overflow:hidden}
-.ventana::before{content:"";position:absolute;inset:0;
-  background-image:
-    linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);
-  background-size:12px 12px}
-.ventana canvas{position:relative;image-rendering:pixelated;max-height:76%;width:auto;
-  filter:drop-shadow(0 0 8px rgba(255,255,255,.3))}
+  background:#000;overflow:hidden}
+.ventana canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  image-rendering:pixelated}
 .franja{display:flex;justify-content:space-between;gap:6px;font-size:7px;color:var(--dim);
   letter-spacing:.08em}
 .franja b{color:var(--hot);font-weight:400}
@@ -171,6 +166,9 @@ p{margin:0}
 @keyframes late{50%{opacity:.3}}
 .pie .fila{display:flex;justify-content:space-between;gap:6px;font-size:7px;color:var(--dim)}
 .pie .fila b{color:var(--hot);font-weight:400}
+.estrellas{display:flex;align-items:center}
+.estrellas svg{height:9px;width:auto;display:block;fill:var(--hot);
+  filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
 
 /* ---------------- dorso: confirmar ---------------- */
 .dorso h2{margin:0;font-size:9px;color:var(--hot);letter-spacing:.12em;line-height:2;
@@ -258,7 +256,7 @@ p{margin:0}
 
           <div class="franja">
             <span>No. <b>031</b></span>
-            <span id="para">FIESTA</span>
+            <span id="para"></span>
             <span><b>1/1</b></span>
           </div>
 
@@ -281,7 +279,21 @@ p{margin:0}
               <span>XP <b id="xpn">--%</b></span>
             </div>
             <div class="fila">
-              <span>ULTRA RARA</span>
+              <span class="estrellas" role="img" aria-label="Cinco estrellas de cinco">
+                <svg viewBox="0 0 59 9" shape-rendering="crispEdges" aria-hidden="true">
+                  <defs><g id="e5">
+                    <rect x="4" y="0" width="1" height="1"/>
+                    <rect x="3" y="1" width="3" height="2"/>
+                    <rect x="0" y="3" width="9" height="1"/>
+                    <rect x="1" y="4" width="7" height="1"/>
+                    <rect x="2" y="5" width="5" height="2"/>
+                    <rect x="1" y="7" width="2" height="1"/><rect x="6" y="7" width="2" height="1"/>
+                    <rect x="1" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/>
+                  </g></defs>
+                  <use href="#e5" x="0"/><use href="#e5" x="12.5"/><use href="#e5" x="25"/>
+                  <use href="#e5" x="37.5"/><use href="#e5" x="50"/>
+                </svg>
+              </span>
               <span>jrhm.studio</span>
             </div>
           </div>
@@ -392,94 +404,42 @@ function blip(cual){
   }
 }
 
-/* ===== el sprite de la ventana =====
-   Los logos se redibujan en una rejilla chica y a cuatro grises, y giran sobre
-   su eje dentro del marco de la carta. */
-var LOGOS = ["img/pika.png","img/monster.png","img/rm.png","img/pxndx.png","img/logo.png"];
+/* ===== el arte de la carta =====
+   La ilustracion se redibuja en una rejilla chica y a cuatro grises, como el
+   resto de la invitacion. Lleva tramado ordenado: sin el, una foto se parte
+   en cuatro manchones planos en vez de degradar. */
 var GRISES = [0x3d3d3d, 0x8e8e8e, 0xd2d2d2, 0xffffff];
+var BAYER = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 function luz(r,g,b){ return (0.2126*r + 0.7152*g + 0.0722*b) / 255; }
-
-function pixelar(ruta, lado, listo){
-  var img = new Image();
-  img.onload = function(){
-    var e = lado / Math.max(img.width, img.height);
-    var w = Math.max(1, Math.round(img.width * e));
-    var h = Math.max(1, Math.round(img.height * e));
-    var tmp = document.createElement("canvas");
-    tmp.width = w; tmp.height = h;
-    var tc = tmp.getContext("2d", { willReadFrequently: true });
-    tc.drawImage(img, 0, 0, w, h);
-    var datos;
-    try { datos = tc.getImageData(0, 0, w, h); } catch(err){ return; }
-    var p = datos.data, vivos = new Float32Array(w * h), suma = 0, n = 0, k, i, l;
-    for(k = 0; k < w * h; k++){
-      i = k * 4;
-      l = luz(p[i], p[i+1], p[i+2]);
-      if(p[i+3] < 110){ vivos[k] = -1; continue; }
-      vivos[k] = l; suma += l; n++;
-    }
-    // Un logo casi todo negro se perdería sobre el fondo: se invierte.
-    var invertir = n > 0 && (suma / n) < .4;
-    for(k = 0; k < w * h; k++){
-      i = k * 4;
-      if(vivos[k] < 0){ p[i+3] = 0; continue; }
-      var v = invertir ? 1 - vivos[k] : vivos[k];
-      var t = GRISES[Math.min(3, Math.max(0, Math.round(v * 3)))];
-      p[i] = (t >> 16) & 255; p[i+1] = (t >> 8) & 255; p[i+2] = t & 255; p[i+3] = 255;
-    }
-    var fuera = document.createElement("canvas");
-    fuera.width = w; fuera.height = h;
-    var fc = fuera.getContext("2d");
-    fc.imageSmoothingEnabled = false;
-    fc.putImageData(datos, 0, 0);
-    listo(fuera);
-  };
-  img.src = ruta;
-}
 
 (function(){
   var lienzo = document.getElementById("sprite");
-  var ctx = lienzo.getContext("2d");
-  var listos = [], actual = 0, angulo = 0, ultimo = null, dibujado = false;
-  var quieto = matchMedia("(prefers-reduced-motion:reduce)").matches;
-
-  LOGOS.forEach(function(ruta, i){
-    pixelar(ruta, 34, function(c){ listos[i] = c; if(!dibujado) pinta(); });
-  });
-
-  function pinta(){
-    var c = listos[actual];
-    if(!c) return;
-    dibujado = true;
-    // El giro se hace estrechando el dibujo: así el pixel nunca se interpola.
-    var k = Math.abs(Math.cos(angulo * Math.PI / 180));
-    var w = Math.max(1, Math.round(c.width * k));
-    if(lienzo.width !== c.width || lienzo.height !== c.height){
-      lienzo.width = c.width; lienzo.height = c.height;
+  if(!lienzo) return;
+  var W = 116, H = 58;
+  lienzo.width = W; lienzo.height = H;
+  var ctx = lienzo.getContext("2d", { willReadFrequently: true });
+  var img = new Image();
+  img.onload = function(){
+    // "cover": se llena la ventana y se recorta lo que sobra, sin deformar.
+    var e = Math.max(W / img.width, H / img.height);
+    var w = img.width * e, h = img.height * e;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    var d;
+    try { d = ctx.getImageData(0, 0, W, H); } catch(err){ return; }
+    var p = d.data, x, y, i, l, t;
+    for(y = 0; y < H; y++){
+      for(x = 0; x < W; x++){
+        i = (y * W + x) * 4;
+        l = luz(p[i], p[i+1], p[i+2]) + (BAYER[y & 3][x & 3] / 16 - .5) / 3;
+        t = GRISES[Math.min(3, Math.max(0, Math.round(l * 3)))];
+        p[i] = (t >> 16) & 255; p[i+1] = (t >> 8) & 255; p[i+2] = t & 255; p[i+3] = 255;
+      }
     }
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, lienzo.width, lienzo.height);
-    ctx.drawImage(c, Math.round((c.width - w) / 2), 0, w, c.height);
-  }
-  function siguiente(){
-    var n = LOGOS.length, intentos = 0;
-    actual = (actual + 1) % n;
-    while(!listos[actual] && intentos < n){ actual = (actual + 1) % n; intentos++; }
-  }
-  function cruza(a, b, p){ return b >= a ? (a < p && p <= b) : (p > a || p <= b); }
-  function cuadro(t){
-    if(ultimo === null) ultimo = t;
-    var dt = Math.min(.05, (t - ultimo) / 1000);
-    ultimo = t;
-    var antes = angulo;
-    angulo = (angulo + 66 * dt) % 360;
-    // Al pasar de canto (90 y 270) no se ve nada: ahí se cambia de logo.
-    if(cruza(antes, angulo, 90) || cruza(antes, angulo, 270)) siguiente();
-    pinta();
-    requestAnimationFrame(cuadro);
-  }
-  if(quieto) setInterval(function(){ siguiente(); pinta(); }, 3500);
-  else requestAnimationFrame(cuadro);
+    ctx.putImageData(d, 0, 0);
+  };
+  img.src = "img/rick.jpeg";
 })();
 
 /* ===== barra de XP y cuenta atrás ===== */
