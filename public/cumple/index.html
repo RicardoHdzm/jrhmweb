@@ -864,106 +864,145 @@ var pedirGato = null;
       c.fillRect(x + t[0] * s, y + t[1] * s, t[2] * s, t[3] * s);
     }
   }
-  function linea(c, y, W, P){
-    c.fillStyle = "rgba(255,255,255,.26)";
-    c.fillRect(P, y, W - P * 2, 1);
+
+  // Mide la carta de verdad y la calca: posiciones, cuerpos y colores salen de
+  // los elementos, no de numeros escritos a mano. Asi la imagen sigue cualquier
+  // cambio de la carta sin tener que tocar esto.
+  function caja(el, R, k){
+    var r = el.getBoundingClientRect();
+    return { x: (r.left - R.left) * k, y: (r.top - R.top) * k,
+             w: r.width * k, h: r.height * k };
   }
-  function texto1(el){ return el ? el.textContent.trim() : ""; }
+
+  // Escribe el contenido de un elemento respetando el color de cada trozo (los
+  // <b> van en blanco) y los saltos de <br>.
+  function escribe(c, el, R, k){
+    var b = caja(el, R, k);
+    var cs = getComputedStyle(el);
+    var cuerpo = parseFloat(cs.fontSize) * k;
+    var lineas = 1, n;
+    for(n = 0; n < el.childNodes.length; n++) if(el.childNodes[n].nodeName === "BR") lineas++;
+    var alto = b.h / lineas;
+    var x = b.x, y = b.y + alto / 2, fila = 0;
+    c.font = cuerpo + "px " + PIX;
+    c.textBaseline = "middle";
+    if("letterSpacing" in c){
+      var ls = parseFloat(cs.letterSpacing);
+      c.letterSpacing = (isNaN(ls) ? 0 : ls * k) + "px";
+    }
+    for(n = 0; n < el.childNodes.length; n++){
+      var nodo = el.childNodes[n];
+      if(nodo.nodeName === "BR"){ fila++; x = b.x; y = b.y + alto * fila + alto / 2; continue; }
+      if(nodo.nodeType === 3){
+        var t = nodo.nodeValue;
+        if(!t.trim()) continue;
+        c.fillStyle = cs.color;
+        c.fillText(t, x, y);
+        x += c.measureText(t).width;
+      } else if(nodo.nodeType === 1 && nodo.tagName !== "SVG" && nodo.tagName !== "svg"){
+        var th = nodo.textContent;
+        if(!th.trim()) continue;
+        c.fillStyle = getComputedStyle(nodo).color;
+        c.fillText(th, x, y);
+        x += c.measureText(th).width;
+      }
+    }
+    if("letterSpacing" in c) c.letterSpacing = "0px";
+  }
 
   function dibuja(){
-    var W = 720, H = 1006, P = 30;
+    var cara = document.querySelector(".cara.frente");
+    var tilt = document.getElementById("tilt");
+    // La inclinacion deformaria la medida: se quita un instante y se devuelve.
+    var guardado = tilt ? tilt.style.transform : "";
+    if(tilt) tilt.style.transform = "";
+    var R = cara.getBoundingClientRect();
+    var W = 720, k = W / R.width, H = Math.round(R.height * k);
+
     var C = document.createElement("canvas");
     C.width = W; C.height = H;
     var c = C.getContext("2d");
-    c.textBaseline = "alphabetic";
 
-    c.fillStyle = "#0a0a0a"; c.fillRect(0, 0, W, H);
-    c.strokeStyle = "#ffffff"; c.lineWidth = 5;
-    c.strokeRect(2.5, 2.5, W - 5, H - 5);
+    // fondo, el mismo degradado de la carta
+    var g = c.createLinearGradient(W, 0, 0, H);
+    g.addColorStop(0, "#141414");
+    g.addColorStop(.6, "#060606");
+    g.addColorStop(1, "#060606");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
 
-    // cabecera
-    c.fillStyle = "#ffffff"; c.font = "34px " + PIX;
-    c.fillText("RICK", P, P + 34);
-    c.font = "16px " + PIX; c.fillStyle = "#8e8e8e"; c.textAlign = "right";
-    c.fillText("LV." + texto1(document.getElementById("lv")), W - P, P + 34);
-    c.textAlign = "left";
-    var variante = texto1(document.getElementById("variante"));
-    if(variante){ c.font = "16px " + PIX; c.fillStyle = "#8e8e8e"; c.fillText(variante, P, P + 66); }
-    linea(c, P + 84, W, P);
-
-    // ilustracion, recortada igual que en la carta
-    var vx = P, vy = P + 100, vw = W - P * 2, vh = 470;
-    c.fillStyle = "#000000"; c.fillRect(vx, vy, vw, vh);
+    // la ilustracion, recortada igual que en la ventana
+    var vent = cara.querySelector(".ventana");
     var arte = document.getElementById("arte");
-    if(arte && arte.naturalWidth){
-      var e = Math.max(vw / arte.naturalWidth, vh / arte.naturalHeight);
-      var aw = arte.naturalWidth * e, ah = arte.naturalHeight * e;
-      c.save();
-      c.beginPath(); c.rect(vx, vy, vw, vh); c.clip();
-      c.drawImage(arte, vx + (vw - aw) / 2, vy + (vh - ah) / 2, aw, ah);
-      c.restore();
-    }
-    c.strokeStyle = "rgba(255,255,255,.26)"; c.lineWidth = 2;
-    c.strokeRect(vx + 1, vy + 1, vw - 2, vh - 2);
-
-    // franja de catalogo
-    var fy = vy + vh + 32;
-    c.font = "14px " + PIX; c.fillStyle = "#8e8e8e";
-    c.fillText("No. " + texto1(document.getElementById("num")), P, fy);
-    var para = texto1(document.getElementById("para"));
-    if(para){ c.textAlign = "center"; c.fillText(para, W / 2, fy); c.textAlign = "left"; }
-    c.textAlign = "right";
-    c.fillStyle = "#ffffff";
-    c.fillText(texto1(document.getElementById("cual")), W - P, fy);
-    c.textAlign = "left";
-    linea(c, fy + 18, W, P);
-
-    // los datos
-    var y = fy + 52;
-    var bloques = document.querySelectorAll(".datos .dato");
-    for(var b = 0; b < bloques.length; b++){
-      var k = bloques[b].querySelector(".k");
-      var v = bloques[b].querySelector(".v");
-      c.font = "14px " + PIX; c.fillStyle = "#8e8e8e";
-      c.fillRect(P, y - 10, 9, 9);
-      c.fillText(k ? k.textContent.trim() : "", P + 18, y);
-      var filas = (v ? v.innerText : "").split("\n");
-      y += 30;
-      for(var f = 0; f < filas.length; f++){
-        var t = filas[f].trim();
-        if(!t) continue;
-        c.font = "17px " + PIX;
-        c.fillStyle = f === 0 ? "#ffffff" : "#dcdcdc";
-        c.fillText(t, P, y);
-        y += 26;
+    if(vent){
+      var v = caja(vent, R, k);
+      c.fillStyle = "#000000"; c.fillRect(v.x, v.y, v.w, v.h);
+      if(arte && arte.naturalWidth){
+        var e = Math.max(v.w / arte.naturalWidth, v.h / arte.naturalHeight);
+        var aw = arte.naturalWidth * e, ah = arte.naturalHeight * e;
+        c.save();
+        c.beginPath(); c.rect(v.x, v.y, v.w, v.h); c.clip();
+        c.drawImage(arte, v.x + (v.w - aw) / 2, v.y + (v.h - ah) / 2, aw, ah);
+        c.restore();
       }
-      y += 16;
+      c.strokeStyle = "rgba(255,255,255,.26)"; c.lineWidth = Math.max(1, k);
+      c.strokeRect(v.x + k / 2, v.y + k / 2, v.w - k, v.h - k);
     }
 
-    // barra de experiencia, los mismos segmentos que la carta
-    var by = H - 128;
-    linea(c, by - 26, W, P);
-    var seg = document.querySelectorAll("#xp i");
-    var ancho = (W - P * 2 - (seg.length - 1) * 3) / seg.length;
-    for(var i2 = 0; i2 < seg.length; i2++){
-      c.fillStyle = seg[i2].className ? "#ffffff" : "rgba(255,255,255,.12)";
-      c.fillRect(P + i2 * (ancho + 3), by, ancho, 16);
+    // los textos, cada uno donde lo tiene la carta
+    var textos = cara.querySelectorAll(".quien, .lv, .variante, .franja span, " +
+                                      ".dato .k, .dato .v, .pie .fila span");
+    for(var i = 0; i < textos.length; i++){
+      if(!textos[i].textContent.trim()) continue;
+      escribe(c, textos[i], R, k);
     }
 
-    c.font = "14px " + PIX; c.fillStyle = "#8e8e8e";
-    c.fillText(texto1(document.getElementById("falta")), P, by + 44);
-    c.textAlign = "right";
-    c.fillText("XP " + texto1(document.getElementById("xpn")), W - P, by + 44);
-    c.textAlign = "left";
-
-    c.fillText("Rareza:", P, by + 76);
-    var rx = P + 102, n = (CARTA && CARTA.rareza) || 0;
+    // el cuadradito que precede a cada etiqueta
+    var puntos = cara.querySelectorAll(".dato .k i");
     c.fillStyle = "#ffffff";
-    for(var r = 0; r < n; r++) estrella(c, rx + r * 25, by + 64, 2);
-    c.fillStyle = "#8e8e8e"; c.textAlign = "right";
-    c.fillText("jrhm.studio/cumple", W - P, by + 76);
-    c.textAlign = "left";
+    for(var p = 0; p < puntos.length; p++){
+      var q = caja(puntos[p], R, k);
+      c.fillRect(q.x, q.y, q.w, q.h);
+    }
 
+    // las lineas que separan los bloques
+    c.fillStyle = "rgba(255,255,255,.26)";
+    var jefe = cara.querySelector(".jefe");
+    if(jefe){ var j = caja(jefe, R, k); c.fillRect(j.x, j.y + j.h - k, j.w, Math.max(1, k)); }
+    var datos = cara.querySelector(".datos");
+    if(datos){
+      var d = caja(datos, R, k);
+      c.fillRect(d.x, d.y, d.w, Math.max(1, k));
+      c.fillRect(d.x, d.y + d.h - k, d.w, Math.max(1, k));
+    }
+
+    // la barra de experiencia, segmento por segmento
+    var seg = cara.querySelectorAll("#xp i");
+    var marco = cara.querySelector("#xp");
+    if(marco){
+      var m = caja(marco, R, k);
+      c.strokeStyle = "rgba(255,255,255,.26)"; c.lineWidth = Math.max(1, k);
+      c.strokeRect(m.x + k / 2, m.y + k / 2, m.w - k, m.h - k);
+    }
+    for(var t2 = 0; t2 < seg.length; t2++){
+      var sg = caja(seg[t2], R, k);
+      c.fillStyle = seg[t2].className ? "#ffffff" : "rgba(255,255,255,.12)";
+      c.fillRect(sg.x, sg.y, sg.w, sg.h);
+    }
+
+    // las estrellas de la rareza, a la escala que tengan en la carta
+    var est = cara.querySelector("#estrellas");
+    if(est && CARTA){
+      var b2 = caja(est, R, k);
+      var u = b2.h / 9;
+      c.fillStyle = "#ffffff";
+      for(var r2 = 0; r2 < CARTA.rareza; r2++) estrella(c, b2.x + r2 * 12.5 * u, b2.y, u);
+    }
+
+    // el filo blanco de la carta
+    c.strokeStyle = "#ffffff"; c.lineWidth = 2 * k;
+    c.strokeRect(k, k, W - 2 * k, H - 2 * k);
+
+    if(tilt) tilt.style.transform = guardado;
     return C;
   }
 
