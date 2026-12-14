@@ -68,7 +68,7 @@ p{margin:0}
   padding:0;cursor:pointer;color:inherit;font:inherit;
   transition:opacity .45s ease .25s,transform .7s cubic-bezier(.4,0,.2,1) .2s}
 .sobre:focus-visible{outline:2px solid #fff;outline-offset:14px}
-.pack{position:relative;width:min(64vw,236px);aspect-ratio:5/7;display:block}
+.pack{position:relative;width:min(68vw,258px);aspect-ratio:5/7;display:block}
 
 /* la tira de arriba, la que se arranca */
 .tira{position:absolute;left:0;right:0;top:0;height:13%;background:#101010;
@@ -121,7 +121,9 @@ p{margin:0}
 .abierto .cartel{opacity:1;transform:none;pointer-events:auto}
 
 .tilt{transform-style:preserve-3d;transition:transform .3s ease-out}
-.flip{position:relative;width:min(82vw,330px);aspect-ratio:63/88;
+/* El tercer limite evita que una carta mas grande se salga en pantallas
+   bajas: ata el ancho a la altura que queda libre bajo los botones. */
+.flip{position:relative;width:min(88vw,370px,calc((100vh - 180px) * 63 / 88));aspect-ratio:63/88;
   transform-style:preserve-3d;transition:transform .7s cubic-bezier(.4,0,.2,1)}
 .volteada .flip{transform:rotateY(180deg)}
 .cara{position:absolute;inset:0;backface-visibility:hidden;overflow:hidden;
@@ -136,12 +138,12 @@ p{margin:0}
 
 .jefe{display:flex;align-items:baseline;justify-content:space-between;gap:6px;
   border-bottom:1px solid var(--line);padding-bottom:6px}
-.jefe .quien{font-size:15px;color:var(--hot);letter-spacing:.02em;
+.jefe .quien{font-size:16px;color:var(--hot);letter-spacing:.02em;
   text-shadow:0 0 10px rgba(255,255,255,.5)}
 .jefe .lv{font-size:8px;color:var(--dim)}
 .jefe .lv b{color:var(--hot);font-weight:400}
 
-.ventana{position:relative;flex:0 0 auto;height:34%;border:1px solid var(--line);
+.ventana{position:relative;flex:0 0 auto;height:41%;border:1px solid var(--line);
   background:#000;overflow:hidden}
 .ventana img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .franja{display:flex;justify-content:space-between;gap:6px;font-size:7px;color:var(--dim);
