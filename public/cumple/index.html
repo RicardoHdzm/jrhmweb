@@ -251,6 +251,18 @@ p{margin:0}
 .btn.lleno:hover{background:#e6e6e6}
 .btn:disabled{opacity:.5;cursor:default}
 
+/* ---------------- la capa de compartir ---------------- */
+.capa{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);
+  display:grid;place-items:center;padding:18px;overflow:auto;
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.capa[hidden]{display:none}
+.capa-caja{display:grid;justify-items:center;gap:14px;max-width:340px;width:100%}
+.capa img{display:block;width:100%;height:auto;border:2px solid var(--hot);
+  box-shadow:0 0 34px rgba(255,255,255,.18)}
+.capa-txt{font-size:7px;line-height:2;color:var(--dim);text-align:center}
+.capa-btns{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
+.capa-btns .btn{text-decoration:none;display:inline-block}
+
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s!important;animation-iteration-count:1!important;
     transition-duration:.001s!important}
@@ -396,9 +408,21 @@ p{margin:0}
 
   <div class="botonera" id="botonera">
     <button class="btn" id="girar" type="button">CONFIRMAR ASISTENCIA</button>
+    <button class="btn" id="compartir" type="button">COMPARTIR CARTA</button>
     <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
   </div>
 
+</div>
+
+<div class="capa" id="capa" hidden>
+  <div class="capa-caja" role="dialog" aria-label="Tu carta para compartir">
+    <img id="capa-img" alt="Tu carta">
+    <p class="capa-txt" id="capa-txt"></p>
+    <div class="capa-btns">
+      <a class="btn lleno" id="capa-baja" download="carta-de-rick.png">DESCARGAR</a>
+      <button class="btn" id="capa-cerrar" type="button">CERRAR</button>
+    </div>
+  </div>
 </div>
 
 <audio id="audio" preload="auto" src="audio/te-invito-a-mi-fiesta.mp3" loop></audio>
@@ -414,6 +438,7 @@ var DATOS = {
   cumpleAnterior: "2025-12-24T00:00:00"
 };
 var gatoHecho = false;   // la comprobación se pide una sola vez por visita
+var CARTA = null;        // la que salio del sobre; la usa el boton de compartir
 
 /* ===== que carta te toco =====
    El sobre suelta una al azar, como un sobre de verdad. El src se pone aqui
@@ -454,6 +479,7 @@ function sortea(){
 (function(){
   var i = sortea();
   var a = ARTES[i];
+  CARTA = a;
   var img = document.getElementById("arte");
   if(img){ img.src = a.img; img.alt = a.alt; }
   var num = document.getElementById("num");
@@ -802,6 +828,172 @@ var pedirGato = null;
     document.getElementById("hecho-s").textContent = (viene ? "Nos vemos el 23." : "Gracias por avisar.")
       + (demo ? " (Vista previa: el correo solo sale de verdad desde jrhm.studio.)" : "");
   }
+})();
+
+/* ===== compartir la carta =====
+   La imagen se dibuja en un lienzo campo por campo, no capturando la pagina.
+   Sale a 720x1006, que es la proporcion de la carta: asi se manda por
+   WhatsApp sin que se vea borrosa y sin depender de ninguna libreria. */
+(function(){
+  var boton = document.getElementById("compartir");
+  var capa = document.getElementById("capa");
+  if(!boton || !capa) return;
+  var vista = document.getElementById("capa-img");
+  var texto = document.getElementById("capa-txt");
+  var baja = document.getElementById("capa-baja");
+  var cerrar = document.getElementById("capa-cerrar");
+  var PIX = '"Press Start 2P", monospace';
+  var urlViva = null;
+
+  // La estrella, los mismos nueve trazos que el SVG pero en el lienzo.
+  var TRAZOS = [[4,0,1,1],[3,1,3,2],[0,3,9,1],[1,4,7,1],[2,5,5,2],
+                [1,7,2,1],[6,7,2,1],[1,8,1,1],[7,8,1,1]];
+  function estrella(c, x, y, s){
+    for(var i = 0; i < TRAZOS.length; i++){
+      var t = TRAZOS[i];
+      c.fillRect(x + t[0] * s, y + t[1] * s, t[2] * s, t[3] * s);
+    }
+  }
+  function linea(c, y, W, P){
+    c.fillStyle = "rgba(255,255,255,.26)";
+    c.fillRect(P, y, W - P * 2, 1);
+  }
+  function texto1(el){ return el ? el.textContent.trim() : ""; }
+
+  function dibuja(){
+    var W = 720, H = 1006, P = 30;
+    var C = document.createElement("canvas");
+    C.width = W; C.height = H;
+    var c = C.getContext("2d");
+    c.textBaseline = "alphabetic";
+
+    c.fillStyle = "#0a0a0a"; c.fillRect(0, 0, W, H);
+    c.strokeStyle = "#ffffff"; c.lineWidth = 5;
+    c.strokeRect(2.5, 2.5, W - 5, H - 5);
+
+    // cabecera
+    c.fillStyle = "#ffffff"; c.font = "34px " + PIX;
+    c.fillText("RICK", P, P + 34);
+    c.font = "16px " + PIX; c.fillStyle = "#8e8e8e"; c.textAlign = "right";
+    c.fillText("LV." + texto1(document.getElementById("lv")), W - P, P + 34);
+    c.textAlign = "left";
+    var variante = texto1(document.getElementById("variante"));
+    if(variante){ c.font = "16px " + PIX; c.fillStyle = "#8e8e8e"; c.fillText(variante, P, P + 66); }
+    linea(c, P + 84, W, P);
+
+    // ilustracion, recortada igual que en la carta
+    var vx = P, vy = P + 100, vw = W - P * 2, vh = 470;
+    c.fillStyle = "#000000"; c.fillRect(vx, vy, vw, vh);
+    var arte = document.getElementById("arte");
+    if(arte && arte.naturalWidth){
+      var e = Math.max(vw / arte.naturalWidth, vh / arte.naturalHeight);
+      var aw = arte.naturalWidth * e, ah = arte.naturalHeight * e;
+      c.save();
+      c.beginPath(); c.rect(vx, vy, vw, vh); c.clip();
+      c.drawImage(arte, vx + (vw - aw) / 2, vy + (vh - ah) / 2, aw, ah);
+      c.restore();
+    }
+    c.strokeStyle = "rgba(255,255,255,.26)"; c.lineWidth = 2;
+    c.strokeRect(vx + 1, vy + 1, vw - 2, vh - 2);
+
+    // franja de catalogo
+    var fy = vy + vh + 32;
+    c.font = "14px " + PIX; c.fillStyle = "#8e8e8e";
+    c.fillText("No. " + texto1(document.getElementById("num")), P, fy);
+    var para = texto1(document.getElementById("para"));
+    if(para){ c.textAlign = "center"; c.fillText(para, W / 2, fy); c.textAlign = "left"; }
+    c.textAlign = "right";
+    c.fillStyle = "#ffffff";
+    c.fillText(texto1(document.getElementById("cual")), W - P, fy);
+    c.textAlign = "left";
+    linea(c, fy + 18, W, P);
+
+    // los datos
+    var y = fy + 52;
+    var bloques = document.querySelectorAll(".datos .dato");
+    for(var b = 0; b < bloques.length; b++){
+      var k = bloques[b].querySelector(".k");
+      var v = bloques[b].querySelector(".v");
+      c.font = "14px " + PIX; c.fillStyle = "#8e8e8e";
+      c.fillRect(P, y - 10, 9, 9);
+      c.fillText(k ? k.textContent.trim() : "", P + 18, y);
+      var filas = (v ? v.innerText : "").split("\n");
+      y += 30;
+      for(var f = 0; f < filas.length; f++){
+        var t = filas[f].trim();
+        if(!t) continue;
+        c.font = "17px " + PIX;
+        c.fillStyle = f === 0 ? "#ffffff" : "#dcdcdc";
+        c.fillText(t, P, y);
+        y += 26;
+      }
+      y += 16;
+    }
+
+    // barra de experiencia, los mismos segmentos que la carta
+    var by = H - 128;
+    linea(c, by - 26, W, P);
+    var seg = document.querySelectorAll("#xp i");
+    var ancho = (W - P * 2 - (seg.length - 1) * 3) / seg.length;
+    for(var i2 = 0; i2 < seg.length; i2++){
+      c.fillStyle = seg[i2].className ? "#ffffff" : "rgba(255,255,255,.12)";
+      c.fillRect(P + i2 * (ancho + 3), by, ancho, 16);
+    }
+
+    c.font = "14px " + PIX; c.fillStyle = "#8e8e8e";
+    c.fillText(texto1(document.getElementById("falta")), P, by + 44);
+    c.textAlign = "right";
+    c.fillText("XP " + texto1(document.getElementById("xpn")), W - P, by + 44);
+    c.textAlign = "left";
+
+    c.fillText("Rareza:", P, by + 76);
+    var rx = P + 102, n = (CARTA && CARTA.rareza) || 0;
+    c.fillStyle = "#ffffff";
+    for(var r = 0; r < n; r++) estrella(c, rx + r * 25, by + 64, 2);
+    c.fillStyle = "#8e8e8e"; c.textAlign = "right";
+    c.fillText("jrhm.studio/cumple", W - P, by + 76);
+    c.textAlign = "left";
+
+    return C;
+  }
+
+  function abrir(blob){
+    if(urlViva) URL.revokeObjectURL(urlViva);
+    urlViva = URL.createObjectURL(blob);
+    vista.src = urlViva;
+    baja.href = urlViva;
+    texto.textContent = "Manten pulsada la imagen para guardarla";
+    capa.hidden = false;
+  }
+
+  boton.addEventListener("click", function(){
+    blip("sel");
+    boton.disabled = true;
+    // La fuente tiene que estar cargada o el lienzo la dibuja con otra.
+    var espera = document.fonts && document.fonts.load
+      ? document.fonts.load('34px "Press Start 2P"').then(function(){ return document.fonts.ready; })
+      : Promise.resolve();
+    espera.catch(function(){}).then(function(){
+      var C = dibuja();
+      C.toBlob(function(blob){
+        boton.disabled = false;
+        if(!blob) return;
+        var archivo = null;
+        try { archivo = new File([blob], "carta-de-rick.png", { type: "image/png" }); } catch(e){}
+        // En el telefono se abre la hoja de compartir; si no, la capa con la imagen.
+        if(archivo && navigator.canShare && navigator.canShare({ files: [archivo] })){
+          navigator.share({
+            files: [archivo],
+            text: "Me toco esta carta en la invitacion de Rick: jrhm.studio/cumple"
+          }).catch(function(){ abrir(blob); });
+        } else abrir(blob);
+      }, "image/png");
+    });
+  });
+
+  cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
+  capa.addEventListener("click", function(ev){ if(ev.target === capa) capa.hidden = true; });
+  addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
 /* ===== musica =====
