@@ -165,8 +165,12 @@ p{margin:0}
   background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.3),transparent 62%)}
 .tilt.viva .brillo{opacity:1}
 
-.jefe{display:flex;align-items:baseline;justify-content:space-between;gap:6px;
-  border-bottom:1px solid var(--line);padding-bottom:6px}
+.jefe{display:grid;gap:3px;border-bottom:1px solid var(--line);padding-bottom:7px}
+.jefe-fila{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+/* El nombre de la variante: vacio en la carta que solo se llama Rick. */
+.variante{font-size:7.5px;color:var(--dim);letter-spacing:.05em;line-height:1.7;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.variante:empty{display:none}
 .jefe .quien{font-size:16px;color:var(--hot);letter-spacing:.02em;
   text-shadow:0 0 10px rgba(255,255,255,.5)}
 .jefe .lv{font-size:8px;color:var(--dim)}
@@ -196,6 +200,7 @@ p{margin:0}
 @keyframes late{50%{opacity:.3}}
 .pie .fila{display:flex;justify-content:space-between;gap:6px;font-size:7px;color:var(--dim)}
 .pie .fila b{color:var(--hot);font-weight:400}
+.rareza{display:flex;align-items:center;gap:5px;min-width:0}
 .estrellas{display:flex;align-items:center}
 .estrellas svg{height:9px;width:auto;display:block;fill:var(--hot);
   filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
@@ -300,8 +305,11 @@ p{margin:0}
         <!-- ---------- frente ---------- -->
         <div class="cara frente">
           <div class="jefe">
-            <span class="quien">RICK</span>
-            <span class="lv">LV.<b id="lv">30</b></span>
+            <div class="jefe-fila">
+              <span class="quien">RICK</span>
+              <span class="lv">LV.<b id="lv">30</b></span>
+            </div>
+            <p class="variante" id="variante"></p>
           </div>
 
           <div class="ventana">
@@ -333,12 +341,7 @@ p{margin:0}
               <span>XP <b id="xpn">--%</b></span>
             </div>
             <div class="fila">
-              <span class="estrellas" role="img" aria-label="Cinco estrellas de cinco">
-                <svg viewBox="0 0 59 9" shape-rendering="crispEdges" aria-hidden="true">
-                  <use href="#e5" x="0"/><use href="#e5" x="12.5"/><use href="#e5" x="25"/>
-                  <use href="#e5" x="37.5"/><use href="#e5" x="50"/>
-                </svg>
-              </span>
+              <span class="rareza">Rareza: <span class="estrellas" id="estrellas" role="img"></span></span>
               <span>jrhm.studio</span>
             </div>
           </div>
@@ -416,13 +419,40 @@ var gatoHecho = false;   // la comprobación se pide una sola vez por visita
    El sobre suelta una al azar, como un sobre de verdad. El src se pone aqui
    y no en el HTML: asi solo se descarga la que toca, no las dos. */
 var ARTES = [
-  { img: "img/rick.jpeg",  num: "031", alt: "Rick con sus Pokemon en un estadio" },
-  { img: "img/rick2.jpeg", num: "024", alt: "Rick bateando con los Caimanes" },
-  { img: "img/rick3.jpeg", num: "060", alt: "Rick en su setup con pizza, un Monster y la del Madrid" },
-  { img: "img/rick4.jpeg", num: "012", alt: "Rick en un concierto de PXNDX" }
+  { img: "img/rick.jpeg",  num: "031", rareza: 5, nombre: "Entrenador Pokémon",
+    alt: "Rick como entrenador Pokemon en un estadio" },
+  { img: "img/rick2.jpeg", num: "024", rareza: 3, nombre: "Caimanes de Villas",
+    alt: "Rick bateando con los Caimanes de Villas" },
+  { img: "img/rick3.jpeg", num: "060", rareza: 1, nombre: "",
+    alt: "Rick en su setup con pizza, un Monster y la del Madrid" },
+  { img: "img/rick4.jpeg", num: "012", rareza: 4, nombre: "PXNDX",
+    alt: "Rick en un concierto de PXNDX" }
 ];
+
+// Tantas estrellas como diga la rareza. El ancho del viewBox se calcula para
+// que siempre queden del mismo tamano, sean una o cinco.
+function dibujaEstrellas(n){
+  var u = "";
+  for(var i = 0; i < n; i++) u += '<use href="#e5" x="' + (i * 12.5) + '"/>';
+  return '<svg viewBox="0 0 ' + (n * 9 + (n - 1) * 3.5) + ' 9" shape-rendering="crispEdges"' +
+         ' aria-hidden="true">' + u + '</svg>';
+}
+// El peso de cada carta es 6 menos sus estrellas, asi que la comun sale cinco
+// veces mas que la de cinco estrellas. Para repartirlo de otro modo, cambia
+// esta linea: es lo unico que decide las probabilidades.
+function peso(carta){ return 6 - carta.rareza; }
+function sortea(){
+  var total = 0, i;
+  for(i = 0; i < ARTES.length; i++) total += peso(ARTES[i]);
+  var t = Math.random() * total;
+  for(i = 0; i < ARTES.length; i++){
+    t -= peso(ARTES[i]);
+    if(t < 0) return i;
+  }
+  return ARTES.length - 1;
+}
 (function(){
-  var i = Math.floor(Math.random() * ARTES.length);
+  var i = sortea();
   var a = ARTES[i];
   var img = document.getElementById("arte");
   if(img){ img.src = a.img; img.alt = a.alt; }
@@ -430,6 +460,13 @@ var ARTES = [
   if(num) num.textContent = a.num;
   var cual = document.getElementById("cual");
   if(cual) cual.textContent = (i + 1) + "/" + ARTES.length;
+  var variante = document.getElementById("variante");
+  if(variante) variante.textContent = a.nombre;
+  var estrellas = document.getElementById("estrellas");
+  if(estrellas){
+    estrellas.innerHTML = dibujaEstrellas(a.rareza);
+    estrellas.setAttribute("aria-label", a.rareza + (a.rareza === 1 ? " estrella" : " estrellas"));
+  }
 })();
 
 /* ===== blips =====
