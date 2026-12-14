@@ -254,13 +254,13 @@ p{margin:0}
           </div>
 
           <div class="ventana">
-            <img src="img/rick.jpeg" alt="Rick con sus Pokemon en un estadio" decoding="async">
+            <img id="arte" alt="" decoding="async">
           </div>
 
           <div class="franja">
-            <span>No. <b>031</b></span>
+            <span>No. <b id="num">---</b></span>
             <span id="para"></span>
-            <span><b>1/1</b></span>
+            <span><b id="cual">-/-</b></span>
           </div>
 
           <div class="datos">
@@ -369,6 +369,24 @@ var DATOS = {
   cumpleAnterior: "2025-12-24T00:00:00"
 };
 var gatoHecho = false;   // la comprobación se pide una sola vez por visita
+
+/* ===== que carta te toco =====
+   El sobre suelta una al azar, como un sobre de verdad. El src se pone aqui
+   y no en el HTML: asi solo se descarga la que toca, no las dos. */
+var ARTES = [
+  { img: "img/rick.jpeg",  num: "031", alt: "Rick con sus Pokemon en un estadio" },
+  { img: "img/rick2.jpeg", num: "024", alt: "Rick bateando con los Caimanes" }
+];
+(function(){
+  var i = Math.floor(Math.random() * ARTES.length);
+  var a = ARTES[i];
+  var img = document.getElementById("arte");
+  if(img){ img.src = a.img; img.alt = a.alt; }
+  var num = document.getElementById("num");
+  if(num) num.textContent = a.num;
+  var cual = document.getElementById("cual");
+  if(cual) cual.textContent = (i + 1) + "/" + ARTES.length;
+})();
 
 /* ===== blips =====
    Respuesta sonora a cada clic. Van por su propia salida, aparte de la
