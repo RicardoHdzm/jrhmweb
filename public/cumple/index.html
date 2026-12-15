@@ -1107,11 +1107,12 @@ var pedirGato = null;
   function pinta(){
     var tengo = SESION.coleccion || {};
     rejilla.innerHTML = "";
-    // De la mas rara a la mas comun, y por numero dentro de cada grupo. Las
-    // estrellas de cada miniatura hacen de separador, asi que los grupos se
-    // ven solos sin poner titulos entre medias.
+    // De la mas comun a la mas rara, y por numero dentro de cada grupo, asi
+    // que la vista acaba en las cinco estrellas. Las estrellas de cada
+    // miniatura hacen de separador, asi que los grupos se ven solos sin
+    // poner titulos entre medias.
     var enOrden = ARTES.slice().sort(function(x, y){
-      return y.rareza - x.rareza || (x.num < y.num ? -1 : x.num > y.num ? 1 : 0);
+      return x.rareza - y.rareza || (x.num < y.num ? -1 : x.num > y.num ? 1 : 0);
     });
     enOrden.forEach(function(a){
       var copias = tengo[a.num] || 0;
