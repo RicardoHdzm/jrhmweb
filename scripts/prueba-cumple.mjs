@@ -225,7 +225,16 @@ vale((await lia("yo")).datos.yo.nombre === "Lia la de Culiacan", "y es el nombre
 console.log("\n--- el catálogo ---");
 const cat = JSON.parse(readFileSync(join(RAIZ, "public/cumple/cartas.json"), "utf8")).cartas;
 vale(cat.length === 31, "son 31 cartas");
-vale(cat.map((c) => 6 - c.rareza).reduce((a, b) => a + b, 0) === 100, "los pesos suman 100");
+// El peso de cada carta es 6 - rareza. Antes sumaban justo 100 y la prueba lo
+// afirmaba, pero eso era casualidad del reparto de entonces: al mover una
+// rareza dejaba de cumplirse sin que nada estuviera roto. Lo que de verdad
+// importa es que toda carta tenga peso y que el total cuadre con la suma, que
+// es de lo que sortea() reparte.
+vale(cat.every((c) => c.rareza >= 1 && c.rareza <= 5), "toda rareza esta entre 1 y 5");
+const pesos = cat.map((c) => 6 - c.rareza);
+vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
+vale(pesos.reduce((a, b) => a + b, 0) === 94,
+  "los pesos suman 94 (cambia este numero si mueves una rareza)");
 vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
 
 console.log("\n" + (fallos === 0 ? "TODO BIEN" : fallos + " FALLAS"));

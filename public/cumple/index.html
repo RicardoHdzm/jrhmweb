@@ -529,8 +529,11 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
                 </select>
               </div>
               <div class="campo">
-                <label for="f-acomp">EXTRA</label>
-                <input id="f-acomp" name="acomp" type="number" min="0" max="10" value="0" inputmode="numeric">
+                <label for="f-acomp">+1</label>
+                <select id="f-acomp" name="acomp">
+                  <option value="0">No</option>
+                  <option value="1">Si</option>
+                </select>
               </div>
             </div>
             <button class="btn lleno" type="submit" id="f-btn" style="width:100%">ENVIAR</button>
@@ -986,12 +989,16 @@ var pedirGato = null;
       if(SESION.yo && !form.elements.nombre.value) form.elements.nombre.value = SESION.yo.nombre;
       return;
     }
+    // Lo guardado manda tambien en los desplegables, para que cambiar la
+    // respuesta parta de lo que dijiste y no de los valores de fabrica.
+    form.elements.asiste.value = r.asiste ? "si" : "no";
+    form.elements.acomp.value = r.acomp ? "1" : "0";
     form.hidden = true;
     hecho.hidden = false;
     decir("");
     document.getElementById("hecho-t").textContent = r.asiste ? "YA CONFIRMASTE" : "ANOTADO";
     document.getElementById("hecho-s").textContent = r.asiste
-      ? "Nos vemos el 23." + (r.acomp ? " Vienes con " + r.acomp + "." : "")
+      ? "Nos vemos el 23." + (r.acomp ? " Vienes con tu +1." : "")
       : "Gracias por avisar.";
   };
 

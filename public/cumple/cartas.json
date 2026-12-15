@@ -10,7 +10,7 @@
     },
     {
       "num": "060",
-      "nombre": "Modo Finde",
+      "nombre": "Sabado",
       "rareza": 1,
       "img": "img/rick3.jpeg",
       "alt": "Rick con pizza y bebida de energia en su escritorio, viendo el partido"
@@ -18,28 +18,28 @@
     {
       "num": "000",
       "nombre": "JRHM.STUDIO",
-      "rareza": 2,
+      "rareza": 3,
       "img": "img/rick6.jpeg",
       "alt": "Rick programando de madrugada en su escritorio"
     },
     {
       "num": "808",
-      "nombre": "Barras barras",
-      "rareza": 2,
+      "nombre": "ERRE CE KA",
+      "rareza": 3,
       "img": "img/rick10.jpeg",
       "alt": "Rick rapeando con microfono en una batalla de gallos"
     },
     {
       "num": "101",
-      "nombre": "Cultura",
-      "rareza": 2,
+      "nombre": "Trash TV",
+      "rareza": 3,
       "img": "img/rick11.jpeg",
       "alt": "Rick viendo un programa de telerrealidad con palomitas"
     },
     {
       "num": "040",
       "nombre": "Padel",
-      "rareza": 2,
+      "rareza": 1,
       "img": "img/rick13.jpeg",
       "alt": "Rick golpeando la bola en una pista de padel"
     },
@@ -81,7 +81,7 @@
     {
       "num": "015",
       "nombre": "Tenis",
-      "rareza": 2,
+      "rareza": 1,
       "img": "img/tenis.jpeg",
       "alt": "Rick devolviendo la bola en una cancha de tenis"
     },
@@ -109,21 +109,21 @@
     {
       "num": "024",
       "nombre": "Caimanes",
-      "rareza": 3,
+      "rareza": 4,
       "img": "img/rick2.jpeg",
       "alt": "Rick bateando con el uniforme de su equipo"
     },
     {
       "num": "012",
       "nombre": "3+1",
-      "rareza": 3,
+      "rareza": 4,
       "img": "img/rick4.jpeg",
       "alt": "Rick en un concierto de rock mexicano"
     },
     {
       "num": "006",
-      "nombre": "Color Esperanza",
-      "rareza": 3,
+      "nombre": "Santos Laguna",
+      "rareza": 2,
       "img": "img/rick5.jpeg",
       "alt": "Rick con la camiseta verde, viendo perder a su equipo"
     },
@@ -137,7 +137,7 @@
     {
       "num": "001",
       "nombre": "Coleccionista",
-      "rareza": 3,
+      "rareza": 4,
       "img": "img/rick15.jpeg",
       "alt": "Rick convertido en figura de coleccion dentro de su caja"
     },
@@ -165,21 +165,21 @@
     {
       "num": "003",
       "nombre": "Cero Miedo",
-      "rareza": 4,
+      "rareza": 5,
       "img": "img/rick7.jpeg",
       "alt": "Rick en el ring con un luchador enmascarado"
     },
     {
       "num": "007",
       "nombre": "SIUUUUUUUUU",
-      "rareza": 4,
+      "rareza": 5,
       "img": "img/rick8.jpeg",
       "alt": "Rick celebrando en el campo con un futbolista de Portugal"
     },
     {
       "num": "005",
       "nombre": "Rey de los piratas",
-      "rareza": 4,
+      "rareza": 5,
       "img": "img/rick12.jpeg",
       "alt": "Rick vestido de pirata en la cubierta de un barco"
     },
