@@ -75,13 +75,24 @@ h2{font-size:8px;color:var(--dim);letter-spacing:.14em;line-height:2.2;text-alig
 .grupo .quien{color:var(--dim)}
 li{background:#0b0b0b;padding:11px 12px;display:flex;align-items:center;gap:10px}
 .n{font-size:6px;color:var(--dim2);min-width:20px}
-.quien{font-size:8px;color:var(--ink);line-height:1.9;flex:1;
+/* El nombre no se estira: ocupa lo que mide y nada mas, para que el +N de
+   acompañantes quede pegado a el y se lea como parte del nombre. Antes iba con
+   flex:1 y el hueco lo empujaba hasta la otra punta de la fila, donde parecia
+   otra columna. El min-width:0 es lo que le permite encogerse y partirse cuando
+   el nombre es largo, que sin el se desbordaria. */
+.quien{font-size:8px;color:var(--ink);line-height:1.9;flex:0 1 auto;min-width:0;
   overflow-wrap:anywhere}
-.mas{font-size:6px;color:var(--dim);white-space:nowrap}
+/* Ni el +N ni la cuenta se encogen: llevan nowrap y encogerlos solo haria que
+   su texto se saliera de su caja. Cuando la fila va apretada, el que cede es el
+   nombre, que si sabe partirse. */
+.mas{font-size:6px;color:var(--dim);white-space:nowrap;flex:none}
 /* Los sobres que lleva abiertos cada quien, al final de la fila. El numero en
    caliente y la palabra apagada, como el marcador de arriba: asi la columna se
-   lee de un vistazo sin competir con los nombres. */
-.sobres{font-size:6px;color:var(--dim2);white-space:nowrap;letter-spacing:.06em}
+   lee de un vistazo sin competir con los nombres.
+   El margin-left:auto es el que ahora manda la cuenta a la derecha, que antes
+   lo hacia el estiron del nombre. */
+.sobres{font-size:6px;color:var(--dim2);white-space:nowrap;letter-spacing:.06em;
+  margin-left:auto;padding-left:10px}
 .sobres b{color:var(--hot);font-weight:400}
 
 .aviso{font-size:7px;color:var(--dim2);line-height:2.2;text-align:center}
