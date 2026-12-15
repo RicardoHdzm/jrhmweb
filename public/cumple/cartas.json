@@ -24,14 +24,14 @@
     },
     {
       "num": "808",
-      "nombre": "ERRE CE KA",
+      "nombre": "Batalla",
       "rareza": 3,
       "img": "img/rick10.jpeg",
       "alt": "Rick rapeando con microfono en una batalla de gallos"
     },
     {
       "num": "101",
-      "nombre": "Trash TV",
+      "nombre": "Experto",
       "rareza": 3,
       "img": "img/rick11.jpeg",
       "alt": "Rick viendo un programa de telerrealidad con palomitas"
@@ -59,7 +59,7 @@
     },
     {
       "num": "150",
-      "nombre": "Combo",
+      "nombre": "Hotdog de Costco",
       "rareza": 2,
       "img": "img/costco.jpeg",
       "alt": "Rick comiendo un hot dog en el area de comida de una tienda mayorista"
@@ -73,7 +73,7 @@
     },
     {
       "num": "010",
-      "nombre": "Raiders",
+      "nombre": "Las Vegas Raiders",
       "rareza": 2,
       "img": "img/raiders.jpeg",
       "alt": "Rick con gorra y sudadera de los Raiders, hundido en el sofa viendo perder a su equipo en la tele"
@@ -94,7 +94,7 @@
     },
     {
       "num": "747",
-      "nombre": "Bon Voyage!",
+      "nombre": "Bon Voyage",
       "rareza": 2,
       "img": "img/avion.jpeg",
       "alt": "Rick jugando en una consola portatil en el avion"
@@ -115,7 +115,7 @@
     },
     {
       "num": "012",
-      "nombre": "3+1",
+      "nombre": "3+1 - PXNDX",
       "rareza": 4,
       "img": "img/rick4.jpeg",
       "alt": "Rick en un concierto de rock mexicano"
