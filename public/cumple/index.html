@@ -208,6 +208,7 @@ p{margin:0}
   letter-spacing:.08em}
 .franja b{color:var(--hot);font-weight:400}
 .franja span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.franja span:empty{display:none}
 
 .datos{flex:1 1 auto;display:grid;align-content:start;gap:7px;
   border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0}
@@ -225,7 +226,6 @@ p{margin:0}
 @keyframes late{50%{opacity:.3}}
 .pie .fila{display:flex;justify-content:space-between;gap:6px;font-size:calc(1.9 * var(--u));color:var(--dim)}
 .pie .fila b{color:var(--hot);font-weight:400}
-.rareza{display:flex;align-items:center;gap:5px;min-width:0}
 .estrellas{display:flex;align-items:center}
 .estrellas svg{height:calc(2.4 * var(--u));width:auto;display:block;fill:var(--hot);
   filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
@@ -506,6 +506,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
           <div class="franja">
             <span>No. <b id="num">---</b></span>
+            <span class="estrellas" id="estrellas" role="img"></span>
             <span id="para"></span>
             <span><b id="cual">-/-</b></span>
           </div>
@@ -529,8 +530,8 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
               <span>XP <b id="xpn">--%</b></span>
             </div>
             <div class="fila">
-              <span class="rareza">Rareza: <span class="estrellas" id="estrellas" role="img"></span></span>
-              <span>jrhm.studio</span>
+              <span>RICK'S TRADING CARD GAME</span>
+              <span>JRHM.STUDIO</span>
             </div>
           </div>
 
