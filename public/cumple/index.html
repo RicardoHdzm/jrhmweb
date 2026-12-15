@@ -506,7 +506,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     </div>
 
     <p class="estado" id="e-estado" role="status"></p>
-    <p class="entra-pie">No hay contraseña. Te llega una liga al correo y con eso entras.</p>
+    <p class="entra-pie">Sin contraseñas. Te llega una liga al correo y con eso entras.</p>
   </div>
 </div>
 
@@ -1977,15 +1977,17 @@ var arrancarMusica;
   var seguro = document.getElementById("salir-seguro");
   var salirSi = document.getElementById("salir-si");
   var salirNo = document.getElementById("salir-no");
-  var focoAntes = null;
-
+  // Al cerrar el foco vuelve siempre al boton que abrio el cuadro, sin
+  // recordar donde estaba antes: ese sitio puede no ser enfocable, y entonces
+  // el foco se queda suelto en el cuerpo y quien navega con teclado tiene que
+  // tabular desde arriba otra vez. El boton siempre esta y siempre es el sitio
+  // correcto, que es de donde se venia.
   function cierraSeguro(){
     seguro.hidden = true;
-    if(focoAntes && focoAntes.focus) focoAntes.focus();
+    salir.focus();
   }
   salir.addEventListener("click", function(){
     blip("sel");
-    focoAntes = document.activeElement;
     seguro.hidden = false;
     salirNo.focus();
   });
