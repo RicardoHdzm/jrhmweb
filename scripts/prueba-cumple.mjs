@@ -396,6 +396,24 @@ vale(ponenTrue === 1, `solo un sitio pone la bandera del sobre en true (hay ${po
 // seguidos abririan dos sobres y la primera carta se perderia sin verse.
 const tapaAlRasgar = /\.abriendo\s+\.sobre\s*\{[^}]*pointer-events\s*:\s*none/.test(estilos);
 vale(tapaAlRasgar, "el sobre no se deja pulsar mientras se rasga");
+
+// Cada ilustracion lleva en su URL una marca sacada de su contenido, para que
+// reemplazarla cambie la URL y los navegadores que ya la tenian pidan la
+// nueva. Si alguien cambia el archivo y se olvida de recalcular la marca, la
+// URL se queda igual y la imagen vieja sigue viendose hasta un dia entero, o
+// hasta una semana por el stale-while-revalidate. Eso ya paso.
+//
+// Se importa marcaEsperada del propio script en vez de repetir el calculo
+// aqui: si la regla cambia, cambia en un solo sitio.
+//
+//   node scripts/versiona-imagenes.mjs
+const { marcaEsperada } = await import("./versiona-imagenes.mjs");
+const sinMarcar = cat.filter((c) => !/\?v=[0-9a-f]{8}$/.test(c.img));
+vale(sinMarcar.length === 0,
+  `toda ilustracion lleva marca de version${sinMarcar.length ? ": " + sinMarcar.map((c) => c.num).join(", ") : ""}`);
+const desfasadas = cat.filter((c) => c.img !== marcaEsperada(c.img));
+vale(desfasadas.length === 0,
+  `ninguna marca se quedo vieja${desfasadas.length ? ": " + desfasadas.map((c) => c.num + " (" + c.nombre + ")").join(", ") + " -- corre: node scripts/versiona-imagenes.mjs" : ""}`);
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
 vale(pesos.reduce((a, b) => a + b, 0) === 96,
