@@ -306,6 +306,13 @@ p{margin:0}
 .col-num{font-size:7px;color:var(--dim);letter-spacing:.1em;margin-right:auto}
 .col-pie{font-size:7px;color:var(--dim2);line-height:2;text-align:center}
 .col-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+/* Las reglas. Interlineado ancho porque esta fuente de pixeles cansa en
+   parrafo largo, y el numero en blanco para que se vean los cinco pasos de
+   un vistazo sin tener que leerlos. */
+.reglas-lista{margin:0;padding-left:24px;display:grid;gap:13px;
+  font-size:7px;color:var(--dim);line-height:2.4;max-width:60ch}
+.reglas-lista li::marker{color:var(--hot)}
+.reglas-lista b{color:var(--hot);font-weight:400}
 .mini-c{border:1px solid var(--line);background:#0b0b0b;padding:7px;display:grid;gap:6px;
   align-content:start;width:100%;text-align:left;font-family:var(--pix);color:inherit}
 /* Las que tienes son botones: abren la carta entera. Las que no, no. */
@@ -596,9 +603,12 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
   <div class="botonera" id="botonera">
     <button class="btn" id="girar" type="button">CONFIRMAR ASISTENCIA</button>
-    <button class="btn" id="compartir" type="button">DESCARGAR CARTA</button>
+    <!-- Guardada, no borrada: el lienzo que dibuja la imagen sigue entero mas
+         abajo. Para devolverla, quitar el hidden de esta linea. -->
+    <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
     <button class="btn" id="ver-col" type="button">VER COLECCION</button>
     <button class="btn" id="ver-tru" type="button">INTERCAMBIAR</button>
+    <button class="btn" id="ver-reglas" type="button">REGLAS</button>
     <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
   </div>
 
@@ -613,6 +623,28 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     </div>
     <div class="col-rej" id="col-rej"></div>
     <p class="col-pie">Las demas se quedan a oscuras hasta que te toquen. Abre otro sobre.</p>
+  </div>
+</div>
+
+<div class="col" id="reglas" hidden>
+  <div class="col-in" role="dialog" aria-label="Como se juega">
+    <div class="col-cab">
+      <p class="col-tit">COMO SE JUEGA</p>
+      <p class="col-num">31 cartas</p>
+      <button class="btn" id="reglas-cerrar" type="button">CERRAR</button>
+    </div>
+    <ol class="reglas-lista">
+      <li><b>Los sobres.</b> Cae uno cada cuatro horas, siempre en punto: 2:00,
+        6:00, 10:00, 14:00, 18:00 y 22:00. Si no entras no pierdes ninguno: se
+        te van guardando y los abres todos juntos cuando vuelvas.</li>
+      <li><b>Las cartas.</b> Cada sobre trae una de las 31, al azar.</li>
+      <li><b>Las estrellas.</b> De una a cinco, y dicen lo dificil que es que
+        salga. Una de cinco estrellas aparece una vez cada diecinueve sobres.</li>
+      <li><b>Las repetidas.</b> No sobran: se cambian con los demas invitados
+        desde INTERCAMBIAR.</li>
+      <li><b>El final.</b> El ultimo sobre cae a las 22:00 del 23, la noche de
+        la fiesta. A medianoche Rick cumple 31 y esto se cierra.</li>
+    </ol>
   </div>
 </div>
 
@@ -1193,6 +1225,18 @@ var pedirGato = null;
     pinta();
     capa.hidden = false;
   });
+  cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
+  capa.addEventListener("click", function(ev){ if(ev.target === capa) capa.hidden = true; });
+  addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
+})();
+
+/* ===== las reglas ===== */
+(function(){
+  var boton = document.getElementById("ver-reglas");
+  var capa = document.getElementById("reglas");
+  if(!boton || !capa) return;
+  var cerrar = document.getElementById("reglas-cerrar");
+  boton.addEventListener("click", function(){ blip("sel"); capa.hidden = false; });
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
   capa.addEventListener("click", function(ev){ if(ev.target === capa) capa.hidden = true; });
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
