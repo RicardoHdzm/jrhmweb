@@ -136,14 +136,14 @@
     },
     {
       "num": "001",
-      "nombre": "Coleccionista",
+      "nombre": "Pop",
       "rareza": 4,
       "img": "img/rick15.jpeg",
       "alt": "Rick convertido en figura de coleccion dentro de su caja"
     },
     {
       "num": "225",
-      "nombre": "Beast Mode",
+      "nombre": "Brutalidad",
       "rareza": 3,
       "img": "img/gym.jpeg",
       "alt": "Rick levantando una barra en el banco del gimnasio"
