@@ -305,11 +305,15 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   background-size:38px 38px}
 .entra[hidden]{display:none}
 .entra-in{width:min(100%,360px);display:grid;gap:18px}
-/* El rotulo del juego. Dos lineas fijas: "RICK'S TRADING" son 14 caracteres y
-   con esta fuente monoespaciada ocupan ~15 veces el tamaño de letra, que al
-   tope de 20px son 302px y caben en la columna de 335 del telefono mas
-   estrecho. */
-.entra-marca{font-size:clamp(13px,5.6vw,20px);color:var(--hot);letter-spacing:.06em;
+/* El rotulo del juego. El corte va tras el posesivo porque "trading card game"
+   es un termino de tres palabras que se lee entero; partirlo dejaba "Rick's
+   Trading" pareciendo un negocio y "Card Game" otra cosa.
+   La linea larga son 17 caracteres y con esta fuente monoespaciada ocupan
+   18 veces el tamaño de letra. Las medidas de abajo dejan ~8% de holgura en
+   la columna: con 4.8vw y tope de 18px entraba por 3 pixeles en un telefono
+   de 320, y eso es un redondeo de distancia de que GAME caiga a una tercera
+   linea. */
+.entra-marca{font-size:clamp(11px,4.45vw,17px);color:var(--hot);letter-spacing:.06em;
   line-height:1.9;text-align:center;text-shadow:0 0 14px rgba(255,255,255,.45)}
 .entra-tit{font-size:8px;color:var(--dim);letter-spacing:.16em;line-height:2.4;text-align:center}
 .entra-form{display:grid;gap:12px}
@@ -405,7 +409,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 <!-- ---------- entrar ---------- -->
 <div class="entra" id="entra" hidden>
   <div class="entra-in">
-    <p class="entra-marca">RICK'S TRADING<br>CARD GAME</p>
+    <p class="entra-marca">RICK'S<br>TRADING CARD GAME</p>
     <p class="entra-tit">CUMPLE 31 DE RICK</p>
     <form class="entra-form" id="entra-form" novalidate>
       <div class="campo">
