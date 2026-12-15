@@ -142,18 +142,18 @@
       "alt": "Rick con cara de sueño frente a la computadora de madrugada, con el perro dormido a su lado"
     },
     {
-      "num": "022",
-      "nombre": "Ravenclaw",
-      "rareza": 4,
-      "img": "img/ravenclaw.jpeg",
-      "alt": "Rick en escuela magica"
-    },
-    {
       "num": "021",
       "nombre": "Caimanes",
       "rareza": 4,
       "img": "img/rick2.jpeg",
       "alt": "Rick bateando con el uniforme de su equipo"
+    },
+    {
+      "num": "022",
+      "nombre": "Ravenclaw",
+      "rareza": 4,
+      "img": "img/ravenclaw.jpeg",
+      "alt": "Rick en escuela magica"
     },
     {
       "num": "023",
