@@ -307,9 +307,15 @@ vale(muyLargos.length === 0,
 
 // La misma trampa de la fuente, pero en toda la pagina y no solo en las
 // cartas: Press Start 2P dibuja las MAYUSCULAS acentuadas como minusculas, asi
-// que RAZON con tilde salia RAZoN y MI CUMPLEAÑOS salia MI CUMPLEAñOS. Las
-// minusculas acentuadas se pintan bien, por eso "Mi cumpleaños 31" dentro de
-// la carta no tiene ningun problema: lo que se vigila es solo la mayuscula.
+// que RAZON con tilde salia RAZoN. Las minusculas acentuadas se pintan bien,
+// por eso "Mi cumpleaños 31" dentro de la carta no tiene ningun problema: lo
+// que se vigila es solo la mayuscula.
+//
+// La enE queda fuera a proposito. Rick la quiere asi: en MI CUMPLEAÑOS la ene
+// sale pequeña y hundida, y ese desajuste le da el aire retro que busca. Es
+// una decision de diseño, no un descuido, asi que la prueba no la toca. Las
+// vocales acentuadas si se siguen vigilando, porque ahi el efecto solo parece
+// un error: nadie escribe RAZoN a proposito.
 //
 // Se miran los textos y no el HTML crudo: se quitan script, style y
 // comentarios, y luego las etiquetas, para quedarse con lo que se pinta. Los
@@ -321,7 +327,7 @@ vale(muyLargos.length === 0,
 // (no hay text-transform en ningun sitio) y los nombres de carta los sube
 // enMayusculas() en el JS, que ya tienen su propia prueba.
 const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
-const MAYUSCULA_ACENTUADA = /[\u00C0-\u00DE]/;
+const MAYUSCULA_ACENTUADA = /[\u00C0-\u00D0\u00D2-\u00DE]/; // sin \u00D1, que es la enE
 const soloTexto = (s) =>
   s.replace(/<script[\s\S]*?<\/script>/g, " ")
    .replace(/<style[\s\S]*?<\/style>/g, " ")
@@ -334,7 +340,7 @@ const conMayusculaAcentuada = texto
   .map((linea, i) => [i + 1, linea.trim()])
   .filter(([, linea]) => MAYUSCULA_ACENTUADA.test(linea));
 vale(conMayusculaAcentuada.length === 0,
-  `ninguna mayuscula acentuada en la pagina${
+  `ninguna vocal acentuada en mayuscula en la pagina${
     conMayusculaAcentuada.length
       ? ": " + conMayusculaAcentuada.map(([n, l]) => "linea " + n + " -> " + l.slice(0, 60)).join(" | ")
       : ""}`);
