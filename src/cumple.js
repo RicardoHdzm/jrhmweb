@@ -468,19 +468,33 @@ async function asistentes(request, env) {
       ORDER BY rsvp_en`
   ).all();
 
-  const noVan = await env.CUMPLE_DB.prepare(
-    'SELECT COUNT(*) AS n FROM usuarios WHERE asiste = 0'
+  // Los que avisaron que no, por orden de aviso.
+  const noPueden = await env.CUMPLE_DB.prepare(
+    'SELECT nombre FROM usuarios WHERE asiste = 0 ORDER BY rsvp_en'
+  ).all();
+
+  // Y los que no han dicho nada, por orden de alta.
+  const pendientes = await env.CUMPLE_DB.prepare(
+    'SELECT nombre FROM usuarios WHERE asiste IS NULL ORDER BY alta'
+  ).all();
+
+  // Cuantos sobres se han abierto entre todos. Un renglon por sobre.
+  const sobres = await env.CUMPLE_DB.prepare(
+    'SELECT COUNT(*) AS n FROM sobres'
   ).first();
 
-  const faltan = await env.CUMPLE_DB.prepare(
-    'SELECT COUNT(*) AS n FROM usuarios WHERE asiste IS NULL'
-  ).first();
-
+  // Sigue sin salir de aqui el correo de nadie, ni cuando respondio cada
+  // quien: solo nombres, y los nombres los escribio su dueño.
   return json({
     asistentes: results,
+    noPueden: noPueden.results,
+    pendientes: pendientes.results,
     personas: results.reduce((t, u) => t + 1 + (u.acomp || 0), 0),
-    noVan: noVan.n,
-    sinResponder: faltan.n,
+    // Los conteos siguen aparte de las listas: el marcador los pinta sin
+    // tener que contar nada.
+    noVan: noPueden.results.length,
+    sinResponder: pendientes.results.length,
+    sobres: sobres.n,
   });
 }
 

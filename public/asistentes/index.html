@@ -59,9 +59,20 @@ h1{font-size:11px;color:var(--hot);letter-spacing:.14em;line-height:2.2;text-ali
 .dato b{display:block;font-size:17px;color:var(--hot);font-weight:400;line-height:1.6}
 .dato span{font-size:6px;color:var(--dim2);letter-spacing:.1em;line-height:2}
 
-ol{list-style:none;display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
-/* Mientras no confirme nadie, el marco seria una raya suelta. */
-ol:empty{display:none}
+ol,ul{list-style:none;display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
+/* Mientras el grupo este vacio, el marco seria una raya suelta. */
+ol:empty,ul:empty{display:none}
+
+/* Los dos grupos de abajo. Define display, asi que [hidden] hay que apagarlo
+   a mano o la seccion vacia se queda ocupando sitio. */
+.grupo{display:grid;gap:12px}
+.grupo[hidden]{display:none}
+h2{font-size:8px;color:var(--dim);letter-spacing:.14em;line-height:2.2;text-align:center}
+/* Sin numerar: la cuenta es de los que vienen, no de los que faltan. Y mas
+   apagados, para que la lista de arriba siga siendo la que se mira.
+   Va por color y no por opacidad porque la animacion de entrada termina
+   fijando la opacidad y se comeria la regla. */
+.grupo .quien{color:var(--dim)}
 li{background:#0b0b0b;padding:11px 12px;display:flex;align-items:center;gap:10px}
 .n{font-size:6px;color:var(--dim2);min-width:20px}
 .quien{font-size:8px;color:var(--ink);line-height:1.9;flex:1;
@@ -89,21 +100,46 @@ a:hover{color:var(--hot)}
     <div class="dato"><b id="m-personas">0</b><span>PERSONAS</span></div>
     <div class="dato"><b id="m-confirman">0</b><span>CONFIRMAN</span></div>
     <div class="dato"><b id="m-faltan">0</b><span>SIN RESPONDER</span></div>
+    <div class="dato"><b id="m-sobres">0</b><span>SOBRES ABIERTOS</span></div>
   </div>
 
   <ol id="lista"></ol>
   <p class="aviso" id="aviso">Cargando...</p>
 
+  <section class="grupo" id="g-no" hidden>
+    <h2>NO PUEDEN</h2>
+    <ul id="lista-no"></ul>
+  </section>
+
+  <section class="grupo" id="g-falta" hidden>
+    <h2>SIN RESPONDER</h2>
+    <ul id="lista-falta"></ul>
+  </section>
+
   <p class="pie"><a href="/cumple/">Ir a la invitacion</a></p>
 </main>
 
 <script>
-/* La lista sale de /api/cumple/asistentes, que devuelve nombres y nada mas:
-   ni correos, ni cuando confirmo cada quien, ni quien dijo que no. */
+/* Las tres listas salen de /api/cumple/asistentes, que devuelve nombres y
+   nada mas: ni correos, ni cuando respondio cada quien. */
 (function(){
   var lista = document.getElementById("lista");
   var aviso = document.getElementById("aviso");
   var marcador = document.getElementById("marcador");
+
+  function llena(seccion, donde, gente){
+    if(!gente || !gente.length) return;
+    var ul = document.getElementById(donde);
+    gente.forEach(function(u){
+      var li = document.createElement("li");
+      var q = document.createElement("span");
+      q.className = "quien";
+      q.textContent = u.nombre;
+      li.appendChild(q);
+      ul.appendChild(li);
+    });
+    document.getElementById(seccion).hidden = false;
+  }
 
   fetch("/api/cumple/asistentes")
     .then(function(r){ return r.json(); })
@@ -113,7 +149,12 @@ a:hover{color:var(--hot)}
       document.getElementById("m-personas").textContent = d.personas;
       document.getElementById("m-confirman").textContent = d.asistentes.length;
       document.getElementById("m-faltan").textContent = d.sinResponder;
+      document.getElementById("m-sobres").textContent = d.sobres || 0;
       marcador.hidden = false;
+
+      // Los otros dos grupos. Nombres que escribio otra persona: textContent.
+      llena("g-no", "lista-no", d.noPueden);
+      llena("g-falta", "lista-falta", d.pendientes);
 
       if(!d.asistentes.length){
         aviso.textContent = "Todavia no confirma nadie. Se el primero.";
@@ -145,12 +186,6 @@ a:hover{color:var(--hot)}
         lista.appendChild(li);
       });
 
-      if(d.noVan > 0){
-        var p = document.createElement("p");
-        p.className = "aviso";
-        p.textContent = d.noVan === 1 ? "Y uno que no puede." : "Y " + d.noVan + " que no pueden.";
-        lista.after(p);
-      }
     })
     .catch(function(){
       aviso.textContent = "No se pudo cargar la lista. Recarga la pagina.";
