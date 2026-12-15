@@ -32,7 +32,7 @@
     {
       "num": "005",
       "nombre": "Altata Shore",
-      "rareza": 2,
+      "rareza": 1,
       "img": "img/altata.jpeg",
       "alt": "Rick en una tumbona de playa con una cerveza con limon"
     },
@@ -137,7 +137,7 @@
     {
       "num": "020",
       "nombre": "JRHM.STUDIO",
-      "rareza": 4,
+      "rareza": 3,
       "img": "img/rick6.jpeg",
       "alt": "Rick con cara de sueño frente a la computadora de madrugada, con el perro dormido a su lado"
     },
@@ -179,7 +179,7 @@
     {
       "num": "026",
       "nombre": "Pop",
-      "rareza": 5,
+      "rareza": 4,
       "img": "img/rick15.jpeg",
       "alt": "Rick convertido en figura de coleccion dentro de su caja"
     },
