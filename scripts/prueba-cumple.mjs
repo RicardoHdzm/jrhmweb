@@ -296,8 +296,8 @@ vale(conAcento.length === 0,
   "ningun nombre lleva acento" + (conAcento.length ? ": " + conAcento.map((c) => c.nombre).join(", ") : ""));
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
-vale(pesos.reduce((a, b) => a + b, 0) === 93,
-  "los pesos suman 93 (cambia este numero si mueves una rareza)");
+vale(pesos.reduce((a, b) => a + b, 0) === 96,
+  "los pesos suman 96 (cambia este numero si mueves una rareza)");
 vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
 
 // La numeración va corrida del 001 al 031 y de menos estrellas a más, con RICK

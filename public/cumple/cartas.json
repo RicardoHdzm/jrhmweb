@@ -37,46 +37,11 @@
       "alt": "Rick en una tumbona de playa con una cerveza con limon"
     },
     {
-      "num": "006",
+      "num": "010",
       "nombre": "Chicago Bulls",
       "rareza": 2,
       "img": "img/bulls.jpeg",
       "alt": "Rick con gorra y sudadera de los Bulls, hundido en el sofa viendo perder a su equipo en la tele"
-    },
-    {
-      "num": "012",
-      "nombre": "Hotdog de Costco",
-      "rareza": 2,
-      "img": "img/costco.jpeg",
-      "alt": "Rick comiendo un hot dog en el area de comida de una tienda mayorista"
-    },
-    {
-      "num": "008",
-      "nombre": "Chicago Cubs",
-      "rareza": 2,
-      "img": "img/cubs.jpeg",
-      "alt": "Rick con gorra y sudadera de los Cubs, hundido en el sofa viendo perder a su equipo en la tele"
-    },
-    {
-      "num": "009",
-      "nombre": "Las Vegas Raiders",
-      "rareza": 2,
-      "img": "img/raiders.jpeg",
-      "alt": "Rick con gorra y sudadera de los Raiders, hundido en el sofa viendo perder a su equipo en la tele"
-    },
-    {
-      "num": "013",
-      "nombre": "Rickstar",
-      "rareza": 2,
-      "img": "img/vlog.jpeg",
-      "alt": "Rick grabandose con una camara de mano en un malecon"
-    },
-    {
-      "num": "011",
-      "nombre": "Bon Voyage",
-      "rareza": 2,
-      "img": "img/avion.jpeg",
-      "alt": "Rick jugando en una consola portatil en el avion"
     },
     {
       "num": "007",
@@ -86,11 +51,46 @@
       "alt": "Rick con gorra y sudadera del Real Madrid, hundido en el sofa viendo perder a su equipo en la tele"
     },
     {
-      "num": "010",
+      "num": "009",
+      "nombre": "Chicago Cubs",
+      "rareza": 2,
+      "img": "img/cubs.jpeg",
+      "alt": "Rick con gorra y sudadera de los Cubs, hundido en el sofa viendo perder a su equipo en la tele"
+    },
+    {
+      "num": "008",
+      "nombre": "Las Vegas Raiders",
+      "rareza": 2,
+      "img": "img/raiders.jpeg",
+      "alt": "Rick con gorra y sudadera de los Raiders, hundido en el sofa viendo perder a su equipo en la tele"
+    },
+    {
+      "num": "006",
       "nombre": "Santos Laguna",
       "rareza": 2,
       "img": "img/rick5.jpeg",
       "alt": "Rick con gorra y sudadera del Santos, hundido en el sofa viendo perder a su equipo en la tele"
+    },
+    {
+      "num": "011",
+      "nombre": "Bon Voyage",
+      "rareza": 2,
+      "img": "img/avion.jpeg",
+      "alt": "Rick jugando en una consola portatil en el avion"
+    },
+    {
+      "num": "012",
+      "nombre": "Hotdog de Costco",
+      "rareza": 2,
+      "img": "img/costco.jpeg",
+      "alt": "Rick comiendo un hot dog en el area de comida de una tienda mayorista"
+    },
+    {
+      "num": "013",
+      "nombre": "Rickstar",
+      "rareza": 2,
+      "img": "img/vlog.jpeg",
+      "alt": "Rick grabandose con una camara de mano en un malecon"
     },
     {
       "num": "014",
@@ -129,10 +129,10 @@
     },
     {
       "num": "019",
-      "nombre": "3+1 - PXNDX",
+      "nombre": "Malbec - Duki",
       "rareza": 3,
-      "img": "img/rick4.jpeg",
-      "alt": "Rick en un concierto de rock mexicano"
+      "img": "img/duki.jpeg",
+      "alt": "Rick en primera fila en el concierto de Duki, con gorra y playera del tour, haciendo los cuernos entre el confeti y las llamas"
     },
     {
       "num": "020",
@@ -171,10 +171,10 @@
     },
     {
       "num": "025",
-      "nombre": "Malbec - Duki",
+      "nombre": "3+1 - PXNDX",
       "rareza": 4,
-      "img": "img/duki.jpeg",
-      "alt": "Rick en primera fila en el concierto de Duki, con gorra y playera del tour, haciendo los cuernos entre el confeti y las llamas"
+      "img": "img/rick4.jpeg",
+      "alt": "Rick en un concierto de rock mexicano"
     },
     {
       "num": "026",

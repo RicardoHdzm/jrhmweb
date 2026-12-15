@@ -94,8 +94,8 @@ function estadoSobres(alta, abiertos, ahora) {
 
 // Los pesos son 6 menos las estrellas. No suman 100 ni tienen por que: el
 // sorteo reparte sobre la suma que haya, sea cual sea. Con el set de hoy suman
-// 93, asi que una de una estrella sale el 5.38% de las veces y una de cinco el
-// 1.08%. Mover una rareza cambia estos numeros solo.
+// 96, asi que una de una estrella sale el 5.21% de las veces y una de cinco el
+// 1.04%. Mover una rareza cambia estos numeros solo.
 const PESOS = CARTAS.map((c) => 6 - c.rareza);
 const PESO_TOTAL = PESOS.reduce((a, b) => a + b, 0);
 
