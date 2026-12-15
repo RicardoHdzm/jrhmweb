@@ -286,6 +286,61 @@ p{margin:0}
 .mini-e svg{height:6px;width:auto;display:block;fill:var(--dim2)}
 .mini-c.tengo .mini-e svg{fill:var(--hot)}
 
+/* ---------------- entrar ---------------- */
+.entra{position:fixed;inset:0;z-index:60;display:grid;place-items:center;
+  background:var(--bg);padding:20px}
+.entra[hidden]{display:none}
+.entra-in{width:min(100%,360px);display:grid;gap:18px}
+.entra-tit{font-size:11px;color:var(--hot);letter-spacing:.14em;line-height:2.2;text-align:center}
+.entra-sub{font-size:7px;color:var(--dim);line-height:2.4;text-align:center}
+.entra-form{display:grid;gap:12px}
+.entra-pie{font-size:6.5px;color:var(--dim2);line-height:2.2;text-align:center}
+.entra .campo label{font-size:6.5px}
+.entra .campo input{font-size:9px;padding:11px 10px}
+
+/* ---------------- la barra de arriba ---------------- */
+.barra{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;align-items:center;
+  gap:10px;padding:9px max(12px,env(safe-area-inset-right)) 9px max(12px,env(safe-area-inset-left));
+  padding-top:max(9px,env(safe-area-inset-top));
+  background:linear-gradient(#060606 65%,transparent);pointer-events:none}
+.barra[hidden]{display:none}
+.barra > *{pointer-events:auto}
+.barra-yo{font-size:6.5px;color:var(--hot);letter-spacing:.08em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+.barra-n{font-size:6.5px;color:var(--dim);letter-spacing:.08em;margin-right:auto}
+.barra-x{font-size:6px;color:var(--dim2);letter-spacing:.1em;background:none;
+  border:1px solid var(--line);padding:6px 8px;cursor:pointer;font-family:var(--pix)}
+.barra-x:hover{color:var(--ink)}
+
+/* Cuando no toca sobre, el pack se queda apagado y debajo va la cuenta atras. */
+.sobre[disabled]{cursor:default}
+.sobre[disabled] .pack{opacity:.4;filter:grayscale(1)}
+.cuantos{display:block;font-size:6px;color:var(--dim);letter-spacing:.1em;
+  line-height:2.4;margin-top:6px}
+
+/* Cuando ya hay carta en pantalla, el sobre esta escondido: la cuenta atras
+   al siguiente tiene que verse igual, o no se sabe cuando volver. */
+.proximo{min-height:14px;text-align:center;font-size:6.5px;color:var(--dim);
+  letter-spacing:.1em;line-height:2.2;opacity:0;transition:opacity .5s .3s}
+.abierto .proximo{opacity:1}
+.proximo .btn{font-size:7px;padding:9px 12px}
+
+/* ---------------- trueques ---------------- */
+.tru-sec{display:grid;gap:8px;margin-bottom:16px}
+.tru-h{font-size:7px;color:var(--hot);letter-spacing:.14em;line-height:2.4}
+.tru-vacio{font-size:6.5px;color:var(--dim2);line-height:2.2}
+.tru-f{border:1px solid var(--line);padding:9px 10px;display:flex;align-items:center;
+  gap:10px;flex-wrap:wrap}
+.tru-t{font-size:6.5px;color:var(--ink);line-height:2.2;flex:1 1 180px}
+.tru-t b{color:var(--hot)}
+.tru-b{display:flex;gap:6px}
+.tru-b .btn{padding:7px 9px;font-size:6px}
+.tru-nueva{display:grid;gap:10px;border:1px solid var(--line);padding:12px}
+.tru-nueva select{width:100%;font-family:var(--pix);font-size:7px;color:var(--ink);
+  background:#0b0b0b;border:1px solid var(--line);padding:9px 8px;border-radius:0}
+.tru-nueva label{display:block;font-size:6px;color:var(--dim);letter-spacing:.1em;
+  line-height:2.2;margin-bottom:4px}
+
 /* ---------------- la capa de compartir ---------------- */
 .capa{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);
   display:grid;place-items:center;padding:18px;overflow:auto;
@@ -322,7 +377,35 @@ p{margin:0}
   </g></defs>
 </svg>
 
-<div class="escena" id="escena">
+<!-- ---------- entrar ---------- -->
+<div class="entra" id="entra" hidden>
+  <div class="entra-in">
+    <p class="entra-tit">CUMPLE 31<br>DE RICK</p>
+    <p class="entra-sub">Un sobre cada cuatro horas hasta el 24 de diciembre.
+      Son 31 cartas y las repetidas se cambian con los demas invitados.</p>
+    <form class="entra-form" id="entra-form" novalidate>
+      <div class="campo">
+        <label for="e-nombre">TU NOMBRE</label>
+        <input id="e-nombre" type="text" maxlength="24" autocomplete="name" autocapitalize="words">
+      </div>
+      <div class="campo">
+        <label for="e-correo">TU CORREO</label>
+        <input id="e-correo" type="email" maxlength="120" autocomplete="email" inputmode="email">
+      </div>
+      <button class="btn lleno" type="submit" id="e-btn" style="width:100%">MANDARME LA LIGA</button>
+    </form>
+    <p class="estado" id="e-estado" role="status"></p>
+    <p class="entra-pie">No hay contraseña. Te llega una liga al correo y con eso entras.</p>
+  </div>
+</div>
+
+<div class="barra" id="barra" hidden>
+  <span class="barra-yo" id="barra-yo"></span>
+  <span class="barra-n" id="barra-n"></span>
+  <button class="barra-x" id="salir" type="button">SALIR</button>
+</div>
+
+<div class="escena" id="escena" hidden>
 
   <button class="sobre" id="sobre" type="button" aria-label="Abrir el sobre">
     <span class="pack">
@@ -342,7 +425,8 @@ p{margin:0}
         <span class="chica">JRHM.STUDIO</span>
       </span>
     </span>
-    <span class="pide">TOCA PARA ABRIR</span>
+    <span class="pide" id="pide">TOCA PARA ABRIR</span>
+    <span class="cuantos" id="cuantos"></span>
   </button>
 
   <div class="cartel" id="cartel">
@@ -441,10 +525,13 @@ p{margin:0}
     </div>
   </div>
 
+  <p class="proximo" id="proximo"></p>
+
   <div class="botonera" id="botonera">
     <button class="btn" id="girar" type="button">CONFIRMAR ASISTENCIA</button>
     <button class="btn" id="compartir" type="button">COMPARTIR CARTA</button>
     <button class="btn" id="ver-col" type="button">VER COLECCION</button>
+    <button class="btn" id="ver-tru" type="button">TRUEQUES</button>
     <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
   </div>
 
@@ -459,6 +546,18 @@ p{margin:0}
     </div>
     <div class="col-rej" id="col-rej"></div>
     <p class="col-pie">Las demas se quedan a oscuras hasta que te toquen. Abre otro sobre.</p>
+  </div>
+</div>
+
+<div class="col" id="tru" hidden>
+  <div class="col-in" role="dialog" aria-label="Trueques">
+    <div class="col-cab">
+      <p class="col-tit">TRUEQUES</p>
+      <p class="col-num" id="tru-num"></p>
+      <button class="btn" id="tru-cerrar" type="button">CERRAR</button>
+    </div>
+    <div id="tru-cuerpo"></div>
+    <p class="estado" id="tru-estado" role="status"></p>
   </div>
 </div>
 
@@ -488,73 +587,19 @@ var DATOS = {
 var gatoHecho = false;   // la comprobación se pide una sola vez por visita
 var CARTA = null;        // la que salio del sobre; la usa el boton de compartir
 
-/* ===== que carta te toco =====
-   El sobre suelta una al azar, como un sobre de verdad. El src se pone aqui
-   y no en el HTML: asi solo se descarga la que toca, no las dos. */
-var ARTES = [
-  { img: "img/normal.png",     num: "031", rareza: 1, nombre: "Rick",
-    alt: "Rick de frente sobre un fondo negro" },
-  { img: "img/rick3.jpeg",     num: "060", rareza: 1, nombre: "Modo Finde",
-    alt: "Rick con pizza y bebida de energia en su escritorio, viendo el partido" },
-  { img: "img/rick6.jpeg",     num: "000", rareza: 2, nombre: "JRHM.STUDIO",
-    alt: "Rick programando de madrugada en su escritorio" },
-  { img: "img/rick10.jpeg",    num: "808", rareza: 2, nombre: "Barras barras",
-    alt: "Rick rapeando con microfono en una batalla de gallos" },
-  { img: "img/rick11.jpeg",    num: "101", rareza: 2, nombre: "Cultura",
-    alt: "Rick viendo un programa de telerrealidad con palomitas" },
-  { img: "img/rick13.jpeg",    num: "040", rareza: 2, nombre: "Padel",
-    alt: "Rick golpeando la bola en una pista de padel" },
-  { img: "img/altata.jpeg",    num: "355", rareza: 2, nombre: "Corona Extra",
-    alt: "Rick en una tumbona de playa con una cerveza con limon" },
-  { img: "img/bulls.jpeg",     num: "023", rareza: 2, nombre: "Chicago Bulls",
-    alt: "Rick con la camiseta roja de baloncesto, viendo perder a su equipo" },
-  { img: "img/costco.jpeg",    num: "150", rareza: 2, nombre: "Combo",
-    alt: "Rick comiendo un hot dog en el area de comida de una tienda mayorista" },
-  { img: "img/cubs.jpeg",      num: "108", rareza: 2, nombre: "Chicago Cubs",
-    alt: "Rick con el uniforme de beisbol, viendo perder a su equipo" },
-  { img: "img/raiders.jpeg",   num: "010", rareza: 2, nombre: "Raiders",
-    alt: "Rick con la camiseta de futbol americano, viendo perder a su equipo" },
-  { img: "img/tenis.jpeg",     num: "015", rareza: 2, nombre: "Tenis",
-    alt: "Rick devolviendo la bola en una cancha de tenis" },
-  { img: "img/vlog.jpeg",      num: "030", rareza: 2, nombre: "Rickstar",
-    alt: "Rick grabandose con una camara de mano en un malecon" },
-  { img: "img/avion.jpeg",     num: "747", rareza: 2, nombre: "Bon Voyage!",
-    alt: "Rick jugando en una consola portatil en el avion" },
-  { img: "img/madrid.jpeg",    num: "902", rareza: 2, nombre: "Real Madrid",
-    alt: "Rick con la camiseta blanca, viendo perder a su equipo" },
-  { img: "img/rick2.jpeg",     num: "024", rareza: 3, nombre: "Caimanes",
-    alt: "Rick bateando con el uniforme de su equipo" },
-  { img: "img/rick4.jpeg",     num: "012", rareza: 3, nombre: "3+1",
-    alt: "Rick en un concierto de rock mexicano" },
-  { img: "img/rick5.jpeg",     num: "006", rareza: 3, nombre: "Color Esperanza",
-    alt: "Rick con la camiseta verde, viendo perder a su equipo" },
-  { img: "img/rick9.jpeg",     num: "100", rareza: 3, nombre: "Eric Johnson - Cliffs Of Dover",
-    alt: "Rick tocando un videojuego con la guitarra de plastico" },
-  { img: "img/rick15.jpeg",    num: "001", rareza: 3, nombre: "Coleccionista",
-    alt: "Rick convertido en figura de coleccion dentro de su caja" },
-  { img: "img/gym.jpeg",       num: "225", rareza: 3, nombre: "Beast Mode",
-    alt: "Rick levantando una barra en el banco del gimnasio" },
-  { img: "img/karoke.jpeg",    num: "087", rareza: 3, nombre: "Karaoke",
-    alt: "Rick cantando con microfono en un bar de karaoke" },
-  { img: "img/kfc.jpeg",       num: "011", rareza: 3, nombre: "Coronel",
-    alt: "Rick comiendo pollo frito en un restaurante" },
-  { img: "img/rick7.jpeg",     num: "003", rareza: 4, nombre: "Cero Miedo",
-    alt: "Rick en el ring con un luchador enmascarado" },
-  { img: "img/rick8.jpeg",     num: "007", rareza: 4, nombre: "SIUUUUUUUUU",
-    alt: "Rick celebrando en el campo con un futbolista de Portugal" },
-  { img: "img/rick12.jpeg",    num: "005", rareza: 4, nombre: "Rey de los piratas",
-    alt: "Rick vestido de pirata en la cubierta de un barco" },
-  { img: "img/rick14.jpeg",    num: "098", rareza: 4, nombre: "Heroe del tiempo",
-    alt: "Rick vestido de elfo tocando una ocarina en el bosque" },
-  { img: "img/mariokart.jpeg", num: "200", rareza: 4, nombre: "Rick Kart",
-    alt: "Rick al volante de un kart, con un caparazon en la mano" },
-  { img: "img/streamer.png",   num: "004", rareza: 4, nombre: "Richampions VGC",
-    alt: "El tablero de la liga de Rick, con su equipo y la clasificacion" },
-  { img: "img/rick.jpeg",      num: "151", rareza: 5, nombre: "Entrenador Pokemon",
-    alt: "Rick en el estadio rodeado de su equipo de criaturas" },
-  { img: "img/champions.jpeg", num: "016", rareza: 5, nombre: "Decimosexta",
-    alt: "Rick levantando la copa entre confeti en el estadio" }
-];
+/* ===== el catalogo y la carta =====
+   ARTES se llena al arrancar desde cartas.json, que es el mismo archivo que
+   lee el Worker para sortear: una sola copia, imposible que se separen.
+   El sorteo ya no esta aqui. Con colecciones de verdad, un Math.random() en
+   el navegador seria un boton de "dame la de cinco estrellas" en la consola. */
+var ARTES = [];
+var PORNUM = {};
+
+function guardaCatalogo(lista){
+  ARTES = lista;
+  PORNUM = {};
+  for(var i = 0; i < lista.length; i++) PORNUM[lista[i].num] = lista[i];
+}
 
 // Tantas estrellas como diga la rareza. El ancho del viewBox se calcula para
 // que siempre queden del mismo tamano, sean una o cinco.
@@ -564,38 +609,24 @@ function dibujaEstrellas(n){
   return '<svg viewBox="0 0 ' + (n * 9 + (n - 1) * 3.5) + ' 9" shape-rendering="crispEdges"' +
          ' aria-hidden="true">' + u + '</svg>';
 }
-// El peso de cada carta es 6 menos sus estrellas, asi que la comun sale cinco
-// veces mas que la de cinco estrellas. Para repartirlo de otro modo, cambia
-// esta linea: es lo unico que decide las probabilidades.
-function peso(carta){ return 6 - carta.rareza; }
-function sortea(){
-  var total = 0, i;
-  for(i = 0; i < ARTES.length; i++) total += peso(ARTES[i]);
-  var t = Math.random() * total;
-  for(i = 0; i < ARTES.length; i++){
-    t -= peso(ARTES[i]);
-    if(t < 0) return i;
-  }
-  return ARTES.length - 1;
-}
-(function(){
-  var i = sortea();
-  var a = ARTES[i];
+
+// Vuelca una carta del catalogo en la cara de delante.
+function pintaCarta(a, copias){
   CARTA = a;
   var img = document.getElementById("arte");
   if(img){ img.src = a.img; img.alt = a.alt; }
   var num = document.getElementById("num");
   if(num) num.textContent = a.num;
-  var cual = document.getElementById("cual");
-  if(cual) cual.textContent = (i + 1) + "/" + ARTES.length;
   var variante = document.getElementById("variante");
   if(variante) variante.textContent = a.nombre;
+  var cual = document.getElementById("cual");
+  if(cual) cual.textContent = copias > 1 ? "x" + copias : "NUEVA";
   var estrellas = document.getElementById("estrellas");
   if(estrellas){
     estrellas.innerHTML = dibujaEstrellas(a.rareza);
     estrellas.setAttribute("aria-label", a.rareza + (a.rareza === 1 ? " estrella" : " estrellas"));
   }
-})();
+}
 
 /* ===== blips =====
    Respuesta sonora a cada clic. Van por su propia salida, aparte de la
@@ -685,19 +716,46 @@ function blip(cual){
   if(campo && !campo.value) campo.value = quien;
 })();
 
-/* ===== el sobre se rasga ===== */
+/* ===== el sobre se rasga =====
+   Quien decide si toca sobre es el servidor, no este reloj: el del telefono se
+   adelanta con dos toques. El clic pide la carta y solo entonces rasga. */
+var abriendoSobre = false;
+
+function rasga(){
+  document.body.classList.add("abriendo");
+  setTimeout(function(){ document.body.classList.add("abierto"); }, 430);
+}
+
+function cierraSobre(){
+  document.body.classList.remove("abriendo", "abierto");
+}
+
 (function(){
-  var cuerpo = document.body;
   var sobre = document.getElementById("sobre");
-  var abierto = false;
-  sobre.addEventListener("click", function(){
-    if(abierto) return;
-    abierto = true;
+  if(!sobre) return;
+  sobre.addEventListener("click", async function(){
+    if(abriendoSobre || sobre.disabled) return;
+    abriendoSobre = true;
     blip("rasgar");
-    cuerpo.classList.add("abriendo");
-    // La carta sale cuando la tira ya salió volando.
-    setTimeout(function(){ cuerpo.classList.add("abierto"); }, 430);
     arrancarMusica();
+    try{
+      var r = await fetch("/api/cumple/sobre", { method: "POST" });
+      var d = await r.json();
+      if(!r.ok){
+        abriendoSobre = false;
+        aplicaEstado(await pideYo());
+        avisa(d.error || "No se pudo abrir el sobre.");
+        return;
+      }
+      guardaSesion(d);
+      pintaCarta(d.carta, d.copias);
+      rasga();
+      pintaBarra();
+      pintaSobre();
+    }catch(err){
+      abriendoSobre = false;
+      avisa("Sin conexion. Intenta de nuevo.");
+    }
   });
 })();
 
@@ -933,10 +991,10 @@ var pedirGato = null;
 })();
 
 /* ===== la coleccion =====
-   Enseña el set entero con una sola carta encendida: la que salio del sobre.
-   Las bloqueadas no cargan su imagen. Taparlas con un desenfoque obligaria a
-   descargar las quince, nueve megas para no verlas; asi ademas el arte no sale
-   del servidor hasta que te toca. */
+   El set entero, con encendidas solo las que tienes y cuantas copias de cada
+   una. Las bloqueadas no cargan su imagen: taparlas con un desenfoque
+   obligaria a descargar las 31, veintiun megas para no verlas, y asi ademas el
+   arte no sale del servidor hasta que te toca. */
 (function(){
   var boton = document.getElementById("ver-col");
   var capa = document.getElementById("col");
@@ -944,23 +1002,22 @@ var pedirGato = null;
   var rejilla = document.getElementById("col-rej");
   var cuenta = document.getElementById("col-num");
   var cerrar = document.getElementById("col-cerrar");
-  var pintada = false;
 
   function pinta(){
+    var tengo = SESION.coleccion || {};
     rejilla.innerHTML = "";
-    var tengo = 0;
     ARTES.forEach(function(a){
-      var mia = CARTA && a.img === CARTA.img;
-      if(mia) tengo++;
+      var copias = tengo[a.num] || 0;
       var caja = document.createElement("div");
-      caja.className = "mini-c " + (mia ? "tengo" : "falta");
+      caja.className = "mini-c " + (copias ? "tengo" : "falta");
 
       var vent = document.createElement("div");
       vent.className = "mini-v";
-      if(mia){
+      if(copias){
         var img = document.createElement("img");
         img.src = a.img;
         img.alt = a.alt;
+        img.loading = "lazy";
         vent.appendChild(img);
       } else {
         var q = document.createElement("span");
@@ -971,7 +1028,7 @@ var pedirGato = null;
 
       var nom = document.createElement("p");
       nom.className = "mini-n";
-      nom.textContent = "No." + a.num + " " + (a.nombre || "Rick");
+      nom.textContent = "No." + a.num + " " + a.nombre + (copias > 1 ? "  x" + copias : "");
 
       var est = document.createElement("div");
       est.className = "mini-e";
@@ -980,13 +1037,12 @@ var pedirGato = null;
       caja.appendChild(vent); caja.appendChild(nom); caja.appendChild(est);
       rejilla.appendChild(caja);
     });
-    cuenta.textContent = tengo + " / " + ARTES.length;
-    pintada = true;
+    cuenta.textContent = Object.keys(tengo).length + " / " + ARTES.length;
   }
 
   boton.addEventListener("click", function(){
     blip("sel");
-    if(!pintada) pinta();
+    pinta();
     capa.hidden = false;
   });
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
@@ -1199,6 +1255,323 @@ var pedirGato = null;
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
+/* ===== la sesion =====
+   SESION es lo que dice el servidor, no lo que cree la pagina. Cada respuesta
+   que lo trae lo reemplaza entero. */
+var SESION = { dentro: false, coleccion: {}, listos: 0, proxima: null, total: 31 };
+
+function guardaSesion(d){
+  if(d && d.coleccion) SESION.coleccion = d.coleccion;
+  if(d && typeof d.listos === "number") SESION.listos = d.listos;
+  if(d && "proxima" in d) SESION.proxima = d.proxima;
+  if(d && typeof d.cerrado === "boolean") SESION.cerrado = d.cerrado;
+  if(d && d.yo) SESION.yo = d.yo;
+  if(d && typeof d.total === "number") SESION.total = d.total;
+  if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
+  if(d && "ultima" in d) SESION.ultima = d.ultima;
+}
+
+async function pideYo(){
+  var r = await fetch("/api/cumple/yo", { headers: { "Accept": "application/json" } });
+  return r.json();
+}
+
+function avisa(texto){
+  var e = document.getElementById("estado");
+  if(e) e.textContent = texto;
+}
+
+function pintaBarra(){
+  var barra = document.getElementById("barra");
+  if(!barra) return;
+  barra.hidden = !SESION.dentro;
+  if(!SESION.dentro) return;
+  document.getElementById("barra-yo").textContent = (SESION.yo && SESION.yo.nombre) || "";
+  document.getElementById("barra-n").textContent =
+    Object.keys(SESION.coleccion || {}).length + "/" + SESION.total;
+}
+
+// Cuenta atras al siguiente sobre. Se redibuja cada segundo mientras falte.
+var relojSobre = null;
+function pintaSobre(){
+  var sobre = document.getElementById("sobre");
+  var pide = document.getElementById("pide");
+  var cuantos = document.getElementById("cuantos");
+  var prox = document.getElementById("proximo");
+  if(!sobre || !pide) return;
+  if(relojSobre){ clearInterval(relojSobre); relojSobre = null; }
+  prox.textContent = "";
+
+  if(SESION.listos > 0){
+    sobre.disabled = false;
+    pide.textContent = "TOCA PARA ABRIR";
+    cuantos.textContent = SESION.listos > 1 ? "TIENES " + SESION.listos + " SOBRES" : "";
+    // Con una carta ya en pantalla, el sobre esta escondido: hace falta un
+    // boton para volver a el.
+    if(CARTA){
+      var b = document.createElement("button");
+      b.className = "btn lleno";
+      b.type = "button";
+      b.textContent = SESION.listos > 1
+        ? "ABRIR OTRO (" + SESION.listos + ")" : "ABRIR OTRO SOBRE";
+      b.addEventListener("click", function(){
+        blip("sel");
+        CARTA = null;
+        cierraSobre();
+        pintaSobre();
+      });
+      prox.appendChild(b);
+    }
+    return;
+  }
+
+  sobre.disabled = true;
+  if(SESION.cerrado){
+    pide.textContent = "SE ACABARON";
+    cuantos.textContent = "El set cerro el 24";
+    prox.textContent = "Ya no quedan sobres: el set cerro el 24.";
+    return;
+  }
+  cuantos.textContent = "";
+  function tic(){
+    var falta = (SESION.proxima || 0) - Date.now();
+    if(falta <= 0){
+      clearInterval(relojSobre); relojSobre = null;
+      // Ya cayo la hora: que lo confirme el servidor antes de encenderlo.
+      pideYo().then(aplicaEstado);
+      return;
+    }
+    var h = Math.floor(falta / 3600000);
+    var m = Math.floor(falta / 60000) % 60;
+    var g = Math.floor(falta / 1000) % 60;
+    var reloj = h + ":" + String(m).padStart(2, "0") + ":" + String(g).padStart(2, "0");
+    pide.textContent = "SIGUIENTE EN " + reloj;
+    prox.textContent = "SIGUIENTE SOBRE EN " + reloj;
+  }
+  tic();
+  relojSobre = setInterval(tic, 1000);
+}
+
+// Pinta la pagina entera segun lo que diga el servidor.
+function aplicaEstado(d){
+  guardaSesion(d);
+  var entra = document.getElementById("entra");
+  var escena = document.getElementById("escena");
+  entra.hidden = !!SESION.dentro;
+  escena.hidden = !SESION.dentro;
+  pintaBarra();
+  if(!SESION.dentro) return;
+  abriendoSobre = false;
+  // Si no hay sobre que abrir pero ya sacaste alguna, se enseña la ultima en
+  // vez de un sobre apagado con una carta en blanco detras. Sin animacion de
+  // rasgado: esa es para cuando lo abres tu.
+  if(!CARTA && SESION.listos === 0 && SESION.ultima && PORNUM[SESION.ultima]){
+    pintaCarta(PORNUM[SESION.ultima], (SESION.coleccion || {})[SESION.ultima] || 1);
+    document.body.classList.add("abriendo", "abierto");
+  } else if(!CARTA){
+    cierraSobre();
+  }
+  pintaSobre();
+}
+
+/* ===== trueques =====
+   Siempre una carta por una. Solo se ofrecen repetidas: regalar la unica que
+   tienes es un accidente esperando a pasar, y el servidor tambien lo impide. */
+(function(){
+  var boton = document.getElementById("ver-tru");
+  var capa = document.getElementById("tru");
+  if(!boton || !capa) return;
+  var cuerpo = document.getElementById("tru-cuerpo");
+  var cuenta = document.getElementById("tru-num");
+  var estado = document.getElementById("tru-estado");
+  var cerrar = document.getElementById("tru-cerrar");
+
+  function dilo(t){ estado.textContent = t || ""; }
+  function nombreDe(num){
+    var c = PORNUM[num];
+    return "No." + num + " " + (c ? c.nombre : "");
+  }
+
+  function fila(texto, botones){
+    var f = document.createElement("div");
+    f.className = "tru-f";
+    var t = document.createElement("p");
+    t.className = "tru-t";
+    t.append.apply(t, texto);
+    f.appendChild(t);
+    if(botones.length){
+      var b = document.createElement("div");
+      b.className = "tru-b";
+      botones.forEach(function(x){ b.appendChild(x); });
+      f.appendChild(b);
+    }
+    return f;
+  }
+  function boton2(texto, alPulsar){
+    var b = document.createElement("button");
+    b.className = "btn";
+    b.type = "button";
+    b.textContent = texto;
+    b.addEventListener("click", alPulsar);
+    return b;
+  }
+  function fuerte(t){ var b = document.createElement("b"); b.textContent = t; return b; }
+
+  async function responde(id, acepta){
+    dilo("...");
+    var r = await fetch("/api/cumple/responder", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: id, acepta: acepta })
+    });
+    var d = await r.json();
+    if(!r.ok){ dilo(d.error || "No se pudo."); }
+    else dilo(d.estado === "hecho" ? "Hecho. Las cartas ya cambiaron de mano."
+            : d.estado === "cancelado" ? "Cancelada." : "Rechazada.");
+    aplicaEstado(await pideYo());
+    pinta();
+  }
+
+  async function pinta(){
+    cuerpo.textContent = "";
+    var sec = function(titulo){
+      var d = document.createElement("div");
+      d.className = "tru-sec";
+      var h = document.createElement("p");
+      h.className = "tru-h";
+      h.textContent = titulo;
+      d.appendChild(h);
+      cuerpo.appendChild(d);
+      return d;
+    };
+    var vacio = function(d, t){
+      var p = document.createElement("p");
+      p.className = "tru-vacio";
+      p.textContent = t;
+      d.appendChild(p);
+    };
+
+    var mios, lista;
+    try{
+      mios = await (await fetch("/api/cumple/trueques")).json();
+      lista = await (await fetch("/api/cumple/gente")).json();
+    }catch(e){ dilo("Sin conexion."); return; }
+
+    var rec = sec("TE PROPONEN");
+    if(!mios.recibidos.length) vacio(rec, "Nada por ahora.");
+    mios.recibidos.forEach(function(t){
+      rec.appendChild(fila(
+        [fuerte(t.de_nombre), " te da ", fuerte(nombreDe(t.ofrece)),
+         " por tu ", fuerte(nombreDe(t.pide))],
+        [boton2("ACEPTAR", function(){ responde(t.id, true); }),
+         boton2("NO", function(){ responde(t.id, false); })]
+      ));
+    });
+
+    var env = sec("PROPUESTAS TUYAS");
+    if(!mios.enviados.length) vacio(env, "Ninguna.");
+    mios.enviados.forEach(function(t){
+      env.appendChild(fila(
+        ["Le ofreces a ", fuerte(t.para_nombre), " tu ", fuerte(nombreDe(t.ofrece)),
+         " por su ", fuerte(nombreDe(t.pide))],
+        [boton2("CANCELAR", function(){ responde(t.id, false); })]
+      ));
+    });
+
+    cuenta.textContent = mios.recibidos.length
+      ? mios.recibidos.length + " sin responder" : "";
+
+    // --- proponer una nueva ---
+    var nueva = sec("PROPONER");
+    var mias = SESION.coleccion || {};
+    var repetidasMias = Object.keys(mias).filter(function(n){ return mias[n] > 1; });
+    if(!repetidasMias.length){
+      vacio(nueva, "Cuando te salga una repetida, aqui la cambias.");
+      return;
+    }
+
+    var caja = document.createElement("div");
+    caja.className = "tru-nueva";
+
+    var selQuien = document.createElement("select");
+    var conAlgo = lista.gente.filter(function(g){
+      // Solo tiene sentido pedirle a quien le sobra algo que a ti te falta.
+      return Object.keys(g.repetidas).some(function(n){ return !mias[n]; });
+    });
+    if(!conAlgo.length){
+      vacio(nueva, "Nadie tiene todavia una repetida que a ti te falte.");
+      return;
+    }
+    conAlgo.forEach(function(g){
+      var o = document.createElement("option");
+      o.value = g.id;
+      o.textContent = g.nombre;
+      selQuien.appendChild(o);
+    });
+
+    var selPide = document.createElement("select");
+    var selDoy = document.createElement("select");
+    repetidasMias.forEach(function(n){
+      var o = document.createElement("option");
+      o.value = n;
+      o.textContent = nombreDe(n) + "  (tienes " + mias[n] + ")";
+      selDoy.appendChild(o);
+    });
+    function llenaPide(){
+      selPide.textContent = "";
+      var g = conAlgo.filter(function(x){ return String(x.id) === selQuien.value; })[0];
+      if(!g) return;
+      Object.keys(g.repetidas).filter(function(n){ return !mias[n]; }).forEach(function(n){
+        var o = document.createElement("option");
+        o.value = n;
+        o.textContent = nombreDe(n);
+        selPide.appendChild(o);
+      });
+    }
+    selQuien.addEventListener("change", llenaPide);
+    llenaPide();
+
+    var etiqueta = function(t, el){
+      var w = document.createElement("div");
+      var l = document.createElement("label");
+      l.textContent = t;
+      w.appendChild(l); w.appendChild(el);
+      return w;
+    };
+    caja.appendChild(etiqueta("A QUIEN", selQuien));
+    caja.appendChild(etiqueta("LE PIDES", selPide));
+    caja.appendChild(etiqueta("LE DAS", selDoy));
+
+    var mandar = document.createElement("button");
+    mandar.className = "btn lleno";
+    mandar.type = "button";
+    mandar.textContent = "PROPONER";
+    mandar.addEventListener("click", async function(){
+      if(!selPide.value) return;
+      blip("sel");
+      dilo("...");
+      var r = await fetch("/api/cumple/trueque", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ para: Number(selQuien.value), ofrece: selDoy.value, pide: selPide.value })
+      });
+      var d = await r.json();
+      dilo(r.ok ? "Mandada. Te avisamos cuando responda." : (d.error || "No se pudo."));
+      if(r.ok) pinta();
+    });
+    caja.appendChild(mandar);
+    nueva.appendChild(caja);
+  }
+
+  boton.addEventListener("click", function(){
+    blip("sel");
+    dilo("");
+    capa.hidden = false;
+    pinta();
+  });
+  cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
+  capa.addEventListener("click", function(ev){ if(ev.target === capa) capa.hidden = true; });
+  addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
+})();
+
 /* ===== musica =====
    Arranca al rasgar el sobre: ese toque es el gesto que el navegador exige. */
 var arrancarMusica;
@@ -1222,6 +1595,86 @@ var arrancarMusica;
   });
   audio.addEventListener("pause", function(){ if(sonando && !audio.ended){ sonando = false; pinta(); } });
   pinta();
+})();
+
+/* ===== arrancar =====
+   Va al final para que todo lo de arriba ya exista. Tres pasos: canjear la
+   liga si se viene de un correo, bajar el catalogo y preguntar quien eres. */
+(function(){
+  var form = document.getElementById("entra-form");
+  var est = document.getElementById("e-estado");
+  var btn = document.getElementById("e-btn");
+
+  form.addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var nombre = document.getElementById("e-nombre").value.trim();
+    var correo = document.getElementById("e-correo").value.trim();
+    if(nombre.length < 2){ est.textContent = "Pon tu nombre, aunque sea el apodo."; return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)){ est.textContent = "Ese correo no se ve bien."; return; }
+    btn.disabled = true;
+    est.textContent = "Mandando...";
+    try{
+      var r = await fetch("/api/cumple/entrar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre: nombre, correo: correo })
+      });
+      var d = await r.json();
+      if(r.ok){
+        form.hidden = true;
+        est.textContent = "Listo. Te mandamos una liga a " + correo +
+          ". Abrela en media hora o pide otra.";
+      } else {
+        est.textContent = d.error || "No se pudo. Intenta en un momento.";
+        btn.disabled = false;
+      }
+    }catch(e){
+      est.textContent = "Sin conexion. Intenta de nuevo.";
+      btn.disabled = false;
+    }
+  });
+
+  var salir = document.getElementById("salir");
+  salir.addEventListener("click", async function(){
+    blip("tic");
+    await fetch("/api/cumple/salir", { method: "POST" });
+    location.href = "/cumple/";
+  });
+
+  (async function(){
+    var p = new URLSearchParams(location.search);
+    var liga = p.get("e");
+    if(liga){
+      // La liga se quita de la barra antes que nada: no debe quedarse en el
+      // historial ni viajar en un Referer.
+      p.delete("e");
+      history.replaceState(null, "", location.pathname + (p.toString() ? "?" + p : ""));
+      try{
+        var r = await fetch("/api/cumple/canjear", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jeton: liga })
+        });
+        if(!r.ok){
+          var d = await r.json();
+          est.textContent = d.error || "Esa liga ya no sirve. Pide una nueva.";
+        }
+      }catch(e){}
+    }
+
+    try{
+      var cat = await (await fetch("cartas.json")).json();
+      guardaCatalogo(cat.cartas);
+    }catch(e){
+      est.textContent = "No se pudo cargar el set. Recarga la pagina.";
+      return;
+    }
+
+    try{
+      aplicaEstado(await pideYo());
+    }catch(e){
+      aplicaEstado({ dentro: false });
+      est.textContent = "Sin conexion con el servidor.";
+    }
+  })();
 })();
 </script>
 </body>

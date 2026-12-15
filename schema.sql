@@ -1,0 +1,82 @@
+-- Base del juego de cartas de /cumple/ (Cloudflare D1).
+--
+-- Se aplica con:
+--   npx wrangler d1 execute cumple --remote --file=schema.sql
+--
+-- Todo es idempotente, asi que volver a correrlo no borra nada.
+-- Las marcas de tiempo son milisegundos de epoch (Date.now()), en UTC.
+
+-- Un invitado. El correo es la identidad: llega por liga magica y no hay
+-- contraseña que olvidar. Se guarda en minusculas para que no entren dos
+-- veces los mismos.
+CREATE TABLE IF NOT EXISTS usuarios (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  correo  TEXT    NOT NULL UNIQUE,
+  nombre  TEXT    NOT NULL,
+  -- La ranura horaria en la que se dio de alta. Los sobres se cuentan desde
+  -- aqui, no desde el principio del mundo: quien llega tarde no hereda
+  -- cincuenta sobres acumulados.
+  alta    INTEGER NOT NULL,
+  creado  INTEGER NOT NULL,
+  visto   INTEGER
+);
+
+-- Ligas magicas pendientes. Se guarda el SHA-256 del jeton, nunca el jeton:
+-- si alguien se lleva la base, no se lleva las llaves.
+CREATE TABLE IF NOT EXISTS ligas (
+  huella  TEXT    PRIMARY KEY,
+  correo  TEXT    NOT NULL,
+  nombre  TEXT    NOT NULL,
+  creado  INTEGER NOT NULL,
+  expira  INTEGER NOT NULL,
+  usado   INTEGER
+);
+CREATE INDEX IF NOT EXISTS ligas_expira ON ligas (expira);
+
+-- Sesiones abiertas. Mismo trato que las ligas: solo la huella.
+CREATE TABLE IF NOT EXISTS sesiones (
+  huella  TEXT    PRIMARY KEY,
+  usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  creado  INTEGER NOT NULL,
+  expira  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sesiones_usuario ON sesiones (usuario);
+
+-- Un renglon por sobre abierto. La clave unica (usuario, ranura) es lo que
+-- impide abrir dos veces la misma ranura: no depende de que el codigo se
+-- acuerde de comprobarlo, lo impide la base aunque lleguen dos peticiones
+-- a la vez.
+CREATE TABLE IF NOT EXISTS sobres (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  ranura  INTEGER NOT NULL,
+  carta   TEXT    NOT NULL,
+  abierto INTEGER NOT NULL,
+  UNIQUE (usuario, ranura)
+);
+
+-- Un renglon por copia poseida. Asi las repetidas salen solas (tres renglones
+-- con el mismo num) y un trueque es mover un renglon de dueño, no hacer
+-- cuentas de sumas y restas que se pueden descuadrar.
+CREATE TABLE IF NOT EXISTS cartas (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  usuario  INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  num      TEXT    NOT NULL,
+  origen   TEXT    NOT NULL,   -- 'sobre' | 'trueque'
+  obtenida INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS cartas_usuario ON cartas (usuario, num);
+
+-- Ofertas de intercambio. Siempre una carta por una carta.
+CREATE TABLE IF NOT EXISTS trueques (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  de       INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  para     INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  ofrece   TEXT    NOT NULL,
+  pide     TEXT    NOT NULL,
+  estado   TEXT    NOT NULL,   -- 'abierto' | 'hecho' | 'rechazado' | 'cancelado' | 'caducado'
+  creado   INTEGER NOT NULL,
+  resuelto INTEGER
+);
+CREATE INDEX IF NOT EXISTS trueques_para ON trueques (para, estado);
+CREATE INDEX IF NOT EXISTS trueques_de   ON trueques (de, estado);

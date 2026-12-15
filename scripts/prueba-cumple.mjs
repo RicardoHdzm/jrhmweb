@@ -1,0 +1,189 @@
+// Prueba del juego de cartas de /cumple/ contra el Worker corriendo en local.
+//
+// Por qué existe: el juego tiene reglas que no se ven mirando la pantalla —
+// que una ranura horaria no se pueda gastar dos veces, que nadie acepte un
+// trueque ajeno, que no se pueda regalar la única copia de una carta. Esto las
+// comprueba de una pasada.
+//
+// Cómo se corre (en tres terminales, o dos y esperar):
+//
+//   npx wrangler d1 execute cumple --local --file=schema.sql
+//   npx wrangler dev --local --port 8788
+//   node scripts/prueba-cumple.mjs
+//
+// OJO: borra todas las tablas de la base LOCAL antes de empezar. Nunca toca la
+// de producción: wrangler d1 execute sin --remote solo escribe en .wrangler/.
+//
+// No manda correo. Mete la liga mágica directamente en la base y la canjea,
+// que es exactamente lo que hace el invitado al abrirla desde su buzón.
+
+import { execSync } from "node:child_process";
+import { webcrypto as crypto } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
+const BASE = process.env.CUMPLE_URL || "http://127.0.0.1:8788";
+
+let fallos = 0;
+function vale(cond, que) {
+  console.log((cond ? "  ok   " : "  FALLA") + "  " + que);
+  if (!cond) fallos++;
+}
+
+// En Windows, Node no puede lanzar npx.cmd sin shell. El SQL de aquí solo
+// lleva comillas simples, así que envolverlo en dobles basta.
+function sql(cmd) {
+  const salida = execSync(
+    'npx wrangler d1 execute cumple --local --json --command "' + cmd.replace(/\s+/g, " ") + '"',
+    {
+      cwd: RAIZ,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env: { ...process.env, WRANGLER_HIDE_BANNER: "true" },
+    }
+  );
+  return JSON.parse(salida.slice(salida.indexOf("[")))[0].results;
+}
+
+async function huella(jeton) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jeton));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Cada cliente lleva su propia galleta, como un navegador distinto.
+function cliente() {
+  let galleta = null;
+  return async function pide(ruta, cuerpo) {
+    const r = await fetch(BASE + "/api/cumple/" + ruta, {
+      method: cuerpo === undefined ? "GET" : "POST",
+      headers: {
+        ...(galleta ? { Cookie: galleta } : {}),
+        ...(cuerpo === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    });
+    const sc = r.headers.get("set-cookie");
+    if (sc) galleta = sc.split(";")[0];
+    return { status: r.status, datos: await r.json().catch(() => null) };
+  };
+}
+
+async function entra(correo, nombre, retraso) {
+  const jeton = "prueba-" + Math.random().toString(36).slice(2);
+  const t = Date.now();
+  sql(`INSERT INTO ligas (huella, correo, nombre, creado, expira)
+       VALUES ('${await huella(jeton)}', '${correo}', '${nombre}', ${t}, ${t + 600000})`);
+  const c = cliente();
+  const r = await c("canjear", { jeton });
+  if (r.status !== 200) throw new Error("no canjeó: " + JSON.stringify(r.datos));
+  // Se le envejece el alta para que tenga varios sobres esperando.
+  if (retraso) sql(`UPDATE usuarios SET alta = alta - ${retraso} WHERE correo = '${correo}'`);
+  return c;
+}
+
+const TABLAS = ["trueques", "cartas", "sobres", "sesiones", "ligas", "usuarios"];
+
+console.log("\n--- limpieza ---");
+for (const t of TABLAS) sql(`DELETE FROM ${t}`);
+console.log("  tablas vacías");
+
+console.log("\n--- entrar ---");
+const ana = await entra("ana@ejemplo.test", "Ana", 3);
+let r = await ana("yo");
+vale(r.datos.dentro === true, "la sesión queda abierta");
+vale(r.datos.yo.nombre === "Ana", "guarda el nombre");
+vale(r.datos.total === 31, "el set son 31 cartas");
+vale(r.datos.listos === 4, "con 3 ranuras de retraso tiene 4 sobres (tiene " + r.datos.listos + ")");
+vale(r.datos.distintas === 0, "empieza sin cartas");
+vale(r.datos.ultima === null, "y sin última carta");
+
+console.log("\n--- sin galleta ---");
+const fuera = cliente();
+vale((await fuera("yo")).datos.dentro === false, "un desconocido no está dentro");
+vale((await fuera("sobre", {})).status === 401, "y no puede abrir sobres");
+vale((await fuera("gente")).status === 401, "ni ver la lista de invitados");
+
+console.log("\n--- abrir sobres ---");
+const sacadas = [];
+for (let i = 0; i < 4; i++) {
+  const s = await ana("sobre", {});
+  if (s.status !== 200) { vale(false, "sobre " + (i + 1) + ": " + JSON.stringify(s.datos)); break; }
+  sacadas.push(s.datos.carta.num);
+}
+vale(sacadas.length === 4, "salen los 4 sobres que tenía");
+r = await ana("sobre", {});
+vale(r.status === 425, "el quinto se rechaza con 425 (dio " + r.status + ")");
+
+r = await ana("yo");
+vale(Object.values(r.datos.coleccion).reduce((a, b) => a + b, 0) === 4, "tiene 4 copias");
+vale(r.datos.listos === 0, "y ningún sobre pendiente");
+vale(r.datos.ultima === sacadas[3], "recuerda la última que sacó");
+vale(typeof r.datos.proxima === "number" && r.datos.proxima > Date.now(), "sabe cuándo es el siguiente");
+
+console.log("\n--- la ranura no se gasta dos veces ---");
+// Con un solo sobre disponible, cuatro peticiones a la vez deben repartir una
+// carta. Lo impide la clave única (usuario, ranura), no que el código se
+// acuerde de comprobarlo.
+for (const t of TABLAS) sql(`DELETE FROM ${t}`);
+const zoe = await entra("zoe@ejemplo.test", "Zoe", 0);
+vale((await zoe("yo")).datos.listos === 1, "recién dada de alta tiene exactamente un sobre");
+const simultaneas = await Promise.all([zoe("sobre", {}), zoe("sobre", {}), zoe("sobre", {}), zoe("sobre", {})]);
+const exitos = simultaneas.filter((x) => x.status === 200).length;
+vale(exitos === 1, "cuatro peticiones a la vez reparten una sola carta (fueron " + exitos + ")");
+vale(sql("SELECT COUNT(*) AS n FROM cartas")[0].n === 1, "y solo una carta acaba en la base");
+
+console.log("\n--- el tope del 24 ---");
+sql("UPDATE usuarios SET alta = 9999 WHERE correo = 'zoe@ejemplo.test'");
+vale((await zoe("sobre", {})).status === 409, "pasado el tope ya no hay sobres");
+
+console.log("\n--- trueques ---");
+for (const t of TABLAS) sql(`DELETE FROM ${t}`);
+const uno = await entra("uno@ejemplo.test", "Ana", 0);
+const dos = await entra("dos@ejemplo.test", "Beto", 0);
+const idUno = sql("SELECT id FROM usuarios WHERE correo = 'uno@ejemplo.test'")[0].id;
+const idDos = sql("SELECT id FROM usuarios WHERE correo = 'dos@ejemplo.test'")[0].id;
+sql("DELETE FROM cartas");
+const t0 = Date.now();
+for (let i = 0; i < 3; i++)
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (${idUno}, '031', 'sobre', ${t0})`);
+sql(`INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (${idDos}, '016', 'sobre', ${t0})`);
+
+r = await uno("gente");
+vale(r.datos.gente.some((g) => g.nombre === "Beto"), "Ana ve a Beto en la lista");
+vale(!JSON.stringify(r.datos.gente).includes("@"), "la lista no enseña el correo de nadie");
+
+r = await uno("trueque", { para: idDos, ofrece: "031", pide: "016" });
+vale(r.status === 200, "Ana propone una repetida por la que le falta");
+const oferta = r.datos.id;
+vale((await uno("trueque", { para: idDos, ofrece: "016", pide: "031" })).status === 400,
+  "no puede ofrecer una carta que no tiene");
+r = await dos("trueque", { para: idUno, ofrece: "016", pide: "031" });
+vale(r.status === 400 && r.datos.error.includes("repetida"), "ni ofrecer su única copia");
+
+const tres = await entra("tres@ejemplo.test", "Caro", 0);
+vale((await tres("responder", { id: oferta, acepta: true })).status === 403,
+  "un tercero no puede aceptar una oferta ajena");
+
+r = await dos("responder", { id: oferta, acepta: true });
+vale(r.status === 200 && r.datos.estado === "hecho", "Beto acepta");
+const cUno = (await uno("yo")).datos.coleccion;
+const cDos = (await dos("yo")).datos.coleccion;
+vale(cUno["031"] === 2 && cUno["016"] === 1, "Ana queda con 2 de la 031 y 1 de la 016");
+vale(cDos["016"] === undefined && cDos["031"] === 1, "Beto queda con la 031 y sin la 016");
+vale((await dos("responder", { id: oferta, acepta: true })).status === 409,
+  "la misma oferta no se acepta dos veces");
+
+console.log("\n--- salir ---");
+await uno("salir", {});
+vale((await uno("yo")).datos.dentro === false, "al salir se cierra la sesión");
+
+console.log("\n--- el catálogo ---");
+const cat = JSON.parse(readFileSync(join(RAIZ, "public/cumple/cartas.json"), "utf8")).cartas;
+vale(cat.length === 31, "son 31 cartas");
+vale(cat.map((c) => 6 - c.rareza).reduce((a, b) => a + b, 0) === 100, "los pesos suman 100");
+vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
+
+console.log("\n" + (fallos === 0 ? "TODO BIEN" : fallos + " FALLAS"));
+process.exit(fallos === 0 ? 0 : 1);

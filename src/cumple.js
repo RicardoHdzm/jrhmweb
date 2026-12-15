@@ -1,0 +1,636 @@
+// El juego de cartas de /cumple/.
+//
+// Cada invitado entra con su correo (liga magica, sin contraseña), abre un
+// sobre por ranura horaria y cambia repetidas con los demas. El esquema de la
+// base esta en schema.sql; el catalogo de cartas, en public/cumple/cartas.json.
+//
+// Dos cosas viven aqui a proposito y no en el navegador:
+//
+//   - El sorteo. Antes lo hacia Math.random() en la pagina, que para una
+//     invitacion daba igual. Con colecciones de verdad, cualquiera abriria la
+//     consola y se daria la de cinco estrellas.
+//   - El reloj. Que ya puedas abrir un sobre lo decide el servidor, porque el
+//     del telefono se puede adelantar.
+//
+// Variables que necesita (las mismas del formulario del estudio):
+//   RESEND_API_KEY  — Secret
+//   FROM_EMAIL      — remitente en un dominio verificado en Resend
+//   CUMPLE_DB       — binding de D1 (ver wrangler.jsonc)
+
+import CATALOGO from '../public/cumple/cartas.json';
+
+const CARTAS = CATALOGO.cartas;
+const POR_NUM = new Map(CARTAS.map((c) => [c.num, c]));
+
+// ---------------------------------------------------------------- el reloj
+
+// Sinaloa no cambia de hora: desde 2022 Mexico no tiene horario de verano, asi
+// que Culiacan es UTC-7 todo el año y basta con una constante.
+const RANURA = 4 * 60 * 60 * 1000;
+
+// Las ranuras caen a las 02, 06, 10, 14, 18 y 22 de Culiacan. El origen se pone
+// antes de que exista el primer invitado para que ningun indice salga negativo;
+// da igual lo lejos que este, porque los sobres se cuentan desde el alta de
+// cada quien, no desde aqui.
+const ORIGEN = Date.UTC(2026, 11, 1, 9, 0, 0);   // 1 dic, 02:00 en Culiacan
+
+// Hasta el cumpleaños. La ultima ranura que alcanza a abrir es la de las 22:00
+// del 23, la noche de la fiesta.
+const FIN = Date.UTC(2026, 11, 24, 7, 0, 0);     // 24 dic, 00:00 en Culiacan
+
+const RANURA_TOPE = Math.ceil((FIN - ORIGEN) / RANURA) - 1;
+
+function ranuraDe(t) {
+  return Math.floor((t - ORIGEN) / RANURA);
+}
+
+function empiezaRanura(r) {
+  return ORIGEN + r * RANURA;
+}
+
+// Cuantos sobres tiene pendientes y cuando le toca el siguiente.
+//
+// El sobre numero N que abre alguien gasta la ranura (alta + N - 1). O sea que
+// las ranuras se acumulan: quien duerme la de las 2am la tiene esperando al
+// despertar, y no gana el que madruga.
+function estadoSobres(alta, abiertos, ahora) {
+  const actual = Math.min(ranuraDe(ahora), RANURA_TOPE);
+  const siguiente = alta + abiertos;              // la ranura que gastaria ahora
+  const listos = Math.max(0, actual - siguiente + 1);
+  const quedan = Math.max(0, RANURA_TOPE - siguiente + 1);
+  return {
+    listos,
+    quedan,
+    // Cuando se enciende el proximo, si es que falta alguno por llegar.
+    proxima: listos > 0 || siguiente > RANURA_TOPE ? null : empiezaRanura(siguiente),
+    cerrado: siguiente > RANURA_TOPE,
+  };
+}
+
+// --------------------------------------------------------------- el sorteo
+
+// Los pesos son 6 menos las estrellas, y con este set suman exactamente 100:
+// una de una estrella sale el 5% de las veces y una de cinco el 1%.
+const PESOS = CARTAS.map((c) => 6 - c.rareza);
+const PESO_TOTAL = PESOS.reduce((a, b) => a + b, 0);
+
+function sortea() {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  let t = (buf[0] / 4294967296) * PESO_TOTAL;
+  for (let i = 0; i < CARTAS.length; i++) {
+    t -= PESOS[i];
+    if (t < 0) return CARTAS[i];
+  }
+  return CARTAS[CARTAS.length - 1];
+}
+
+// ---------------------------------------------------------------- utileria
+
+function json(cuerpo, status = 200, cabeceras = {}) {
+  return new Response(JSON.stringify(cuerpo), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      ...cabeceras,
+    },
+  });
+}
+
+const mal = (texto, status = 400) => json({ error: texto }, status);
+
+const RE_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function limpiaNombre(n) {
+  // Lo que escriben aqui lo acaban viendo los demas invitados en la lista de
+  // trueques. Se corta, se le quitan los controles y se escribe con
+  // textContent en la pagina, nunca con innerHTML.
+  return String(n || '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24);
+}
+
+function jetonNuevo() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return btoa(String.fromCharCode(...b))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+async function huellaDe(jeton) {
+  const datos = new TextEncoder().encode(jeton);
+  const hash = await crypto.subtle.digest('SHA-256', datos);
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const COOKIE = 'cumple';
+const DURA_SESION = 70 * 24 * 60 * 60 * 1000;   // bastante mas que la fiesta
+const DURA_LIGA = 30 * 60 * 1000;
+
+function galleta(request, nombre) {
+  const crudo = request.headers.get('Cookie') || '';
+  for (const trozo of crudo.split(';')) {
+    const i = trozo.indexOf('=');
+    if (i < 0) continue;
+    if (trozo.slice(0, i).trim() === nombre) return trozo.slice(i + 1).trim();
+  }
+  return null;
+}
+
+function ponGalleta(jeton, segundos) {
+  return `${COOKIE}=${jeton}; Path=/; Max-Age=${segundos}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function escapaHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// ------------------------------------------------------------- la identidad
+
+async function quienEs(request, env) {
+  const jeton = galleta(request, COOKIE);
+  if (!jeton) return null;
+  const fila = await env.CUMPLE_DB.prepare(
+    `SELECT u.id, u.correo, u.nombre, u.alta, s.expira
+       FROM sesiones s JOIN usuarios u ON u.id = s.usuario
+      WHERE s.huella = ?`
+  )
+    .bind(await huellaDe(jeton))
+    .first();
+  if (!fila || fila.expira < Date.now()) return null;
+  return fila;
+}
+
+// ------------------------------------------------------------ el correo
+
+async function mandaLiga(env, correo, nombre, liga) {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: env.FROM_EMAIL,
+      to: [correo],
+      subject: 'Tu sobre del cumple de Rick',
+      text:
+        `Hola ${nombre}:\n\n` +
+        `Abre esta liga para entrar a tu coleccion. Vence en media hora.\n\n${liga}\n\n` +
+        `Hay un sobre nuevo cada cuatro horas (2, 6 y 10, mañana y tarde) ` +
+        `hasta el 24 de diciembre. Son 31 cartas y las repetidas se cambian ` +
+        `con los demas invitados.\n\n` +
+        `Si no pediste esto, puedes ignorarlo.\n`,
+      html: `
+        <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:480px">
+          <p>Hola ${escapaHtml(nombre)}:</p>
+          <p><a href="${escapaHtml(liga)}"
+                style="display:inline-block;background:#111;color:#fff;padding:14px 22px;
+                       border-radius:4px;text-decoration:none;font-weight:600">
+             Entrar a mi coleccion</a></p>
+          <p style="color:#666;font-size:14px">La liga vence en media hora.</p>
+          <p style="font-size:14px">Hay un sobre nuevo cada cuatro horas (2, 6 y 10,
+             mañana y tarde) hasta el 24 de diciembre. Son 31 cartas, y las repetidas
+             se cambian con los demas invitados.</p>
+          <p style="color:#999;font-size:13px">Si no pediste esto, puedes ignorarlo.</p>
+        </div>
+      `,
+    }),
+  });
+  if (!res.ok) {
+    console.error('Resend respondio', res.status, await res.text());
+    return false;
+  }
+  return true;
+}
+
+// -------------------------------------------------------------- las rutas
+
+async function entrar(request, env) {
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('Peticion invalida.');
+  }
+
+  const correo = String(cuerpo.correo || '').trim().toLowerCase();
+  const nombre = limpiaNombre(cuerpo.nombre);
+
+  if (!RE_CORREO.test(correo) || correo.length > 120) return mal('Ese correo no se ve bien.');
+  if (nombre.length < 2) return mal('Pon tu nombre, aunque sea el apodo.');
+
+  // Antes de mandar nada: que nadie use esto para llenarle el buzon a otro.
+  if (env.CONTACT_LIMITER) {
+    const ip = request.headers.get('CF-Connecting-IP') || 'desconocida';
+    const { success } = await env.CONTACT_LIMITER.limit({ key: 'cumple:' + ip });
+    if (!success) return mal('Espera un minuto y vuelve a intentarlo.', 429);
+  }
+
+  const faltan = ['RESEND_API_KEY', 'FROM_EMAIL'].filter((v) => !env[v]);
+  if (faltan.length) {
+    console.error('Faltan variables en el Worker: ' + faltan.join(', '));
+    return mal('No pudimos mandar el correo. Intenta en un momento.', 500);
+  }
+
+  const jeton = jetonNuevo();
+  const ahora = Date.now();
+  await env.CUMPLE_DB.prepare(
+    'INSERT INTO ligas (huella, correo, nombre, creado, expira) VALUES (?, ?, ?, ?, ?)'
+  )
+    .bind(await huellaDe(jeton), correo, nombre, ahora, ahora + DURA_LIGA)
+    .run();
+
+  const origen = new URL(request.url).origin;
+  const liga = `${origen}/cumple/?e=${jeton}`;
+  if (!(await mandaLiga(env, correo, nombre, liga))) {
+    return mal('No pudimos mandar el correo. Intenta en un momento.', 502);
+  }
+
+  return json({ mandado: true });
+}
+
+async function canjear(request, env) {
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('Peticion invalida.');
+  }
+  const jeton = String(cuerpo.jeton || '');
+  if (!jeton) return mal('Falta la liga.');
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const huella = await huellaDe(jeton);
+
+  const liga = await db.prepare('SELECT * FROM ligas WHERE huella = ?').bind(huella).first();
+  if (!liga || liga.usado || liga.expira < ahora) {
+    return mal('Esa liga ya no sirve. Pide una nueva.', 410);
+  }
+  // De un solo uso: se marca antes de crear nada, para que dos clics seguidos
+  // no abran dos sesiones.
+  await db.prepare('UPDATE ligas SET usado = ? WHERE huella = ? AND usado IS NULL')
+    .bind(ahora, huella)
+    .run();
+
+  let usuario = await db.prepare('SELECT * FROM usuarios WHERE correo = ?').bind(liga.correo).first();
+  if (!usuario) {
+    // Se da de alta en la ranura actual: empieza con un sobre listo, no con
+    // los cincuenta que lleva acumulados el que entro el primer dia.
+    const alta = Math.min(ranuraDe(ahora), RANURA_TOPE);
+    const r = await db.prepare(
+      'INSERT INTO usuarios (correo, nombre, alta, creado, visto) VALUES (?, ?, ?, ?, ?) RETURNING *'
+    )
+      .bind(liga.correo, liga.nombre, alta, ahora, ahora)
+      .first();
+    usuario = r;
+  } else {
+    await db.prepare('UPDATE usuarios SET visto = ?, nombre = ? WHERE id = ?')
+      .bind(ahora, liga.nombre, usuario.id)
+      .run();
+    usuario.nombre = liga.nombre;
+  }
+
+  const sesion = jetonNuevo();
+  await db.prepare('INSERT INTO sesiones (huella, usuario, creado, expira) VALUES (?, ?, ?, ?)')
+    .bind(await huellaDe(sesion), usuario.id, ahora, ahora + DURA_SESION)
+    .run();
+
+  return json({ dentro: true, nombre: usuario.nombre }, 200, {
+    'Set-Cookie': ponGalleta(sesion, Math.floor(DURA_SESION / 1000)),
+  });
+}
+
+async function salir(request, env) {
+  const jeton = galleta(request, COOKIE);
+  if (jeton) {
+    await env.CUMPLE_DB.prepare('DELETE FROM sesiones WHERE huella = ?')
+      .bind(await huellaDe(jeton))
+      .run();
+  }
+  return json({ dentro: false }, 200, { 'Set-Cookie': ponGalleta('', 0) });
+}
+
+async function coleccionDe(db, usuario) {
+  const { results } = await db.prepare(
+    'SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? GROUP BY num'
+  )
+    .bind(usuario)
+    .all();
+  const mapa = {};
+  for (const f of results) mapa[f.num] = f.copias;
+  return mapa;
+}
+
+async function yo(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return json({ dentro: false });
+
+  const db = env.CUMPLE_DB;
+  const abiertos = await db.prepare('SELECT COUNT(*) AS n FROM sobres WHERE usuario = ?')
+    .bind(usuario.id)
+    .first();
+  const coleccion = await coleccionDe(db, usuario.id);
+  const estado = estadoSobres(usuario.alta, abiertos.n, Date.now());
+
+  // La ultima que saco, para poder enseñarsela al volver en vez de un sobre
+  // apagado y una carta en blanco.
+  const ultima = await db.prepare(
+    'SELECT carta FROM sobres WHERE usuario = ? ORDER BY ranura DESC LIMIT 1'
+  )
+    .bind(usuario.id)
+    .first();
+
+  return json({
+    dentro: true,
+    ultima: ultima ? ultima.carta : null,
+    yo: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo },
+    coleccion,
+    distintas: Object.keys(coleccion).length,
+    total: CARTAS.length,
+    ...estado,
+    ahora: Date.now(),
+  });
+}
+
+async function abreSobre(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const abiertos = await db.prepare('SELECT COUNT(*) AS n FROM sobres WHERE usuario = ?')
+    .bind(usuario.id)
+    .first();
+  const estado = estadoSobres(usuario.alta, abiertos.n, ahora);
+
+  if (estado.cerrado) return mal('Ya no quedan sobres: el set cerro el 24.', 409);
+  if (estado.listos < 1) return mal('Todavia no toca. Espera al siguiente sobre.', 425);
+
+  const ranura = usuario.alta + abiertos.n;
+  const carta = sortea();
+
+  // El INSERT con la clave unica (usuario, ranura) es el que manda. Si llegan
+  // dos peticiones a la vez, la segunda choca aqui y no reparte carta.
+  try {
+    await db.prepare('INSERT INTO sobres (usuario, ranura, carta, abierto) VALUES (?, ?, ?, ?)')
+      .bind(usuario.id, ranura, carta.num, ahora)
+      .run();
+  } catch {
+    return mal('Ese sobre ya estaba abierto.', 409);
+  }
+
+  await db.prepare('INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (?, ?, ?, ?)')
+    .bind(usuario.id, carta.num, 'sobre', ahora)
+    .run();
+
+  const coleccion = await coleccionDe(db, usuario.id);
+  const despues = estadoSobres(usuario.alta, abiertos.n + 1, ahora);
+
+  return json({
+    carta,
+    copias: coleccion[carta.num] || 1,
+    nueva: (coleccion[carta.num] || 1) === 1,
+    coleccion,
+    distintas: Object.keys(coleccion).length,
+    total: CARTAS.length,
+    ...despues,
+    ahora,
+  });
+}
+
+// ------------------------------------------------------------- los trueques
+
+async function gente(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  // Quien tiene que, para poder pedirle. Se enseña el nombre y el conteo, no
+  // el correo de nadie.
+  const { results } = await env.CUMPLE_DB.prepare(
+    `SELECT u.id, u.nombre,
+            COUNT(c.id)                                   AS copias,
+            COUNT(DISTINCT c.num)                         AS distintas,
+            SUM(CASE WHEN c.id IS NULL THEN 0 ELSE 1 END) AS tiene
+       FROM usuarios u LEFT JOIN cartas c ON c.usuario = u.id
+      WHERE u.id <> ?
+      GROUP BY u.id
+      ORDER BY u.nombre COLLATE NOCASE`
+  )
+    .bind(usuario.id)
+    .all();
+
+  // Que repetidas tiene cada quien, que es lo unico que vale la pena pedir.
+  const { results: sobras } = await env.CUMPLE_DB.prepare(
+    `SELECT usuario, num, COUNT(*) AS copias
+       FROM cartas WHERE usuario <> ?
+      GROUP BY usuario, num HAVING COUNT(*) > 1`
+  )
+    .bind(usuario.id)
+    .all();
+
+  const porUsuario = {};
+  for (const f of sobras) (porUsuario[f.usuario] ||= {})[f.num] = f.copias;
+
+  return json({
+    gente: results.map((u) => ({
+      id: u.id,
+      nombre: u.nombre,
+      copias: u.copias,
+      distintas: u.distintas,
+      repetidas: porUsuario[u.id] || {},
+    })),
+  });
+}
+
+async function creaTrueque(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('Peticion invalida.');
+  }
+
+  const para = parseInt(cuerpo.para, 10);
+  const ofrece = String(cuerpo.ofrece || '');
+  const pide = String(cuerpo.pide || '');
+
+  if (!Number.isInteger(para) || para === usuario.id) return mal('Elige a quien le propones.');
+  if (!POR_NUM.has(ofrece) || !POR_NUM.has(pide)) return mal('Esa carta no existe.');
+  if (ofrece === pide) return mal('Esa es la misma carta.');
+
+  const db = env.CUMPLE_DB;
+  const otro = await db.prepare('SELECT id, nombre FROM usuarios WHERE id = ?').bind(para).first();
+  if (!otro) return mal('Ese invitado no existe.');
+
+  // Solo se ofrecen repetidas: regalar la unica que tienes es un accidente
+  // esperando a pasar.
+  const mias = await db.prepare('SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ?')
+    .bind(usuario.id, ofrece)
+    .first();
+  if (mias.n < 2) return mal('Solo puedes ofrecer una repetida.');
+
+  const suyas = await db.prepare('SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ?')
+    .bind(para, pide)
+    .first();
+  if (suyas.n < 1) return mal('Esa persona no tiene esa carta.');
+
+  const abiertos = await db.prepare(
+    "SELECT COUNT(*) AS n FROM trueques WHERE de = ? AND estado = 'abierto'"
+  )
+    .bind(usuario.id)
+    .first();
+  if (abiertos.n >= 10) return mal('Tienes demasiadas ofertas sin responder.');
+
+  const r = await db.prepare(
+    `INSERT INTO trueques (de, para, ofrece, pide, estado, creado)
+     VALUES (?, ?, ?, ?, 'abierto', ?) RETURNING id`
+  )
+    .bind(usuario.id, para, ofrece, pide, Date.now())
+    .first();
+
+  return json({ id: r.id, hecho: true });
+}
+
+async function misTrueques(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const { results } = await env.CUMPLE_DB.prepare(
+    `SELECT t.*, ud.nombre AS de_nombre, up.nombre AS para_nombre
+       FROM trueques t
+       JOIN usuarios ud ON ud.id = t.de
+       JOIN usuarios up ON up.id = t.para
+      WHERE (t.de = ? OR t.para = ?) AND t.estado = 'abierto'
+      ORDER BY t.creado DESC
+      LIMIT 60`
+  )
+    .bind(usuario.id, usuario.id)
+    .all();
+
+  return json({
+    recibidos: results.filter((t) => t.para === usuario.id),
+    enviados: results.filter((t) => t.de === usuario.id),
+  });
+}
+
+async function respondeTrueque(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('Peticion invalida.');
+  }
+  const id = parseInt(cuerpo.id, 10);
+  const acepta = cuerpo.acepta === true;
+  if (!Number.isInteger(id)) return mal('Falta la oferta.');
+
+  const db = env.CUMPLE_DB;
+  const t = await db.prepare('SELECT * FROM trueques WHERE id = ?').bind(id).first();
+  if (!t || t.estado !== 'abierto') return mal('Esa oferta ya no esta abierta.', 409);
+
+  const ahora = Date.now();
+
+  // El que la mando puede cancelarla; el que la recibe, aceptarla o rechazarla.
+  if (t.de === usuario.id) {
+    await db.prepare("UPDATE trueques SET estado = 'cancelado', resuelto = ? WHERE id = ? AND estado = 'abierto'")
+      .bind(ahora, id)
+      .run();
+    return json({ estado: 'cancelado' });
+  }
+  if (t.para !== usuario.id) return mal('Esa oferta no es tuya.', 403);
+
+  if (!acepta) {
+    await db.prepare("UPDATE trueques SET estado = 'rechazado', resuelto = ? WHERE id = ? AND estado = 'abierto'")
+      .bind(ahora, id)
+      .run();
+    return json({ estado: 'rechazado' });
+  }
+
+  // Entre que se propuso y que se acepto, cualquiera de los dos pudo cambiar
+  // esa carta con alguien mas. Se vuelve a comprobar aqui.
+  const suya = await db.prepare(
+    'SELECT id FROM cartas WHERE usuario = ? AND num = ? ORDER BY id LIMIT 1'
+  )
+    .bind(t.de, t.ofrece)
+    .first();
+  const mia = await db.prepare(
+    'SELECT id FROM cartas WHERE usuario = ? AND num = ? ORDER BY id LIMIT 1'
+  )
+    .bind(t.para, t.pide)
+    .first();
+
+  if (!suya || !mia) {
+    await db.prepare("UPDATE trueques SET estado = 'caducado', resuelto = ? WHERE id = ?")
+      .bind(ahora, id)
+      .run();
+    return mal('Alguna de las dos cartas ya cambio de dueño.', 409);
+  }
+
+  // Las tres en un batch: D1 lo corre como una transaccion, asi que no hay
+  // forma de que una carta se mueva y la otra no.
+  await db.batch([
+    db.prepare("UPDATE cartas SET usuario = ?, origen = 'trueque', obtenida = ? WHERE id = ?")
+      .bind(t.para, ahora, suya.id),
+    db.prepare("UPDATE cartas SET usuario = ?, origen = 'trueque', obtenida = ? WHERE id = ?")
+      .bind(t.de, ahora, mia.id),
+    db.prepare("UPDATE trueques SET estado = 'hecho', resuelto = ? WHERE id = ? AND estado = 'abierto'")
+      .bind(ahora, id),
+  ]);
+
+  // Cualquier otra oferta que dependiera de esas dos copias ya no se sostiene.
+  await db.prepare(
+    `UPDATE trueques SET estado = 'caducado', resuelto = ?
+      WHERE estado = 'abierto' AND id <> ?
+        AND ((de = ? AND ofrece = ?) OR (de = ? AND ofrece = ?)
+          OR (para = ? AND pide = ?) OR (para = ? AND pide = ?))`
+  )
+    .bind(ahora, id, t.de, t.ofrece, t.para, t.pide, t.de, t.ofrece, t.para, t.pide)
+    .run();
+
+  return json({ estado: 'hecho' });
+}
+
+// ---------------------------------------------------------------- el ruteo
+
+export async function atiende(request, env, ruta) {
+  if (!env.CUMPLE_DB) {
+    console.error('Falta el binding CUMPLE_DB en el Worker.');
+    return mal('El juego todavia no esta conectado.', 503);
+  }
+
+  const post = request.method === 'POST';
+  const get = request.method === 'GET';
+
+  if (ruta === 'entrar' && post) return entrar(request, env);
+  if (ruta === 'canjear' && post) return canjear(request, env);
+  if (ruta === 'salir' && post) return salir(request, env);
+  if (ruta === 'yo' && get) return yo(request, env);
+  if (ruta === 'sobre' && post) return abreSobre(request, env);
+  if (ruta === 'gente' && get) return gente(request, env);
+  if (ruta === 'trueques' && get) return misTrueques(request, env);
+  if (ruta === 'trueque' && post) return creaTrueque(request, env);
+  if (ruta === 'responder' && post) return respondeTrueque(request, env);
+
+  return mal('No existe esa ruta.', 404);
+}
+
+// Para las pruebas de scripts/.
+export const _pruebas = { estadoSobres, ranuraDe, RANURA_TOPE, ORIGEN, RANURA, FIN, CARTAS, PESO_TOTAL, sortea };

@@ -13,6 +13,8 @@
 //   FROM_EMAIL      — remitente en un dominio verificado en Resend
 //                     (ej. "JRHM Web Studio <hello@jrhm.studio>")
 
+import { atiende as atiendeCumple } from './cumple.js';
+
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phoneRegex = /^[+]?[\d\s()-]{7,20}$/;
 
@@ -239,6 +241,11 @@ export default {
 
     if (pathname === '/api/contact') {
       return handleContact(request, env);
+    }
+
+    // El juego de cartas de la invitacion (ver src/cumple.js).
+    if (pathname.startsWith('/api/cumple/')) {
+      return atiendeCumple(request, env, pathname.slice('/api/cumple/'.length));
     }
 
     if (pathname.startsWith('/assets/projects/') && pathname.endsWith('.mp4')) {

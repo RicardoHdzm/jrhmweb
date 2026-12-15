@@ -15,6 +15,16 @@
     // sigue sirviéndose directamente, sin invocar el Worker.
     "run_worker_first": ["/assets/projects/*.mp4"]
   },
+  // Base del juego de cartas de /cumple/ (esquema en schema.sql). El id sale
+  // de "wrangler d1 create cumple" y no es un secreto: identifica la base, no
+  // da acceso a ella.
+  "d1_databases": [
+    {
+      "binding": "CUMPLE_DB",
+      "database_name": "cumple",
+      "database_id": "PENDIENTE"
+    }
+  ],
   "ratelimits": [
     {
       // Antispam del formulario. El binding solo admite periodos de 10 o 60

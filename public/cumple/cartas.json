@@ -1,0 +1,222 @@
+{
+  "_": "El catalogo manda aqui. Lo lee el navegador para pintar y el Worker para sortear; no debe haber una segunda copia en ningun lado.",
+  "cartas": [
+    {
+      "num": "031",
+      "nombre": "Rick",
+      "rareza": 1,
+      "img": "img/normal.png",
+      "alt": "Rick de frente sobre un fondo negro"
+    },
+    {
+      "num": "060",
+      "nombre": "Modo Finde",
+      "rareza": 1,
+      "img": "img/rick3.jpeg",
+      "alt": "Rick con pizza y bebida de energia en su escritorio, viendo el partido"
+    },
+    {
+      "num": "000",
+      "nombre": "JRHM.STUDIO",
+      "rareza": 2,
+      "img": "img/rick6.jpeg",
+      "alt": "Rick programando de madrugada en su escritorio"
+    },
+    {
+      "num": "808",
+      "nombre": "Barras barras",
+      "rareza": 2,
+      "img": "img/rick10.jpeg",
+      "alt": "Rick rapeando con microfono en una batalla de gallos"
+    },
+    {
+      "num": "101",
+      "nombre": "Cultura",
+      "rareza": 2,
+      "img": "img/rick11.jpeg",
+      "alt": "Rick viendo un programa de telerrealidad con palomitas"
+    },
+    {
+      "num": "040",
+      "nombre": "Padel",
+      "rareza": 2,
+      "img": "img/rick13.jpeg",
+      "alt": "Rick golpeando la bola en una pista de padel"
+    },
+    {
+      "num": "355",
+      "nombre": "Corona Extra",
+      "rareza": 2,
+      "img": "img/altata.jpeg",
+      "alt": "Rick en una tumbona de playa con una cerveza con limon"
+    },
+    {
+      "num": "023",
+      "nombre": "Chicago Bulls",
+      "rareza": 2,
+      "img": "img/bulls.jpeg",
+      "alt": "Rick con la camiseta roja de baloncesto, viendo perder a su equipo"
+    },
+    {
+      "num": "150",
+      "nombre": "Combo",
+      "rareza": 2,
+      "img": "img/costco.jpeg",
+      "alt": "Rick comiendo un hot dog en el area de comida de una tienda mayorista"
+    },
+    {
+      "num": "108",
+      "nombre": "Chicago Cubs",
+      "rareza": 2,
+      "img": "img/cubs.jpeg",
+      "alt": "Rick con el uniforme de beisbol, viendo perder a su equipo"
+    },
+    {
+      "num": "010",
+      "nombre": "Raiders",
+      "rareza": 2,
+      "img": "img/raiders.jpeg",
+      "alt": "Rick con la camiseta de futbol americano, viendo perder a su equipo"
+    },
+    {
+      "num": "015",
+      "nombre": "Tenis",
+      "rareza": 2,
+      "img": "img/tenis.jpeg",
+      "alt": "Rick devolviendo la bola en una cancha de tenis"
+    },
+    {
+      "num": "030",
+      "nombre": "Rickstar",
+      "rareza": 2,
+      "img": "img/vlog.jpeg",
+      "alt": "Rick grabandose con una camara de mano en un malecon"
+    },
+    {
+      "num": "747",
+      "nombre": "Bon Voyage!",
+      "rareza": 2,
+      "img": "img/avion.jpeg",
+      "alt": "Rick jugando en una consola portatil en el avion"
+    },
+    {
+      "num": "902",
+      "nombre": "Real Madrid",
+      "rareza": 2,
+      "img": "img/madrid.jpeg",
+      "alt": "Rick con la camiseta blanca, viendo perder a su equipo"
+    },
+    {
+      "num": "024",
+      "nombre": "Caimanes",
+      "rareza": 3,
+      "img": "img/rick2.jpeg",
+      "alt": "Rick bateando con el uniforme de su equipo"
+    },
+    {
+      "num": "012",
+      "nombre": "3+1",
+      "rareza": 3,
+      "img": "img/rick4.jpeg",
+      "alt": "Rick en un concierto de rock mexicano"
+    },
+    {
+      "num": "006",
+      "nombre": "Color Esperanza",
+      "rareza": 3,
+      "img": "img/rick5.jpeg",
+      "alt": "Rick con la camiseta verde, viendo perder a su equipo"
+    },
+    {
+      "num": "100",
+      "nombre": "Eric Johnson - Cliffs Of Dover",
+      "rareza": 3,
+      "img": "img/rick9.jpeg",
+      "alt": "Rick tocando un videojuego con la guitarra de plastico"
+    },
+    {
+      "num": "001",
+      "nombre": "Coleccionista",
+      "rareza": 3,
+      "img": "img/rick15.jpeg",
+      "alt": "Rick convertido en figura de coleccion dentro de su caja"
+    },
+    {
+      "num": "225",
+      "nombre": "Beast Mode",
+      "rareza": 3,
+      "img": "img/gym.jpeg",
+      "alt": "Rick levantando una barra en el banco del gimnasio"
+    },
+    {
+      "num": "087",
+      "nombre": "Karaoke",
+      "rareza": 3,
+      "img": "img/karoke.jpeg",
+      "alt": "Rick cantando con microfono en un bar de karaoke"
+    },
+    {
+      "num": "011",
+      "nombre": "Coronel",
+      "rareza": 3,
+      "img": "img/kfc.jpeg",
+      "alt": "Rick comiendo pollo frito en un restaurante"
+    },
+    {
+      "num": "003",
+      "nombre": "Cero Miedo",
+      "rareza": 4,
+      "img": "img/rick7.jpeg",
+      "alt": "Rick en el ring con un luchador enmascarado"
+    },
+    {
+      "num": "007",
+      "nombre": "SIUUUUUUUUU",
+      "rareza": 4,
+      "img": "img/rick8.jpeg",
+      "alt": "Rick celebrando en el campo con un futbolista de Portugal"
+    },
+    {
+      "num": "005",
+      "nombre": "Rey de los piratas",
+      "rareza": 4,
+      "img": "img/rick12.jpeg",
+      "alt": "Rick vestido de pirata en la cubierta de un barco"
+    },
+    {
+      "num": "098",
+      "nombre": "Heroe del tiempo",
+      "rareza": 4,
+      "img": "img/rick14.jpeg",
+      "alt": "Rick vestido de elfo tocando una ocarina en el bosque"
+    },
+    {
+      "num": "200",
+      "nombre": "Rick Kart",
+      "rareza": 4,
+      "img": "img/mariokart.jpeg",
+      "alt": "Rick al volante de un kart, con un caparazon en la mano"
+    },
+    {
+      "num": "004",
+      "nombre": "Richampions VGC",
+      "rareza": 4,
+      "img": "img/streamer.png",
+      "alt": "El tablero de la liga de Rick, con su equipo y la clasificacion"
+    },
+    {
+      "num": "151",
+      "nombre": "Entrenador Pokemon",
+      "rareza": 5,
+      "img": "img/rick.jpeg",
+      "alt": "Rick en el estadio rodeado de su equipo de criaturas"
+    },
+    {
+      "num": "016",
+      "nombre": "Decimosexta",
+      "rareza": 5,
+      "img": "img/champions.jpeg",
+      "alt": "Rick levantando la copa entre confeti en el estadio"
+    }
+  ]
+}
