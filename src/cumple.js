@@ -387,6 +387,14 @@ async function yo(request, env) {
   const abiertos = await db.prepare('SELECT COUNT(*) AS n FROM sobres WHERE usuario = ?')
     .bind(usuario.id)
     .first();
+  // Cuantas ofertas tiene sin responder, para que INTERCAMBIAR pueda avisar
+  // sin abrir el panel. Sale del indice trueques_para (para, estado), asi que
+  // es una cuenta barata.
+  const esperan = await db.prepare(
+    "SELECT COUNT(*) AS n FROM trueques WHERE para = ? AND estado = 'abierto'"
+  )
+    .bind(usuario.id)
+    .first();
   const coleccion = await coleccionDe(db, usuario.id);
   const estado = estadoSobres(usuario.alta, abiertos.n, Date.now());
 
@@ -408,6 +416,7 @@ async function yo(request, env) {
     yo: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo },
     coleccion,
     distintas: Object.keys(coleccion).length,
+    esperan: esperan.n,
     total: CARTAS.length,
     ...estado,
     ahora: Date.now(),
@@ -650,21 +659,40 @@ async function misTrueques(request, env) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
 
-  const { results } = await env.CUMPLE_DB.prepare(
-    `SELECT t.*, ud.nombre AS de_nombre, up.nombre AS para_nombre
-       FROM trueques t
-       JOIN usuarios ud ON ud.id = t.de
-       JOIN usuarios up ON up.id = t.para
-      WHERE (t.de = ? OR t.para = ?) AND t.estado = 'abierto'
-      ORDER BY t.creado DESC
-      LIMIT 60`
-  )
-    .bind(usuario.id, usuario.id)
-    .all();
+  // Dos consultas y no una: los abiertos se ordenan por cuando se crearon y
+  // los cerrados por cuando se resolvieron, que es lo que interesa de cada uno.
+  //
+  // Hasta ahora esto solo devolvia los abiertos, asi que un trueque desaparecia
+  // de la pantalla en cuanto se cerraba y no habia modo de saber como acabo. El
+  // peor caso era el 'caducado': la oferta se cae sola cuando una de las dos
+  // cartas se va en otro trueque, sin que nadie la rechace, y se esfumaba.
+  const db = env.CUMPLE_DB;
+  const campos = `t.id, t.de, t.para, t.ofrece, t.pide, t.estado, t.creado, t.resuelto,
+                  ud.nombre AS de_nombre, up.nombre AS para_nombre`;
+  const de = (donde, orden, tope) =>
+    db.prepare(
+      `SELECT ${campos}
+         FROM trueques t
+         JOIN usuarios ud ON ud.id = t.de
+         JOIN usuarios up ON up.id = t.para
+        WHERE (t.de = ? OR t.para = ?) AND ${donde}
+        ORDER BY ${orden} DESC
+        LIMIT ${tope}`
+    ).bind(usuario.id, usuario.id);
+
+  const [abiertos, cerrados] = await db.batch([
+    de("t.estado = 'abierto'", 't.creado', 60),
+    de("t.estado <> 'abierto'", 't.resuelto', 20),
+  ]);
 
   return json({
-    recibidos: results.filter((t) => t.para === usuario.id),
-    enviados: results.filter((t) => t.de === usuario.id),
+    recibidos: abiertos.results.filter((t) => t.para === usuario.id),
+    enviados: abiertos.results.filter((t) => t.de === usuario.id),
+    // 'mia' dice si la propuesta la hizo quien pregunta. Hace falta para
+    // contarlo bien: 'ofrece' es siempre la carta de quien propuso y 'pide' la
+    // del otro, asi que sin saber de que lado estas no se sabe quien dio que.
+    // Se manda este booleano y no el id del usuario, que no pinta nada aqui.
+    historial: cerrados.results.map((t) => ({ ...t, mia: t.de === usuario.id })),
   });
 }
 

@@ -445,6 +445,20 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .tru-t b{color:var(--hot)}
 .tru-b{display:flex;gap:6px}
 .tru-b .btn{padding:7px 9px;font-size:6px}
+/* El historial es consulta y no accion, asi que va mas apagado que las filas
+   de arriba. El trueque hecho conserva el color fuerte: es el unico desenlace
+   que merece destacar. */
+.tru-hist .tru-t{color:var(--dim)}
+.tru-hist .tru-t b{color:var(--ink)}
+.tru-hist.tru-ok .tru-t b{color:var(--hot)}
+.tru-cuando{font-size:6px;color:var(--dim2);line-height:2.2;flex:0 0 auto}
+/* Con ofertas sin responder, INTERCAMBIAR parpadea: es lo unico de la pantalla
+   que depende de otra persona, y hasta ahora no se notaba sin abrir el panel.
+   Parpadea en color y no en opacidad para que el texto se lea en todo momento,
+   y a saltos (steps) en vez de con desvanecido, que es el parpadeo de la
+   epoca. */
+@keyframes avisa{50%{border-color:var(--hot);color:var(--hot)}}
+.btn.avisa{animation:avisa 1.1s steps(1,end) infinite}
 .tru-nueva{display:grid;gap:10px;border:1px solid var(--line);padding:12px}
 .tru-nueva select{width:100%;font-family:var(--pix);font-size:7px;color:var(--ink);
   background:#0b0b0b;border:1px solid var(--line);padding:9px 8px;border-radius:0}
@@ -466,6 +480,10 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s!important;animation-iteration-count:1!important;
     transition-duration:.001s!important}
+  /* La regla de arriba apaga el parpadeo, que es el unico aviso de que hay
+     ofertas esperando. Sin esto, quien pide menos movimiento se queda sin
+     aviso ninguno: se le deja encendido fijo. */
+  .btn.avisa{border-color:var(--hot)!important;color:var(--hot)!important}
 }
 </style>
 </head>
@@ -1572,6 +1590,7 @@ function guardaSesion(d){
   if(d && "proxima" in d) SESION.proxima = d.proxima;
   if(d && typeof d.cerrado === "boolean") SESION.cerrado = d.cerrado;
   if(d && typeof d.kit === "number") SESION.kit = d.kit;
+  if(d && typeof d.esperan === "number") SESION.esperan = d.esperan;
   if(d && d.yo) SESION.yo = d.yo;
   if(d && typeof d.total === "number") SESION.total = d.total;
   if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
@@ -1701,6 +1720,11 @@ function aplicaEstado(d){
   // todo lo demas aqui.
   var reglaKit = document.getElementById("regla-kit");
   if(reglaKit) reglaKit.hidden = !(SESION.kit > 0);
+  // INTERCAMBIAR parpadea mientras haya ofertas sin responder. Se decide aqui
+  // y no al abrir el panel, que es justo lo que no se podia antes: el aviso
+  // tiene que llegar sin abrirlo.
+  var verTru = document.getElementById("ver-tru");
+  if(verTru) verTru.classList.toggle("avisa", SESION.esperan > 0);
   // Si no hay sobre que abrir pero ya sacaste alguna, se enseña la ultima en
   // vez de un sobre apagado con una carta en blanco detras. Sin animacion de
   // rasgado: esa es para cuando lo abres tu.
@@ -1756,6 +1780,59 @@ function aplicaEstado(d){
     return b;
   }
   function fuerte(t){ var b = document.createElement("b"); b.textContent = t; return b; }
+  function hace(t){
+    if(!t) return "";
+    var s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    if(s < 60) return "ahora";
+    var m = Math.floor(s / 60);
+    if(m < 60) return "hace " + m + "m";
+    var h = Math.floor(m / 60);
+    if(h < 24) return "hace " + h + "h";
+    return "hace " + Math.floor(h / 24) + "d";
+  }
+
+  // Lo que paso, contado desde quien mira. "ofrece" es siempre la carta de
+  // quien propuso y "pide" la del otro, asi que sin saber de que lado estas no
+  // se sabe quien dio que: eso lo dice t.mia, que viene del servidor.
+  function cuentaTrueque(t){
+    var otro = t.mia ? t.para_nombre : t.de_nombre;
+    var miCarta = t.mia ? t.ofrece : t.pide;
+    var suCarta = t.mia ? t.pide : t.ofrece;
+    if(t.estado === "hecho"){
+      return ["Cambiaste tu ", fuerte(nombreDe(miCarta)), " por la ",
+              fuerte(nombreDe(suCarta)), " de ", fuerte(otro)];
+    }
+    if(t.estado === "rechazado"){
+      return t.mia
+        ? [fuerte(otro), " no quiso tu ", fuerte(nombreDe(miCarta))]
+        : ["No quisiste la ", fuerte(nombreDe(suCarta)), " de ", fuerte(otro)];
+    }
+    if(t.estado === "cancelado"){
+      return t.mia
+        ? ["Cancelaste tu oferta a ", fuerte(otro)]
+        : [fuerte(otro), " cancelo su oferta"];
+    }
+    // Caducado: la oferta se cayo sola porque una de las dos cartas se fue en
+    // otro trueque. No la rechazo nadie, y sin decirlo no habia forma de
+    // saberlo: la propuesta simplemente desaparecia.
+    return ["Se cayo tu trato con ", fuerte(otro),
+            ": una de las dos cartas ya habia cambiado de mano"];
+  }
+
+  function filaHist(t){
+    var f = document.createElement("div");
+    f.className = "tru-f tru-hist" + (t.estado === "hecho" ? " tru-ok" : "");
+    var p = document.createElement("p");
+    p.className = "tru-t";
+    p.append.apply(p, cuentaTrueque(t));
+    f.appendChild(p);
+    var c = document.createElement("p");
+    c.className = "tru-cuando";
+    c.textContent = hace(t.resuelto);
+    f.appendChild(c);
+    return f;
+  }
+
 
   async function responde(id, acepta){
     dilo("...");
@@ -1819,6 +1896,12 @@ function aplicaEstado(d){
 
     cuenta.textContent = mios.recibidos.length
       ? mios.recibidos.length + " sin responder" : "";
+
+    // --- lo que ya se cerro ---
+    var hist = sec("HISTORIAL");
+    var cerrados = mios.historial || [];
+    if(!cerrados.length) vacio(hist, "Aqui apareceran los trueques que se cierren.");
+    cerrados.forEach(function(t){ hist.appendChild(filaHist(t)); });
 
     // --- proponer una nueva ---
     var nueva = sec("PROPONER");

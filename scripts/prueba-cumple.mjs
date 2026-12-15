@@ -451,6 +451,44 @@ const quedanConKit = reloj.estadoSobres(0, 0, yaConKit).quedan;
 vale(quedanConKit === reloj.RANURA_TOPE + 1 + reloj.KIT,
   `el total de sobres sube cinco y para ahi (${quedanConKit})`);
 
+
+// El CSS vive dentro de un <style> en la propia pagina, asi que una llave mal
+// cerrada no la caza nadie: el navegador se la traga y se lleva por delante lo
+// que venga detras. Ya paso hoy. Una sustitucion mal hecha duplico el bloque de
+// prefers-reduced-motion y dejo su *{animation-duration:.001s!important} FUERA
+// del @media, lo que apagaba todas las animaciones del sitio para todo el
+// mundo, no solo para quien pide menos movimiento. No daba error en ningun
+// sitio: habia que medirlo en el navegador para verlo.
+const css = pagina.slice(pagina.indexOf("<style>") + 7, pagina.indexOf("</style>"));
+let hondo = 0, nuncaBajo = 0;
+for (const c of css) {
+  if (c === "{") hondo++;
+  else if (c === "}") { hondo--; if (hondo < nuncaBajo) nuncaBajo = hondo; }
+}
+vale(hondo === 0 && nuncaBajo === 0,
+  `las llaves del <style> cierran (acaba en ${hondo}, baja hasta ${nuncaBajo})`);
+
+// Y que lo que apaga animaciones siga dentro de su media query. Se quitan los
+// bloques @media enteros y se mira lo que queda, que es lo que aplica siempre.
+const sinMedias = (s) => {
+  let fuera = "", i = 0;
+  for (;;) {
+    const j = s.indexOf("@media", i);
+    if (j < 0) { fuera += s.slice(i); break; }
+    fuera += s.slice(i, j);
+    let k = s.indexOf("{", j);
+    if (k < 0) break;
+    for (let d = 0; k < s.length; k++) {
+      if (s[k] === "{") d++;
+      else if (s[k] === "}" && --d === 0) { k++; break; }
+    }
+    i = k;
+  }
+  return fuera;
+};
+vale(!/animation-duration\s*:\s*[.0]\S*s\s*!important/.test(sinMedias(css)),
+  "ninguna regla apaga las animaciones de toda la pagina");
+
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
 vale(pesos.reduce((a, b) => a + b, 0) === 96,
