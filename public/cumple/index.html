@@ -2134,7 +2134,10 @@ var arrancarMusica;
     }
 
     try{
-      var cat = await (await fetch("cartas.json")).json();
+      // Evita que el navegador reutilice una copia antigua del catalogo.
+      var respuesta = await fetch("cartas.json", { cache: "no-store" });
+      if(!respuesta.ok) throw new Error("HTTP " + respuesta.status);
+      var cat = await respuesta.json();
       guardaCatalogo(cat.cartas);
     }catch(e){
       est.textContent = "No se pudo cargar el set. Recarga la pagina.";
