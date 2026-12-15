@@ -328,7 +328,10 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 /* El cuadro que pregunta antes de cerrar la sesion. Es el unico .col que no
    llena la pantalla: una pregunta de dos lineas colgada del borde de arriba
    se lee como un aviso que ya paso, no como algo que espera respuesta. */
-.col.pregunta{display:grid;place-items:center}
+/* El :not([hidden]) no es adorno: .col[hidden] y .col.pregunta pesan lo mismo
+   (una clase y un atributo contra dos clases), asi que sin el ganaba esta por
+   ir despues y el cuadro se pintaba encima del juego sin que nadie lo abriera. */
+.col.pregunta:not([hidden]){display:grid;place-items:center}
 .col-in.caja{max-width:420px;border:1px solid var(--line);background:#0b0b0b;
   padding:20px;gap:16px}
 .pregunta-txt{font-size:7px;color:var(--dim);line-height:2.2}
