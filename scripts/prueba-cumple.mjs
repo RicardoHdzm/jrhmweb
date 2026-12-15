@@ -294,6 +294,36 @@ vale(cat.every((c) => c.rareza >= 1 && c.rareza <= 5), "toda rareza esta entre 1
 const conAcento = cat.filter((c) => /[\u00C0-\u024F]/.test(c.nombre));
 vale(conAcento.length === 0,
   "ningun nombre lleva acento" + (conAcento.length ? ": " + conAcento.map((c) => c.nombre).join(", ") : ""));
+
+// Un nombre que pasa de 29 caracteres se parte en dos renglones. Medido en la
+// carta real con la fuente cargada: en la fila del titulo caben 21 caracteres
+// al cuerpo de 4.3, 26 al de 3.5 y 31 al de 2.9, y la cuenta no cambia con el
+// ancho de la pantalla porque --u es un porcentaje de la propia carta. Un
+// nombre mas largo no esta roto, solo se lee en dos lineas; se vigila aqui
+// porque partirlo es una decision de diseńo y no deberia colarse sin querer.
+const muyLargos = cat.filter((c) => c.nombre.length > 29);
+vale(muyLargos.length === 0,
+  `ningun nombre se parte en dos renglones${muyLargos.length ? ": " + muyLargos.map((c) => c.nombre).join(", ") : ""}`);
+
+// La misma trampa de la fuente, pero en los rotulos fijos de la carta: una
+// etiqueta como RAZON no puede llevar tilde o la O saldria en minuscula. Se
+// comprueba sobre el HTML porque esos textos no estan en el catalogo.
+const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+const rotulos = [...pagina.matchAll(/<p class="k"><i><\/i>([^<]*)<\/p>/g)].map((m) => m[1]);
+vale(rotulos.length > 0, "se encontraron los rotulos de la carta");
+const rotuloMalo = rotulos.filter((r) => /[\u00C0-\u024F]/.test(r));
+vale(rotuloMalo.length === 0,
+  `ningun rotulo de la carta lleva acento${rotuloMalo.length ? ": " + rotuloMalo.join(", ") : ""}`);
+
+// Una etiqueta a medio escribir, como el <div cla que quedo de una edicion a
+// mano, el navegador se la traga junto a la siguiente y la carta sigue
+// pintandose: por eso paso inadvertida. Aqui no.
+// La firma de una etiqueta a medio escribir es que se abre y llega otro '<'
+// antes que su '>'. Comprobado contra el archivo que tenia el fallo: ahi
+// encuentra uno y aqui ninguno.
+const rotas = pagina.match(/<[a-zA-Z][^<>]*</g) || [];
+vale(rotas.length === 0,
+  `ninguna etiqueta quedo a medio escribir${rotas.length ? ": " + rotas.map((s) => s.replace(/\s+/g, " ")).join(", ") : ""}`);
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
 vale(pesos.reduce((a, b) => a + b, 0) === 96,

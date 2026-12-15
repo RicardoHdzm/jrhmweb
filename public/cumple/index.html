@@ -325,6 +325,17 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .col-tit{font-size:9px;color:var(--hot);letter-spacing:.16em;line-height:2}
 .col-num{font-size:7px;color:var(--dim);letter-spacing:.1em;margin-right:auto}
 .col-pie{font-size:7px;color:var(--dim2);line-height:2;text-align:center}
+/* El cuadro que pregunta antes de cerrar la sesion. Es el unico .col que no
+   llena la pantalla: una pregunta de dos lineas colgada del borde de arriba
+   se lee como un aviso que ya paso, no como algo que espera respuesta. */
+.col.pregunta{display:grid;place-items:center}
+.col-in.caja{max-width:420px;border:1px solid var(--line);background:#0b0b0b;
+  padding:20px;gap:16px}
+.pregunta-txt{font-size:7px;color:var(--dim);line-height:2.2}
+/* Los dos botones reparten el ancho por igual. El de cerrar va relleno por
+   ser el que se pidio, pero el foco arranca en el otro. */
+.pregunta-bot{display:flex;gap:10px;flex-wrap:wrap}
+.pregunta-bot .btn{flex:1 1 auto}
 .col-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 /* Las reglas. Interlineado ancho porque esta fuente de pixeles cansa en
    parrafo largo, y el numero en blanco para que se vean los cinco pasos de
@@ -551,10 +562,9 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
           <div class="datos">
             <div class="dato">
-              <p class="k"><i></i>RAZÓN</p>
+              <p class="k"><i></i>RAZON</p>
               <p class="v"><b>Cumpleaños 31 de Rick</b></p>
             </div>
-            <div cla
             <div class="dato">
               <p class="k"><i></i>CUANDO</p>
               <p class="v"><b>miercoles 23 de diciembre</b><br>6:00 pm</p>
@@ -685,6 +695,18 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   </div>
 </div>
 
+<div class="col pregunta" id="salir-seguro" hidden>
+  <div class="col-in caja" role="dialog" aria-modal="true" aria-labelledby="salir-tit">
+    <p class="col-tit" id="salir-tit">CERRAR SESION</p>
+    <p class="pregunta-txt">No pierdes nada: tus cartas y tus sobres se quedan
+      en tu cuenta. Para volver a entrar te mandamos otra liga al correo.</p>
+    <div class="pregunta-bot">
+      <button class="btn" id="salir-no" type="button">SEGUIR AQUI</button>
+      <button class="btn lleno" id="salir-si" type="button">CERRAR SESION</button>
+    </div>
+  </div>
+</div>
+
 <div class="capa" id="capa" hidden>
   <div class="capa-caja" role="dialog" aria-label="Tu carta para compartir">
     <img id="capa-img" alt="Tu carta">
@@ -747,8 +769,17 @@ function dibujaEstrellas(n){
 // acentuadas como minusculas. Lo vigila una prueba en prueba-cumple.mjs.
 function enMayusculas(n){ return (n || "").toUpperCase(); }
 
+// Medido en la carta real con la fuente ya cargada: en la fila del titulo
+// caben 21 caracteres al cuerpo de 4.3, 26 al de 3.5 y 31 al de 2.9. Da
+// igual el ancho de la pantalla, porque --u es 1cqw: un porcentaje de la
+// propia carta, asi que la cuenta de caracteres no cambia con el telefono.
+// Antes se partia a los 15, que era una estimacion prudente de mas y nunca
+// se habia medido: nombres como LAS VEGAS RAIDERS o HEROE DE LA GUITARRA
+// se iban a dos renglones ocupando el 76% de la fila, con una cuarta parte
+// libre al lado. Se parte solo pasando de 29, que es lo ultimo que entra de
+// corrido en el cuerpo mas chico.
 function parteNombre(n){
-  if(n.length <= 15) return [n];
+  if(n.length <= 29) return [n];
   var medio = Math.floor(n.length / 2), corte = -1;
   for(var i = 0; i < n.length; i++){
     if(n[i] !== " ") continue;
@@ -768,7 +799,10 @@ function ponTitulo(el, nombre){
   }
   var largo = 0;
   for(var j = 0; j < lineas.length; j++) largo = Math.max(largo, lineas[j].length);
-  var u = largo <= 9 ? 4.3 : largo <= 15 ? 3.5 : 2.9;
+  // Hasta 24 entra de sobra en el cuerpo de 3.5 (caben 26), y de ahi en
+  // adelante baja al chico. El limite de cada escalon deja margen a
+  // proposito: justo en el tope el texto tocaria los dos bordes.
+  var u = largo <= 9 ? 4.3 : largo <= 24 ? 3.5 : 2.9;
   // El cuerpo mayor es para una sola linea. Un nombre que se parte en dos
   // cortas, como "Heroe del" y "tiempo", caia en ese tramo por la linea mas
   // larga y se llevaba dos renglones del tamaño mas grande: el encabezado
@@ -1928,10 +1962,41 @@ var arrancarMusica;
     }
   }
 
+  // Salir estaba a un solo clic, en la misma barra que se usa todo el rato, y
+  // se iba de inmediato. Un roce y te quedabas fuera, con la unica vuelta de
+  // pedir otra liga al correo y esperarla. Ahora pregunta.
+  //
+  // El foco arranca en SEGUIR AQUI y Escape cancela: por defecto nunca pasa
+  // lo que no tiene vuelta atras. Al cerrar el cuadro el foco regresa al
+  // boton, que si no se queda suelto en el cuerpo y quien navega con teclado
+  // pierde el sitio.
   var salir = document.getElementById("salir");
-  salir.addEventListener("click", async function(){
+  var seguro = document.getElementById("salir-seguro");
+  var salirSi = document.getElementById("salir-si");
+  var salirNo = document.getElementById("salir-no");
+  var focoAntes = null;
+
+  function cierraSeguro(){
+    seguro.hidden = true;
+    if(focoAntes && focoAntes.focus) focoAntes.focus();
+  }
+  salir.addEventListener("click", function(){
+    blip("sel");
+    focoAntes = document.activeElement;
+    seguro.hidden = false;
+    salirNo.focus();
+  });
+  salirNo.addEventListener("click", function(){ blip("tic"); cierraSeguro(); });
+  seguro.addEventListener("click", function(ev){ if(ev.target === seguro) cierraSeguro(); });
+  addEventListener("keydown", function(ev){
+    if(ev.key === "Escape" && !seguro.hidden) cierraSeguro();
+  });
+  salirSi.addEventListener("click", async function(){
     blip("tic");
-    await fetch("/api/cumple/salir", { method: "POST" });
+    salirSi.disabled = true; salirNo.disabled = true;
+    // Pase lo que pase con la peticion se sale igual: si falla, quedarse con
+    // los botones muertos y el cuadro abierto seria peor que recargar.
+    try{ await fetch("/api/cumple/salir", { method: "POST" }); }catch(e){}
     location.href = "/cumple/";
   });
 
