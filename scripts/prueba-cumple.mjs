@@ -296,9 +296,22 @@ vale(conAcento.length === 0,
   "ningun nombre lleva acento" + (conAcento.length ? ": " + conAcento.map((c) => c.nombre).join(", ") : ""));
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
-vale(pesos.reduce((a, b) => a + b, 0) === 94,
-  "los pesos suman 94 (cambia este numero si mueves una rareza)");
+vale(pesos.reduce((a, b) => a + b, 0) === 96,
+  "los pesos suman 96 (cambia este numero si mueves una rareza)");
 vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
+
+// La numeración va corrida del 001 al 031 y de menos estrellas a más, con RICK
+// de 001. Se vigila aquí porque el número dejó de ser una etiqueta suelta: ahora
+// es la posición en ese orden, y además está guardado en la base (sobres.carta,
+// cartas.num, trueques.ofrece y trueques.pide). Meter una carta en medio
+// renumera a las de atrás y deja apuntando mal a todo lo que la gente ya tiene,
+// así que una carta nueva pide migrar la base, no solo tocar el catálogo.
+vale(cat.map((c) => c.num).join() === cat.map((_, i) => String(i + 1).padStart(3, "0")).join(),
+  "los números van corridos del 001 al 031");
+const rarezas = cat.map((c) => c.rareza);
+vale(rarezas.every((r, i) => i === 0 || r >= rarezas[i - 1]),
+  "y ordenados de menos estrellas a más");
+vale(cat[0].num === "001" && cat[0].nombre === "Rick", "RICK es la 001");
 
 console.log("\n" + (fallos === 0 ? "TODO BIEN" : fallos + " FALLAS"));
 process.exit(fallos === 0 ? 0 : 1);

@@ -1,71 +1,64 @@
 {
-  "_": "El catalogo manda aqui. Lo lee el navegador para pintar y el Worker para sortear; no debe haber una segunda copia en ningun lado.",
+  "_": "El catalogo manda aqui. Lo lee el navegador para pintar y el Worker para sortear; no debe haber una segunda copia en ningun lado. Los numeros van corridos del 001 al 031 y de menos estrellas a mas, y estan guardados en la base (sobres.carta, cartas.num, trueques.ofrece, trueques.pide): meter una carta en medio renumera a las de atras y deja apuntando mal a lo que la gente ya tiene, asi que una carta nueva pide migrar la base, no solo tocar este archivo.",
   "cartas": [
     {
-      "num": "031",
+      "num": "001",
       "nombre": "Rick",
       "rareza": 1,
       "img": "img/normal.png",
       "alt": "Rick de frente sobre un fondo negro"
     },
     {
-      "num": "060",
+      "num": "002",
       "nombre": "Sabado",
       "rareza": 1,
       "img": "img/rick3.jpeg",
       "alt": "Rick jugando videojuegos con pizza y bebida de energia en su cuarto"
     },
     {
-      "num": "000",
-      "nombre": "JRHM.STUDIO",
-      "rareza": 3,
-      "img": "img/rick6.jpeg",
-      "alt": "Rick con cara de sueño frente a la computadora de madrugada, con el perro dormido a su lado"
-    },
-    {
-      "num": "808",
-      "nombre": "Batalla de Gallos",
-      "rareza": 3,
-      "img": "img/rick10.jpeg",
-      "alt": "Rick rapeando con microfono en una batalla de gallos"
-    },
-    {
-      "num": "101",
-      "nombre": "Experto",
-      "rareza": 3,
+      "num": "003",
+      "nombre": "24/7",
+      "rareza": 1,
       "img": "img/rick11.jpeg",
       "alt": "Rick viendo un programa de telerrealidad con palomitas"
     },
     {
-      "num": "040",
+      "num": "004",
       "nombre": "No es Deporte",
       "rareza": 1,
       "img": "img/rick13.jpeg",
       "alt": "Rick golpeando la bola en una pista de padel"
     },
     {
-      "num": "355",
+      "num": "005",
+      "nombre": "Deporte",
+      "rareza": 1,
+      "img": "img/tenis.jpeg",
+      "alt": "Rick devolviendo la bola en una cancha de tenis"
+    },
+    {
+      "num": "006",
       "nombre": "Altata Shore",
       "rareza": 2,
       "img": "img/altata.jpeg",
       "alt": "Rick en una tumbona de playa con una cerveza con limon"
     },
     {
-      "num": "023",
+      "num": "007",
       "nombre": "Chicago Bulls",
       "rareza": 2,
       "img": "img/bulls.jpeg",
       "alt": "Rick con gorra y sudadera de los Bulls, hundido en el sofa viendo perder a su equipo en la tele"
     },
     {
-      "num": "150",
+      "num": "008",
       "nombre": "Hotdog de Costco",
       "rareza": 2,
       "img": "img/costco.jpeg",
       "alt": "Rick comiendo un hot dog en el area de comida de una tienda mayorista"
     },
     {
-      "num": "108",
+      "num": "009",
       "nombre": "Chicago Cubs",
       "rareza": 2,
       "img": "img/cubs.jpeg",
@@ -79,140 +72,147 @@
       "alt": "Rick con gorra y sudadera de los Raiders, hundido en el sofa viendo perder a su equipo en la tele"
     },
     {
-      "num": "015",
-      "nombre": "Deporte",
-      "rareza": 1,
-      "img": "img/tenis.jpeg",
-      "alt": "Rick devolviendo la bola en una cancha de tenis"
-    },
-    {
-      "num": "030",
+      "num": "011",
       "nombre": "Rickstar",
       "rareza": 2,
       "img": "img/vlog.jpeg",
       "alt": "Rick grabandose con una camara de mano en un malecon"
     },
     {
-      "num": "747",
+      "num": "012",
       "nombre": "Bon Voyage",
       "rareza": 2,
       "img": "img/avion.jpeg",
       "alt": "Rick jugando en una consola portatil en el avion"
     },
     {
-      "num": "902",
+      "num": "013",
       "nombre": "Real Madrid",
       "rareza": 2,
       "img": "img/madrid.jpeg",
       "alt": "Rick con gorra y sudadera del Real Madrid, hundido en el sofa viendo perder a su equipo en la tele"
     },
     {
-      "num": "024",
-      "nombre": "Caimanes",
-      "rareza": 4,
-      "img": "img/rick2.jpeg",
-      "alt": "Rick bateando con el uniforme de su equipo"
-    },
-    {
-      "num": "012",
-      "nombre": "3+1 - PXNDX",
-      "rareza": 4,
-      "img": "img/rick4.jpeg",
-      "alt": "Rick en un concierto de rock mexicano"
-    },
-    {
-      "num": "006",
+      "num": "014",
       "nombre": "Santos Laguna",
       "rareza": 2,
       "img": "img/rick5.jpeg",
       "alt": "Rick con gorra y sudadera del Santos, hundido en el sofa viendo perder a su equipo en la tele"
     },
     {
-      "num": "100",
+      "num": "015",
+      "nombre": "JRHM.STUDIO",
+      "rareza": 3,
+      "img": "img/rick6.jpeg",
+      "alt": "Rick con cara de sueño frente a la computadora de madrugada, con el perro dormido a su lado"
+    },
+    {
+      "num": "016",
+      "nombre": "Batalla de Gallos",
+      "rareza": 3,
+      "img": "img/rick10.jpeg",
+      "alt": "Rick rapeando con microfono en una batalla de gallos"
+    },
+    {
+      "num": "017",
       "nombre": "Heroe de la Guitarra",
       "rareza": 3,
       "img": "img/rick9.jpeg",
       "alt": "Rick tocando un videojuego con la guitarra de plastico"
     },
     {
-      "num": "001",
-      "nombre": "Pop",
-      "rareza": 4,
-      "img": "img/rick15.jpeg",
-      "alt": "Rick convertido en figura de coleccion dentro de su caja"
-    },
-    {
-      "num": "225",
+      "num": "018",
       "nombre": "Brutalidad",
       "rareza": 3,
       "img": "img/gym.jpeg",
       "alt": "Rick levantando una barra en el banco del gimnasio"
     },
     {
-      "num": "087",
+      "num": "019",
       "nombre": "Karaoke",
       "rareza": 3,
       "img": "img/karoke.jpeg",
       "alt": "Rick cantando con microfono en un bar de karaoke"
     },
     {
-      "num": "011",
+      "num": "020",
       "nombre": "El Coronel",
       "rareza": 3,
       "img": "img/kfc.jpeg",
       "alt": "Rick comiendo pollo frito en un restaurante"
     },
     {
-      "num": "003",
-      "nombre": "Cero Miedo",
-      "rareza": 5,
-      "img": "img/rick7.jpeg",
-      "alt": "Rick en el ring con un luchador enmascarado"
+      "num": "021",
+      "nombre": "Caimanes",
+      "rareza": 4,
+      "img": "img/rick2.jpeg",
+      "alt": "Rick bateando con el uniforme de su equipo"
     },
     {
-      "num": "007",
-      "nombre": "SIUUUUUUUUU",
-      "rareza": 5,
-      "img": "img/rick8.jpeg",
-      "alt": "Rick celebrando en el campo con un futbolista de Portugal"
+      "num": "022",
+      "nombre": "3+1 - PXNDX",
+      "rareza": 4,
+      "img": "img/rick4.jpeg",
+      "alt": "Rick en un concierto de rock mexicano"
     },
     {
-      "num": "005",
-      "nombre": "Rey de los piratas",
-      "rareza": 5,
-      "img": "img/rick12.jpeg",
-      "alt": "Rick vestido de pirata en la cubierta de un barco"
+      "num": "023",
+      "nombre": "Pop",
+      "rareza": 4,
+      "img": "img/rick15.jpeg",
+      "alt": "Rick convertido en figura de coleccion dentro de su caja"
     },
     {
-      "num": "098",
+      "num": "024",
       "nombre": "Heroe del tiempo",
       "rareza": 4,
       "img": "img/rick14.jpeg",
       "alt": "Rick vestido de elfo tocando una ocarina en el bosque"
     },
     {
-      "num": "200",
+      "num": "025",
       "nombre": "Rick Kart",
       "rareza": 4,
       "img": "img/mariokart.jpeg",
       "alt": "Rick al volante de un kart, con un caparazon en la mano"
     },
     {
-      "num": "004",
+      "num": "026",
       "nombre": "Malbec - Duki",
       "rareza": 4,
       "img": "img/duki.jpeg",
       "alt": "Rick en primera fila en el concierto de Duki, con gorra y playera del tour, haciendo los cuernos entre el confeti y las llamas"
     },
     {
-      "num": "151",
+      "num": "027",
+      "nombre": "Cero Miedo",
+      "rareza": 5,
+      "img": "img/rick7.jpeg",
+      "alt": "Rick en el ring con un luchador enmascarado"
+    },
+    {
+      "num": "028",
+      "nombre": "SIUUUUUUUUU",
+      "rareza": 5,
+      "img": "img/rick8.jpeg",
+      "alt": "Rick celebrando en el campo con un futbolista de Portugal"
+    },
+    {
+      "num": "029",
+      "nombre": "Rey de los piratas",
+      "rareza": 5,
+      "img": "img/rick12.jpeg",
+      "alt": "Rick vestido de pirata en la cubierta de un barco"
+    },
+    {
+      "num": "030",
       "nombre": "Entrenador Pokemon",
       "rareza": 5,
       "img": "img/rick.jpeg",
       "alt": "Rick en el estadio rodeado de su equipo de criaturas"
     },
     {
-      "num": "016",
+      "num": "031",
       "nombre": "Decimosexta",
       "rareza": 5,
       "img": "img/champions.jpeg",
