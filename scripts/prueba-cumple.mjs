@@ -321,6 +321,26 @@ vale(rotuloMalo.length === 0,
 // La firma de una etiqueta a medio escribir es que se abre y llega otro '<'
 // antes que su '>'. Comprobado contra el archivo que tenia el fallo: ahi
 // encuentra uno y aqui ninguno.
+// Los cuadros se esconden poniendoles el atributo hidden desde el JS, y quien
+// los apaga es la regla .col[hidden]{display:none}. Esa regla pesa una clase
+// mas un atributo: exactamente lo mismo que un .col.loquesea. Cualquier regla
+// posterior que vuelva a declarar display para un .col le gana por ir despues
+// y el cuadro se queda pintado encima del juego sin que nadie lo abra. Paso:
+// .col.pregunta{display:grid} tapaba la pagina entera. Por eso toda regla de
+// .col que toque display tiene que llevar :not([hidden]) o ser la del propio
+// atributo.
+// El (?![\w-]) es para que .col cuente como clase entera: sin el tambien
+// entraban .col-in, .col-cab y .col-rej, que son otras clases y no se apagan
+// con ese atributo. Los comentarios se quitan antes o se cuelan en el selector.
+const estilos = (pagina.match(/<style[^>]*>([\s\S]*?)<\/style>/g) || [])
+  .join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+const malas = [...estilos.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+  .filter(([, sel, cuerpo]) => /\.col(?![\w-])/.test(sel) && /(^|[;{\s])display\s*:/.test(cuerpo))
+  .map(([, sel]) => sel.replace(/\s+/g, " ").trim())
+  .filter((sel) => !/\[hidden\]/.test(sel));
+vale(malas.length === 0,
+  `toda regla .col que toca display respeta [hidden]${malas.length ? ": " + malas.join(" | ") : ""}`);
+
 const rotas = pagina.match(/<[a-zA-Z][^<>]*</g) || [];
 vale(rotas.length === 0,
   `ninguna etiqueta quedo a medio escribir${rotas.length ? ": " + rotas.map((s) => s.replace(/\s+/g, " ")).join(", ") : ""}`);
