@@ -296,8 +296,8 @@ vale(conAcento.length === 0,
   "ningun nombre lleva acento" + (conAcento.length ? ": " + conAcento.map((c) => c.nombre).join(", ") : ""));
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
-vale(pesos.reduce((a, b) => a + b, 0) === 96,
-  "los pesos suman 96 (cambia este numero si mueves una rareza)");
+vale(pesos.reduce((a, b) => a + b, 0) === 93,
+  "los pesos suman 93 (cambia este numero si mueves una rareza)");
 vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
 
 // La numeración va corrida del 001 al 031 y de menos estrellas a más, con RICK
@@ -311,7 +311,11 @@ vale(cat.map((c) => c.num).join() === cat.map((_, i) => String(i + 1).padStart(3
 const rarezas = cat.map((c) => c.rareza);
 vale(rarezas.every((r, i) => i === 0 || r >= rarezas[i - 1]),
   "y ordenados de menos estrellas a más");
-vale(cat[0].num === "001" && cat[0].nombre === "Rick", "RICK es la 001");
+// La 001 es la mas comun y la 031 la mas rara. Antes esto se comprobaba
+// nombrando a RICK, pero esa carta ya no esta en el set: lo que importa no era
+// ella, sino que el numero suba con las estrellas de punta a punta.
+vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...rarezas),
+  "la 001 es de las mas comunes y la 031 de las mas raras");
 
 console.log("\n" + (fallos === 0 ? "TODO BIEN" : fallos + " FALLAS"));
 process.exit(fallos === 0 ? 0 : 1);
