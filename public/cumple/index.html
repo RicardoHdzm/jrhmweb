@@ -174,12 +174,12 @@ p{margin:0}
 
 .jefe{display:grid;gap:3px;border-bottom:1px solid var(--line);padding-bottom:7px}
 .jefe-fila{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-/* El nombre de la variante: vacio en la carta que solo se llama Rick. */
-.variante{font-size:calc(2 * var(--u));color:var(--dim);letter-spacing:.05em;line-height:1.7;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.variante:empty{display:none}
+/* El titulo es el nombre de la carta, y van de 3 a 30 caracteres. El tamaño
+   lo pone pintaCarta segun la linea mas larga; aqui solo el respaldo. */
 .jefe .quien{font-size:calc(4.3 * var(--u));color:var(--hot);letter-spacing:.02em;
-  text-shadow:0 0 10px rgba(255,255,255,.5)}
+  line-height:1.18;text-shadow:0 0 10px rgba(255,255,255,.5);
+  flex:1 1 auto;min-width:0}
+.jefe .lv{flex:0 0 auto}
 .jefe .lv{font-size:calc(2.2 * var(--u));color:var(--dim)}
 .jefe .lv b{color:var(--hot);font-weight:400}
 
@@ -320,10 +320,14 @@ p{margin:0}
 
 /* Cuando ya hay carta en pantalla, el sobre esta escondido: la cuenta atras
    al siguiente tiene que verse igual, o no se sabe cuando volver. */
-.proximo{min-height:14px;text-align:center;font-size:6.5px;color:var(--dim);
-  letter-spacing:.1em;line-height:2.2;opacity:0;transition:opacity .5s .3s}
+.proximo{min-height:30px;text-align:center;opacity:0;transition:opacity .5s .3s;
+  display:grid;gap:5px;justify-items:center}
 .abierto .proximo{opacity:1}
 .proximo .btn{font-size:7px;padding:9px 12px}
+.prox-t{font-size:6px;color:var(--dim2);letter-spacing:.14em;line-height:1.8}
+.prox-r{font-size:13px;color:var(--hot);letter-spacing:.06em;line-height:1.5;
+  font-variant-numeric:tabular-nums}
+.prox-h{font-size:7px;color:var(--dim);line-height:1.8}
 
 /* ---------------- trueques ---------------- */
 .tru-sec{display:grid;gap:8px;margin-bottom:16px}
@@ -437,10 +441,9 @@ p{margin:0}
         <div class="cara frente">
           <div class="jefe">
             <div class="jefe-fila">
-              <span class="quien">RICK</span>
+              <span class="quien" id="quien">RICK</span>
               <span class="lv">LV.<b id="lv">30</b></span>
             </div>
-            <p class="variante" id="variante"></p>
           </div>
 
           <div class="ventana">
@@ -515,6 +518,7 @@ p{margin:0}
           <div class="hecho" id="hecho" hidden>
             <p class="grande" id="hecho-t"></p>
             <p class="chico" id="hecho-s"></p>
+            <button class="btn" id="desconfirmar" type="button">CAMBIAR RESPUESTA</button>
           </div>
 
           <p class="estado" id="estado"></p>
@@ -610,6 +614,35 @@ function dibujaEstrellas(n){
          ' aria-hidden="true">' + u + '</svg>';
 }
 
+// El nombre va de 3 a 30 caracteres, asi que el titulo se parte y se escala a
+// mano. El salto se mete como <br> y no se deja a CSS a proposito: la imagen
+// de compartir dibuja el texto linea por linea sobre un lienzo y un salto
+// automatico del navegador no lo veria, asi que saldria desbordado.
+function parteNombre(n){
+  if(n.length <= 15) return [n];
+  var medio = Math.floor(n.length / 2), corte = -1;
+  for(var i = 0; i < n.length; i++){
+    if(n[i] !== " ") continue;
+    if(corte < 0 || Math.abs(i - medio) < Math.abs(corte - medio)) corte = i;
+  }
+  if(corte < 0) return [n];                       // una sola palabra larga
+  return [n.slice(0, corte), n.slice(corte + 1)];
+}
+
+function ponTitulo(el, nombre){
+  if(!el) return;
+  var lineas = parteNombre(nombre);
+  el.textContent = "";
+  for(var i = 0; i < lineas.length; i++){
+    if(i) el.appendChild(document.createElement("br"));
+    el.appendChild(document.createTextNode(lineas[i]));
+  }
+  var largo = 0;
+  for(var j = 0; j < lineas.length; j++) largo = Math.max(largo, lineas[j].length);
+  var u = largo <= 9 ? 4.3 : largo <= 15 ? 3.5 : 2.9;
+  el.style.fontSize = "calc(" + u + " * var(--u))";
+}
+
 // Vuelca una carta del catalogo en la cara de delante.
 function pintaCarta(a, copias){
   CARTA = a;
@@ -617,8 +650,7 @@ function pintaCarta(a, copias){
   if(img){ img.src = a.img; img.alt = a.alt; }
   var num = document.getElementById("num");
   if(num) num.textContent = a.num;
-  var variante = document.getElementById("variante");
-  if(variante) variante.textContent = a.nombre;
+  ponTitulo(document.getElementById("quien"), a.nombre);
   var cual = document.getElementById("cual");
   if(cual) cual.textContent = copias > 1 ? "x" + copias : "NUEVA";
   var estrellas = document.getElementById("estrellas");
@@ -899,23 +931,44 @@ var pedirGato = null;
   };
 })();
 
-/* ===== confirmar: usa POST /api/contact, el mismo endpoint del sitio =====
-   El Worker acepta esta confirmación sin datos de contacto porque va marcada
-   con form: "rsvp"; el formulario del estudio sigue pidiéndolos. */
+/* ===== confirmar: queda guardada en la cuenta =====
+   Antes salia por correo y no quedaba en ningun lado, asi que se podia
+   confirmar una vez por visita y nadie sabia el total. Ahora vive en la cuenta
+   del invitado, se puede deshacer, y alimenta /asistentes. */
 (function(){
   var form = document.getElementById("form");
   var estado = document.getElementById("estado");
   var hecho = document.getElementById("hecho");
   var btn = document.getElementById("f-btn");
   var fila = document.getElementById("c-nombre");
-  var enVivo = location.hostname.indexOf("jrhm.studio") >= 0 ||
-               location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  var quitar = document.getElementById("desconfirmar");
   var enviando = false, retando = false;
 
   function decir(t, clase){
     estado.textContent = t || "";
     estado.className = "estado" + (clase ? " " + clase : "");
   }
+
+  // Lo llama aplicaEstado en cada carga: lo que mande es lo que diga el
+  // servidor, no lo que recuerde la pagina.
+  window.pintaRsvp = function(){
+    var r = SESION.rsvp;
+    if(!r){
+      hecho.hidden = true;
+      form.hidden = false;
+      btn.disabled = false;
+      enviando = false;
+      if(SESION.yo && !form.elements.nombre.value) form.elements.nombre.value = SESION.yo.nombre;
+      return;
+    }
+    form.hidden = true;
+    hecho.hidden = false;
+    decir("");
+    document.getElementById("hecho-t").textContent = r.asiste ? "YA CONFIRMASTE" : "ANOTADO";
+    document.getElementById("hecho-s").textContent = r.asiste
+      ? "Nos vemos el 23." + (r.acomp ? " Vienes con " + r.acomp + "." : "")
+      : "Gracias por avisar.";
+  };
 
   form.addEventListener("submit", function(ev){
     ev.preventDefault();
@@ -931,43 +984,37 @@ var pedirGato = null;
     if(!gatoHecho && pedirGato){
       retando = true;
       form.hidden = true;
-      // El formulario no vuelve aquí: si el envío falla, lo reaparece envia().
+      // El formulario no vuelve aqui: si el envio falla, lo reaparece falla().
       pedirGato(function(){ retando = false; envia(); });
       return;
     }
     envia();
   });
 
-  function envia(){
-    var nombre = form.elements.nombre.value.trim();
-    var asiste = form.elements.asiste.value;
-    var acomp = form.elements.acomp.value.trim() || "0";
-    var carga = {
-      form: "rsvp",
-      name: nombre,
-      service: "Cumple 31 de Rick (confirmacion)",
-      message: [
-        "Confirmacion para el cumpleanos 31 de Rick (23 de diciembre).",
-        "Asiste: " + (asiste === "si" ? "Si" : "No puede ir"),
-        "Acompanantes: " + acomp
-      ].join("\n"),
-      lang: "es"
-    };
-    if(!enVivo){ exito(asiste, true); return; }
-
+  async function envia(){
     enviando = true;
     btn.disabled = true;
-    decir("Enviando...");
-    fetch("/api/contact", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(carga)
-    }).then(function(res){
-      return res.json().catch(function(){ return {}; }).then(function(data){
-        if(res.ok && data.success) exito(asiste, false);
-        else falla(data.error || "No se pudo enviar. Intenta de nuevo.");
+    decir("Guardando...");
+    try{
+      var r = await fetch("/api/cumple/rsvp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nombre: form.elements.nombre.value.trim(),
+          asiste: form.elements.asiste.value === "si",
+          acomp: parseInt(form.elements.acomp.value, 10) || 0
+        })
       });
-    }).catch(function(){ falla("Sin conexion. Intenta de nuevo en un momento."); });
+      var d = await r.json();
+      if(!r.ok) return falla(d.error || "No se pudo guardar. Intenta de nuevo.");
+      blip("listo");
+      SESION.rsvp = d.rsvp;
+      if(d.nombre && SESION.yo){ SESION.yo.nombre = d.nombre; pintaBarra(); }
+      enviando = false;
+      pintaRsvp();
+    }catch(e){
+      falla("Sin conexion. Intenta de nuevo en un momento.");
+    }
   }
 
   function falla(texto){
@@ -978,16 +1025,20 @@ var pedirGato = null;
     enviando = false;
   }
 
-  function exito(asiste, demo){
-    blip("listo");
-    var viene = asiste === "si";
-    form.hidden = true;
-    decir("");
-    hecho.hidden = false;
-    document.getElementById("hecho-t").textContent = viene ? "CONFIRMACION GUARDADA" : "ANOTADO";
-    document.getElementById("hecho-s").textContent = (viene ? "Nos vemos el 23." : "Gracias por avisar.")
-      + (demo ? " (Vista previa: el correo solo sale de verdad desde jrhm.studio.)" : "");
-  }
+  quitar.addEventListener("click", async function(){
+    blip("tic");
+    quitar.disabled = true;
+    try{
+      var r = await fetch("/api/cumple/rsvp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quitar: true })
+      });
+      if(r.ok){ SESION.rsvp = null; pintaRsvp(); }
+      else decir("No se pudo. Intenta de nuevo.", "mal");
+    }catch(e){ decir("Sin conexion.", "mal"); }
+    quitar.disabled = false;
+  });
 })();
 
 /* ===== la coleccion =====
@@ -1159,7 +1210,7 @@ var pedirGato = null;
     }
 
     // los textos, cada uno donde lo tiene la carta
-    var textos = cara.querySelectorAll(".quien, .lv, .variante, .franja span, " +
+    var textos = cara.querySelectorAll(".quien, .lv, .franja span, " +
                                       ".dato .k, .dato .v, .pie .fila span");
     for(var i = 0; i < textos.length; i++){
       if(!textos[i].textContent.trim()) continue;
@@ -1269,6 +1320,7 @@ function guardaSesion(d){
   if(d && typeof d.total === "number") SESION.total = d.total;
   if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
   if(d && "ultima" in d) SESION.ultima = d.ultima;
+  if(d && "rsvp" in d) SESION.rsvp = d.rsvp;
 }
 
 async function pideYo(){
@@ -1289,6 +1341,26 @@ function pintaBarra(){
   document.getElementById("barra-yo").textContent = (SESION.yo && SESION.yo.nombre) || "";
   document.getElementById("barra-n").textContent =
     Object.keys(SESION.coleccion || {}).length + "/" + SESION.total;
+}
+
+function linea(clase, texto){
+  var p = document.createElement("p");
+  p.className = clase;
+  p.textContent = texto;
+  return p;
+}
+
+// "hoy a las 10:00 pm". En la hora del aparato, que es la que mira quien lee:
+// casi todos estaran en Culiacan, pero quien no, veria una hora que no es.
+function cuando(ms){
+  var d = new Date(ms), hoy = new Date();
+  var dia = new Date(d.getFullYear(), d.getMonth(), d.getDate()) -
+            new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  var dias = Math.round(dia / 86400000);
+  var h = d.getHours(), ampm = h >= 12 ? "pm" : "am";
+  var h12 = h % 12 || 12;
+  var cuandoDia = dias <= 0 ? "hoy" : dias === 1 ? "mañana" : "en " + dias + " dias";
+  return cuandoDia + " a las " + h12 + ":" + String(d.getMinutes()).padStart(2, "0") + " " + ampm;
 }
 
 // Cuenta atras al siguiente sobre. Se redibuja cada segundo mientras falte.
@@ -1346,7 +1418,13 @@ function pintaSobre(){
     var g = Math.floor(falta / 1000) % 60;
     var reloj = h + ":" + String(m).padStart(2, "0") + ":" + String(g).padStart(2, "0");
     pide.textContent = "SIGUIENTE EN " + reloj;
-    prox.textContent = "SIGUIENTE SOBRE EN " + reloj;
+    if(!prox.firstChild){
+      prox.appendChild(linea("prox-t", "SIGUIENTE SOBRE EN"));
+      prox.appendChild(linea("prox-r", ""));
+      // En minuscula porque "mañana" en mayuscula sale mal con esta fuente.
+      prox.appendChild(linea("prox-h", cuando(SESION.proxima)));
+    }
+    prox.children[1].textContent = reloj;
   }
   tic();
   relojSobre = setInterval(tic, 1000);
@@ -1372,6 +1450,7 @@ function aplicaEstado(d){
     cierraSobre();
   }
   pintaSobre();
+  if(window.pintaRsvp) pintaRsvp();
 }
 
 /* ===== trueques =====

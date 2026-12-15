@@ -161,7 +161,7 @@ async function quienEs(request, env) {
   const jeton = galleta(request, COOKIE);
   if (!jeton) return null;
   const fila = await env.CUMPLE_DB.prepare(
-    `SELECT u.id, u.correo, u.nombre, u.alta, s.expira
+    `SELECT u.id, u.correo, u.nombre, u.alta, u.asiste, u.acomp, s.expira
        FROM sesiones s JOIN usuarios u ON u.id = s.usuario
       WHERE s.huella = ?`
   )
@@ -355,6 +355,10 @@ async function yo(request, env) {
   return json({
     dentro: true,
     ultima: ultima ? ultima.carta : null,
+    // null mientras no haya respondido; si respondio, lo que dijo.
+    rsvp: usuario.asiste === null || usuario.asiste === undefined
+      ? null
+      : { asiste: usuario.asiste === 1, acomp: usuario.acomp || 0 },
     yo: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo },
     coleccion,
     distintas: Object.keys(coleccion).length,
@@ -407,6 +411,74 @@ async function abreSobre(request, env) {
     total: CARTAS.length,
     ...despues,
     ahora,
+  });
+}
+
+// ---------------------------------------------------------- la asistencia
+
+async function confirma(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('Peticion invalida.');
+  }
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+
+  // Desconfirmar: vuelve a dejarlo sin responder y lo saca de /asistentes.
+  if (cuerpo.quitar === true) {
+    await db.prepare('UPDATE usuarios SET asiste = NULL, acomp = 0, rsvp_en = ? WHERE id = ?')
+      .bind(ahora, usuario.id)
+      .run();
+    return json({ rsvp: null });
+  }
+
+  const asiste = cuerpo.asiste === true ? 1 : 0;
+  // Los acompañantes solo cuentan si viene, y con un tope: el campo es libre y
+  // alguien va a escribir 999 por probar.
+  const acomp = asiste ? Math.max(0, Math.min(10, parseInt(cuerpo.acomp, 10) || 0)) : 0;
+  const nombre = limpiaNombre(cuerpo.nombre) || usuario.nombre;
+  if (nombre.length < 2) return mal('Pon tu nombre, aunque sea el apodo.');
+
+  // El nombre de la cuenta es el que se ve en /asistentes y en los trueques:
+  // uno solo por persona, para que no haya dos versiones del mismo invitado.
+  await db.prepare(
+    'UPDATE usuarios SET asiste = ?, acomp = ?, rsvp_en = ?, nombre = ? WHERE id = ?'
+  )
+    .bind(asiste, acomp, ahora, nombre, usuario.id)
+    .run();
+
+  return json({ rsvp: { asiste: asiste === 1, acomp }, nombre });
+}
+
+// La lista de quien viene. No pide sesion, igual que la invitacion: quien
+// tiene la liga, la ve. Salen nombres y nada mas — ni correos, ni cuando
+// confirmo, ni quien dijo que no.
+async function asistentes(request, env) {
+  const { results } = await env.CUMPLE_DB.prepare(
+    `SELECT nombre, acomp FROM usuarios
+      WHERE asiste = 1
+      ORDER BY rsvp_en`
+  ).all();
+
+  const noVan = await env.CUMPLE_DB.prepare(
+    'SELECT COUNT(*) AS n FROM usuarios WHERE asiste = 0'
+  ).first();
+
+  const faltan = await env.CUMPLE_DB.prepare(
+    'SELECT COUNT(*) AS n FROM usuarios WHERE asiste IS NULL'
+  ).first();
+
+  return json({
+    asistentes: results,
+    personas: results.reduce((t, u) => t + 1 + (u.acomp || 0), 0),
+    noVan: noVan.n,
+    sinResponder: faltan.n,
   });
 }
 
@@ -624,6 +696,8 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'salir' && post) return salir(request, env);
   if (ruta === 'yo' && get) return yo(request, env);
   if (ruta === 'sobre' && post) return abreSobre(request, env);
+  if (ruta === 'rsvp' && post) return confirma(request, env);
+  if (ruta === 'asistentes' && get) return asistentes(request, env);
   if (ruta === 'gente' && get) return gente(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);

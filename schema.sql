@@ -18,7 +18,13 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- cincuenta sobres acumulados.
   alta    INTEGER NOT NULL,
   creado  INTEGER NOT NULL,
-  visto   INTEGER
+  visto   INTEGER,
+  -- La confirmacion de asistencia vive en la cuenta: NULL es sin responder,
+  -- 1 viene, 0 no puede. Asi no se confirma una vez por visita y se puede
+  -- deshacer. Es tambien de donde sale /asistentes.
+  asiste  INTEGER,
+  acomp   INTEGER NOT NULL DEFAULT 0,
+  rsvp_en INTEGER
 );
 
 -- Ligas magicas pendientes. Se guarda el SHA-256 del jeton, nunca el jeton:

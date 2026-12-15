@@ -179,6 +179,49 @@ console.log("\n--- salir ---");
 await uno("salir", {});
 vale((await uno("yo")).datos.dentro === false, "al salir se cierra la sesión");
 
+console.log("\n--- la asistencia ---");
+for (const t of TABLAS) sql(`DELETE FROM ${t}`);
+const lia = await entra("lia@ejemplo.test", "Lia", 0);
+const max = await entra("max@ejemplo.test", "Max", 0);
+const nel = await entra("nel@ejemplo.test", "Nel", 0);
+
+vale((await lia("yo")).datos.rsvp === null, "se empieza sin responder");
+
+r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2 });
+vale(r.status === 200 && r.datos.rsvp.asiste === true && r.datos.rsvp.acomp === 2, "Lia confirma con 2");
+r = await lia("yo");
+vale(r.datos.rsvp && r.datos.rsvp.asiste === true && r.datos.rsvp.acomp === 2,
+  "al volver, la confirmación sigue guardada");
+
+r = await max("rsvp", { nombre: "Max", asiste: true, acomp: 999 });
+vale(r.datos.rsvp.acomp === 10, "los acompañantes se topan en 10 (quedó " + r.datos.rsvp.acomp + ")");
+
+r = await nel("rsvp", { nombre: "Nel", asiste: false, acomp: 3 });
+vale(r.datos.rsvp.asiste === false && r.datos.rsvp.acomp === 0,
+  "quien no va no arrastra acompañantes");
+
+const sinSesion = cliente();
+vale((await sinSesion("rsvp", { asiste: true })).status === 401, "sin sesión no se confirma");
+
+r = await sinSesion("asistentes");
+vale(r.status === 200, "la lista de asistentes no pide sesión");
+vale(r.datos.asistentes.length === 2, "salen los 2 que vienen, no el que no puede");
+vale(r.datos.personas === 14, "cuenta 14 personas: 2 + 2 + 10 (contó " + r.datos.personas + ")");
+vale(r.datos.noVan === 1 && r.datos.sinResponder === 0, "y los totales de los demás");
+vale(!JSON.stringify(r.datos).includes("@"), "la lista no enseña el correo de nadie");
+vale(!JSON.stringify(r.datos).includes("rsvp_en"), "ni cuándo confirmó cada quien");
+
+r = await lia("rsvp", { quitar: true });
+vale(r.status === 200 && r.datos.rsvp === null, "Lia se desconfirma");
+vale((await lia("yo")).datos.rsvp === null, "y queda otra vez sin responder");
+r = await sinSesion("asistentes");
+vale(r.datos.asistentes.length === 1, "ya no sale en la lista");
+vale(r.datos.sinResponder === 1, "y vuelve a contar como sin responder");
+
+r = await lia("rsvp", { nombre: "Lia la de Culiacan", asiste: true, acomp: 0 });
+vale(r.datos.nombre === "Lia la de Culiacan", "al confirmar se puede cambiar el nombre");
+vale((await lia("yo")).datos.yo.nombre === "Lia la de Culiacan", "y es el nombre de la cuenta");
+
 console.log("\n--- el catálogo ---");
 const cat = JSON.parse(readFileSync(join(RAIZ, "public/cumple/cartas.json"), "utf8")).cartas;
 vale(cat.length === 31, "son 31 cartas");
