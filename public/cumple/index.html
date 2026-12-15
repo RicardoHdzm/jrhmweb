@@ -242,6 +242,11 @@ p{margin:0}
 .gato button:disabled{cursor:default}
 .gato button.marca{background:rgba(255,255,255,.2)}
 .gato button.maq{color:var(--dim)}
+/* En la portada no hay carta, asi que tampoco --u: medidas fijas. */
+.entra .reto{padding:4px 0}
+.entra .reto .texto{font-size:7px}
+.entra .gato{width:min(100%,180px)}
+.entra .gato button{font-size:14px}
 
 .hecho{flex:1 1 auto;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center}
 .hecho .grande{font-size:calc(2.7 * var(--u));color:var(--hot);letter-spacing:.1em;line-height:2}
@@ -270,30 +275,46 @@ p{margin:0}
 .col-tit{font-size:9px;color:var(--hot);letter-spacing:.16em;line-height:2}
 .col-num{font-size:7px;color:var(--dim);letter-spacing:.1em;margin-right:auto}
 .col-pie{font-size:7px;color:var(--dim2);line-height:2;text-align:center}
-.col-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
-.mini-c{border:1px solid var(--line);background:#0b0b0b;padding:5px;display:grid;gap:5px;
-  align-content:start}
+.col-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.mini-c{border:1px solid var(--line);background:#0b0b0b;padding:7px;display:grid;gap:6px;
+  align-content:start;width:100%;text-align:left;font-family:var(--pix);color:inherit}
+/* Las que tienes son botones: abren la carta entera. Las que no, no. */
+button.mini-c{cursor:pointer}
+button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
+  box-shadow:0 0 22px rgba(255,255,255,.34)}
 .mini-c.tengo{border-color:var(--hot);box-shadow:0 0 16px rgba(255,255,255,.22)}
 .mini-v{position:relative;aspect-ratio:1;overflow:hidden;background:#000;
   display:grid;place-items:center}
 .mini-v img{width:100%;height:100%;object-fit:cover;display:block}
 /* La bloqueada ni siquiera descarga la ilustracion: se queda el signo. */
 .mini-v .cerrada{font-size:15px;color:#2f2f2f}
-.mini-n{font-size:5.5px;color:var(--dim);letter-spacing:.05em;line-height:1.8;
+.mini-n{font-size:7px;color:var(--dim);letter-spacing:.05em;line-height:1.9;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini-c.tengo .mini-n{color:var(--hot)}
 .mini-e{display:flex;align-items:center;gap:2px}
-.mini-e svg{height:6px;width:auto;display:block;fill:var(--dim2)}
+.mini-e svg{height:8px;width:auto;display:block;fill:var(--dim2)}
 .mini-c.tengo .mini-e svg{fill:var(--hot)}
 
 /* ---------------- entrar ---------------- */
 .entra{position:fixed;inset:0;z-index:60;display:grid;place-items:center;
-  background:var(--bg);padding:20px}
+  background:var(--bg);padding:20px;overflow:auto;
+  /* La misma rejilla del cuerpo: si no, la portada es un negro liso. */
+  background-image:
+    linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+  background-size:38px 38px}
 .entra[hidden]{display:none}
 .entra-in{width:min(100%,360px);display:grid;gap:18px}
-.entra-tit{font-size:11px;color:var(--hot);letter-spacing:.14em;line-height:2.2;text-align:center}
-.entra-sub{font-size:7px;color:var(--dim);line-height:2.4;text-align:center}
+/* El rotulo del juego. Dos lineas fijas: "RICK'S TRADING" son 14 caracteres y
+   con esta fuente monoespaciada ocupan ~15 veces el tamaño de letra, que al
+   tope de 20px son 302px y caben en la columna de 335 del telefono mas
+   estrecho. */
+.entra-marca{font-size:clamp(13px,5.6vw,20px);color:var(--hot);letter-spacing:.06em;
+  line-height:1.9;text-align:center;text-shadow:0 0 14px rgba(255,255,255,.45)}
+.entra-tit{font-size:8px;color:var(--dim);letter-spacing:.16em;line-height:2.4;text-align:center}
 .entra-form{display:grid;gap:12px}
+/* Define display, asi que [hidden] hay que apagarlo a mano (ver linea 219). */
+.entra-form[hidden]{display:none}
 .entra-pie{font-size:6.5px;color:var(--dim2);line-height:2.2;text-align:center}
 .entra .campo label{font-size:6.5px}
 .entra .campo input{font-size:9px;padding:11px 10px}
@@ -384,9 +405,8 @@ p{margin:0}
 <!-- ---------- entrar ---------- -->
 <div class="entra" id="entra" hidden>
   <div class="entra-in">
-    <p class="entra-tit">CUMPLE 31<br>DE RICK</p>
-    <p class="entra-sub">Un sobre cada cuatro horas hasta el 24 de diciembre.
-      Son 31 cartas y las repetidas se cambian con los demas invitados.</p>
+    <p class="entra-marca">RICK'S TRADING<br>CARD GAME</p>
+    <p class="entra-tit">CUMPLE 31 DE RICK</p>
     <form class="entra-form" id="entra-form" novalidate>
       <div class="campo">
         <label for="e-nombre">TU NOMBRE</label>
@@ -396,8 +416,16 @@ p{margin:0}
         <label for="e-correo">TU CORREO</label>
         <input id="e-correo" type="email" maxlength="120" autocomplete="email" inputmode="email">
       </div>
-      <button class="btn lleno" type="submit" id="e-btn" style="width:100%">MANDARME LA LIGA</button>
+      <button class="btn lleno" type="submit" id="e-btn" style="width:100%">PEDIR ACCESO</button>
     </form>
+
+    <div class="reto" id="reto" hidden>
+      <p class="texto">Comprueba que no eres un Bot</p>
+      <div class="gato" id="gato" role="group" aria-label="Tablero del gato"></div>
+      <p class="texto" id="gato-msg" role="status"></p>
+      <button class="btn" id="gato-otra" type="button" hidden>OTRA VEZ</button>
+    </div>
+
     <p class="estado" id="e-estado" role="status"></p>
     <p class="entra-pie">No hay contraseña. Te llega una liga al correo y con eso entras.</p>
   </div>
@@ -508,13 +536,6 @@ p{margin:0}
             <button class="btn lleno" type="submit" id="f-btn" style="width:100%">ENVIAR</button>
           </form>
 
-          <div class="reto" id="reto" hidden>
-            <p class="texto">Comprueba que no eres un Bot</p>
-            <div class="gato" id="gato" role="group" aria-label="Tablero del gato"></div>
-            <p class="texto" id="gato-msg" role="status"></p>
-            <button class="btn" id="gato-otra" type="button" hidden>OTRA VEZ</button>
-          </div>
-
           <div class="hecho" id="hecho" hidden>
             <p class="grande" id="hecho-t"></p>
             <p class="chico" id="hecho-s"></p>
@@ -533,9 +554,9 @@ p{margin:0}
 
   <div class="botonera" id="botonera">
     <button class="btn" id="girar" type="button">CONFIRMAR ASISTENCIA</button>
-    <button class="btn" id="compartir" type="button">COMPARTIR CARTA</button>
+    <button class="btn" id="compartir" type="button">DESCARGAR CARTA</button>
     <button class="btn" id="ver-col" type="button">VER COLECCION</button>
-    <button class="btn" id="ver-tru" type="button">TRUEQUES</button>
+    <button class="btn" id="ver-tru" type="button">INTERCAMBIAR</button>
     <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
   </div>
 
@@ -556,7 +577,7 @@ p{margin:0}
 <div class="col" id="tru" hidden>
   <div class="col-in" role="dialog" aria-label="Trueques">
     <div class="col-cab">
-      <p class="col-tit">TRUEQUES</p>
+      <p class="col-tit">INTERCAMBIAR</p>
       <p class="col-num" id="tru-num"></p>
       <button class="btn" id="tru-cerrar" type="button">CERRAR</button>
     </div>
@@ -644,7 +665,10 @@ function ponTitulo(el, nombre){
 }
 
 // Vuelca una carta del catalogo en la cara de delante.
-function pintaCarta(a, copias){
+// deColeccion cambia la esquina: recien salida del sobre interesa si es
+// NUEVA, pero una que abres de tu coleccion ya la tienes, y decirle NUEVA
+// seria mentira. Ahi lo util es cuantas llevas.
+function pintaCarta(a, copias, deColeccion){
   CARTA = a;
   var img = document.getElementById("arte");
   if(img){ img.src = a.img; img.alt = a.alt; }
@@ -652,7 +676,8 @@ function pintaCarta(a, copias){
   if(num) num.textContent = a.num;
   ponTitulo(document.getElementById("quien"), a.nombre);
   var cual = document.getElementById("cual");
-  if(cual) cual.textContent = copias > 1 ? "x" + copias : "NUEVA";
+  if(cual) cual.textContent = deColeccion ? "x" + copias
+                                          : copias > 1 ? "x" + copias : "NUEVA";
   var estrellas = document.getElementById("estrellas");
   if(estrellas){
     estrellas.innerHTML = dibujaEstrellas(a.rareza);
@@ -942,7 +967,7 @@ var pedirGato = null;
   var btn = document.getElementById("f-btn");
   var fila = document.getElementById("c-nombre");
   var quitar = document.getElementById("desconfirmar");
-  var enviando = false, retando = false;
+  var enviando = false;
 
   function decir(t, clase){
     estado.textContent = t || "";
@@ -972,7 +997,7 @@ var pedirGato = null;
 
   form.addEventListener("submit", function(ev){
     ev.preventDefault();
-    if(enviando || retando) return;
+    if(enviando) return;
     if(form.elements.nombre.value.trim().length < 2){
       fila.classList.add("mal");
       blip("error");
@@ -981,13 +1006,8 @@ var pedirGato = null;
     }
     fila.classList.remove("mal");
     decir("");
-    if(!gatoHecho && pedirGato){
-      retando = true;
-      form.hidden = true;
-      // El formulario no vuelve aqui: si el envio falla, lo reaparece falla().
-      pedirGato(function(){ retando = false; envia(); });
-      return;
-    }
+    // El gato ya se jugo en la puerta, antes de mandar el correo: aqui dentro
+    // estas identificado y volver a pedirlo seria pedirlo dos veces.
     envia();
   });
 
@@ -1059,8 +1079,13 @@ var pedirGato = null;
     rejilla.innerHTML = "";
     ARTES.forEach(function(a){
       var copias = tengo[a.num] || 0;
-      var caja = document.createElement("div");
+      // La que tienes es un boton que la abre entera; la que no, un hueco.
+      var caja = document.createElement(copias ? "button" : "div");
       caja.className = "mini-c " + (copias ? "tengo" : "falta");
+      if(copias){
+        caja.type = "button";
+        caja.addEventListener("click", function(){ abreDeColeccion(a, copias); });
+      }
 
       var vent = document.createElement("div");
       vent.className = "mini-v";
@@ -1089,6 +1114,15 @@ var pedirGato = null;
       rejilla.appendChild(caja);
     });
     cuenta.textContent = Object.keys(tengo).length + " / " + ARTES.length;
+  }
+
+  // Abrir una de la coleccion la deja igual que recien salida del sobre: la
+  // misma cara, y con eso el boton de descargar ya sabe cual es.
+  function abreDeColeccion(a, copias){
+    blip("moneda");
+    capa.hidden = true;
+    pintaCarta(a, copias, true);
+    document.body.classList.add("abriendo", "abierto");
   }
 
   boton.addEventListener("click", function(){
@@ -1684,12 +1718,29 @@ var arrancarMusica;
   var est = document.getElementById("e-estado");
   var btn = document.getElementById("e-btn");
 
-  form.addEventListener("submit", async function(ev){
+  var pidiendo = false;
+
+  form.addEventListener("submit", function(ev){
     ev.preventDefault();
+    if(pidiendo) return;
     var nombre = document.getElementById("e-nombre").value.trim();
     var correo = document.getElementById("e-correo").value.trim();
     if(nombre.length < 2){ est.textContent = "Pon tu nombre, aunque sea el apodo."; return; }
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)){ est.textContent = "Ese correo no se ve bien."; return; }
+    est.textContent = "";
+    // El gato va aqui, antes de que salga ningun correo: es la puerta de la
+    // casa. Dentro ya estas identificado y no hay nada mas que comprobar.
+    if(!gatoHecho && pedirGato){
+      pidiendo = true;
+      form.hidden = true;
+      pedirGato(function(){ pidiendo = false; manda(nombre, correo); });
+      return;
+    }
+    manda(nombre, correo);
+  });
+
+  async function manda(nombre, correo){
+    form.hidden = false;
     btn.disabled = true;
     est.textContent = "Mandando...";
     try{
@@ -1710,7 +1761,7 @@ var arrancarMusica;
       est.textContent = "Sin conexion. Intenta de nuevo.";
       btn.disabled = false;
     }
-  });
+  }
 
   var salir = document.getElementById("salir");
   salir.addEventListener("click", async function(){
