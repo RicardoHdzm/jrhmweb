@@ -249,12 +249,30 @@ vale(r.datos.noVan === 1 && r.datos.sinResponder === 0, "y los totales de los de
 vale(!JSON.stringify(r.datos).includes("@"), "la lista no enseña el correo de nadie");
 vale(!JSON.stringify(r.datos).includes("rsvp_en"), "ni cuándo confirmó cada quien");
 
+// Los sobres de cada quien. Lia abre el suyo y los otros dos no, así que la
+// lista tiene que enseñar un 1 y dos ceros: el cero se manda igual, no se omite,
+// porque en la página es información y no un hueco.
+vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
+r = await sinSesion("asistentes");
+const sobresDe = {};
+for (const u of [...r.datos.asistentes, ...r.datos.noPueden, ...r.datos.pendientes]) {
+  sobresDe[u.nombre] = u.sobres;
+}
+vale(sobresDe["Lia"] === 1, "quien abrió uno sale con 1 (salió " + sobresDe["Lia"] + ")");
+vale(sobresDe["Max"] === 0, "y quien no abrió ninguno sale con 0, no en blanco");
+vale(sobresDe["Nel"] === 0, "los que no pueden venir también traen su cuenta");
+vale(r.datos.sobres === 1, "y el total de arriba cuadra con la suma de las filas");
+
 r = await lia("rsvp", { quitar: true });
 vale(r.status === 200 && r.datos.rsvp === null, "Lia se desconfirma");
 vale((await lia("yo")).datos.rsvp === null, "y queda otra vez sin responder");
 r = await sinSesion("asistentes");
 vale(r.datos.asistentes.length === 1, "ya no sale en la lista");
 vale(r.datos.sinResponder === 1, "y vuelve a contar como sin responder");
+// Al pasar a sin responder se lleva su sobre: la cuenta es de lo que ha jugado,
+// no de lo que ha contestado.
+vale(r.datos.pendientes[0] && r.datos.pendientes[0].sobres === 1,
+  "y conserva su sobre al cambiar de lista");
 
 r = await lia("rsvp", { nombre: "Lia la de Culiacan", asiste: true, acomp: 0 });
 vale(r.datos.nombre === "Lia la de Culiacan", "al confirmar se puede cambiar el nombre");
