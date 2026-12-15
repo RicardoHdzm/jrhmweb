@@ -175,6 +175,19 @@ p{margin:0}
 .abierto .cartel{opacity:1;transform:none;pointer-events:auto}
 
 .tilt{transform-style:preserve-3d;transition:transform .3s ease-out}
+/* Para que la carta se deje mover con el dedo. Sin esto el navegador se queda
+   el gesto para desplazar la pagina y manda pointercancel al primer pixel: la
+   inclinacion se apaga antes de empezar a verse.
+   Va solo de este lado. Al voltearla, el dorso lleva el formulario de
+   asistencia y tiene que poder desplazarse, escribirse y seleccionarse como
+   cualquier otro. Y de paso, arrastrar el dedo sobre la ilustracion deja de
+   sacar el menu de guardar imagen. */
+body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
+  -webkit-user-select:none;user-select:none}
+/* Con el dedo encima la carta va pegada a el: el suavizado que al raton le
+   sienta bien, aqui se siente como retraso. Al soltar vuelve la transicion y
+   el regreso al centro se ve. */
+.tilt.dedo{transition:none}
 /* El tercer limite evita que una carta mas grande se salga en pantallas
    bajas: ata el ancho a la altura que queda libre bajo los botones.
    --u es la unidad de la carta: todo lo de dentro se mide en multiplos de
@@ -918,7 +931,13 @@ function cierraSobre(){
   var escena = document.getElementById("escena");
   if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
 
+  // Con el dedo, la carta solo se mueve si el gesto empezo encima de ella: la
+  // botonera vive dentro de la escena, y sin esto arrastrar el dedo sobre los
+  // botones la movia tambien.
+  var dedoEncima = false;
+
   function mueve(ev){
+    if(ev.pointerType !== "mouse" && !dedoEncima) return;
     var r = tilt.getBoundingClientRect();
     if(!r.width) return;
     var x = (ev.clientX - r.left) / r.width;
@@ -934,10 +953,31 @@ function cierraSobre(){
     }
   }
   function suelta(){
+    dedoEncima = false;
     tilt.classList.remove("viva");
+    // Primero la clase y despues la transformacion: asi el navegador ya tiene
+    // la transicion de vuelta cuando la carta se endereza, y el regreso al
+    // centro se ve en lugar de dar un salto.
+    tilt.classList.remove("dedo");
     tilt.style.transform = "";
   }
+
+  // El raton solo tiene que pasar por encima. El dedo no pasa por encima de
+  // nada: solo deja rastro mientras toca, asi que la carta lo sigue mientras
+  // este apoyado y se endereza al levantarlo. No hace falta capturar el
+  // puntero: en tactil el navegador ya lo amarra solo al elemento donde empezo
+  // el toque, asi que aunque el dedo se salga de la carta los eventos siguen
+  // llegando hasta aqui.
+  function apoya(ev){
+    if(ev.pointerType === "mouse") return;
+    dedoEncima = true;
+    tilt.classList.add("dedo");
+    mueve(ev);                        // reacciona al tocar, sin esperar a que se mueva
+  }
+
+  tilt.addEventListener("pointerdown", apoya);
   escena.addEventListener("pointermove", mueve);
+  escena.addEventListener("pointerup", suelta);
   escena.addEventListener("pointerleave", suelta);
   escena.addEventListener("pointercancel", suelta);
 })();
