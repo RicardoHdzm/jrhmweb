@@ -231,6 +231,13 @@ vale(cat.length === 31, "son 31 cartas");
 // importa es que toda carta tenga peso y que el total cuadre con la suma, que
 // es de lo que sortea() reparte.
 vale(cat.every((c) => c.rareza >= 1 && c.rareza <= 5), "toda rareza esta entre 1 y 5");
+
+// Los titulos se pintan en mayusculas, y Press Start 2P dibuja las mayusculas
+// acentuadas como minusculas: una ENE con tilde saldria como una ene suelta.
+// Asi que ningun nombre puede llevar acento, ni siquiera en minuscula.
+const conAcento = cat.filter((c) => /[\u00C0-\u024F]/.test(c.nombre));
+vale(conAcento.length === 0,
+  "ningun nombre lleva acento" + (conAcento.length ? ": " + conAcento.map((c) => c.nombre).join(", ") : ""));
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
 vale(pesos.reduce((a, b) => a + b, 0) === 94,

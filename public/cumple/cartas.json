@@ -45,7 +45,7 @@
     },
     {
       "num": "355",
-      "nombre": "Corona Extra",
+      "nombre": "Altatiza",
       "rareza": 2,
       "img": "img/altata.jpeg",
       "alt": "Rick en una tumbona de playa con una cerveza con limon"
@@ -129,7 +129,7 @@
     },
     {
       "num": "100",
-      "nombre": "Eric Johnson - Cliffs Of Dover",
+      "nombre": "Heroe de la Guitarra",
       "rareza": 3,
       "img": "img/rick9.jpeg",
       "alt": "Rick tocando un videojuego con la guitarra de plastico"
@@ -157,7 +157,7 @@
     },
     {
       "num": "011",
-      "nombre": "Coronel",
+      "nombre": "El Coronel",
       "rareza": 3,
       "img": "img/kfc.jpeg",
       "alt": "Rick comiendo pollo frito en un restaurante"
