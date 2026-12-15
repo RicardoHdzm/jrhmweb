@@ -485,20 +485,27 @@ async function confirma(request, env) {
 // tiene la liga, la ve. Salen nombres y nada mas — ni correos, ni cuando
 // confirmo, ni quien dijo que no.
 async function asistentes(request, env) {
+  // Cuantos sobres lleva abiertos cada quien. Va de subconsulta y no de JOIN
+  // con GROUP BY porque el orden de cada lista es el que manda en como se
+  // pinta, y agrupar lo revuelve. Sale en las tres: abrir sobres no depende de
+  // haber confirmado, asi que quien dijo que no y quien no ha contestado
+  // tambien estan jugando.
+  const SOBRES = '(SELECT COUNT(*) FROM sobres s WHERE s.usuario = u.id) AS sobres';
+
   const { results } = await env.CUMPLE_DB.prepare(
-    `SELECT nombre, acomp FROM usuarios
-      WHERE asiste = 1
-      ORDER BY rsvp_en`
+    `SELECT u.nombre, u.acomp, ${SOBRES} FROM usuarios u
+      WHERE u.asiste = 1
+      ORDER BY u.rsvp_en`
   ).all();
 
   // Los que avisaron que no, por orden de aviso.
   const noPueden = await env.CUMPLE_DB.prepare(
-    'SELECT nombre FROM usuarios WHERE asiste = 0 ORDER BY rsvp_en'
+    `SELECT u.nombre, ${SOBRES} FROM usuarios u WHERE u.asiste = 0 ORDER BY u.rsvp_en`
   ).all();
 
   // Y los que no han dicho nada, por orden de alta.
   const pendientes = await env.CUMPLE_DB.prepare(
-    'SELECT nombre FROM usuarios WHERE asiste IS NULL ORDER BY alta'
+    `SELECT u.nombre, ${SOBRES} FROM usuarios u WHERE u.asiste IS NULL ORDER BY u.alta`
   ).all();
 
   // Cuantos sobres se han abierto entre todos. Un renglon por sobre.
@@ -507,7 +514,8 @@ async function asistentes(request, env) {
   ).first();
 
   // Sigue sin salir de aqui el correo de nadie, ni cuando respondio cada
-  // quien: solo nombres, y los nombres los escribio su dueño.
+  // quien. Lo que sale: nombre, acompañantes y sobres abiertos. Los nombres
+  // los escribio su dueño, asi que en la pagina van con textContent.
   return json({
     asistentes: results,
     noPueden: noPueden.results,
