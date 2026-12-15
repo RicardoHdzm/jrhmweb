@@ -124,8 +124,14 @@ p{margin:0}
   background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.5) 46%,transparent 60%);
   background-size:260% 100%;animation:foil 3.4s linear infinite}
 @keyframes foil{to{background-position:-260% 0}}
-.marca{position:relative;font-size:clamp(14px,4.8vw,21px);color:var(--hot);letter-spacing:.03em;
-  line-height:1.7;text-align:center;text-shadow:0 0 12px rgba(255,255,255,.5)}
+/* El rotulo del sobre va apilado en tres, no en dos como el de la portada:
+   aqui solo hay 198px utiles en un telefono de 320, y "TRADING CARD GAME"
+   entero caeria a 10px, mas chico que el "Serie 31" de debajo. Partido asi la
+   linea larga son 9 caracteres y cabe a 19px.
+   El corte evita "RICK'S TRADING" en una linea, que es lo que se leia como el
+   nombre de un negocio; "TRADING" sola no dice nada que no sea. */
+.marca{position:relative;font-size:clamp(13px,6vw,26px);color:var(--hot);letter-spacing:.03em;
+  line-height:1.45;text-align:center;text-shadow:0 0 12px rgba(255,255,255,.5)}
 .serie{position:relative;font-size:9px;color:var(--ink);letter-spacing:.12em;text-align:center;
   line-height:2.1}
 .cuantas{position:relative;font-size:8.5px;letter-spacing:.12em;color:#070707;background:var(--hot);
@@ -453,7 +459,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
         <span class="sello">
           <svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#e5"/></svg>
         </span>
-        <span class="marca">Cumpleaños<br>Rick</span>
+        <span class="marca">RICK'S<br>TRADING<br>CARD GAME</span>
         <span class="raya"></span>
         <span class="serie">Serie 31<br>Edicion limitada</span>
         <span class="cuantas">Incluye 1 Carta</span>
