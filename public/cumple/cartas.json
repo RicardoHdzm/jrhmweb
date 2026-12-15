@@ -73,7 +73,7 @@
     },
     {
       "num": "011",
-      "nombre": "Bon Voyage",
+      "nombre": "Modo Avion",
       "rareza": 2,
       "img": "img/avion.webp",
       "alt": "Rick jugando en una consola portatil en el avion"
@@ -108,7 +108,7 @@
     },
     {
       "num": "016",
-      "nombre": "Heroe de la Guitarra",
+      "nombre": "Fuego y Llamas",
       "rareza": 3,
       "img": "img/rick9.webp",
       "alt": "Rick tocando un videojuego con la guitarra de plastico"
@@ -178,7 +178,7 @@
     },
     {
       "num": "026",
-      "nombre": "Pop",
+      "nombre": "Coleccionista",
       "rareza": 4,
       "img": "img/rick15.webp",
       "alt": "Rick convertido en figura de coleccion dentro de su caja"
