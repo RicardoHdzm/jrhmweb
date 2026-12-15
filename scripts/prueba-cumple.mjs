@@ -138,6 +138,44 @@ console.log("\n--- el tope del 24 ---");
 sql("UPDATE usuarios SET alta = 9999 WHERE correo = 'zoe@ejemplo.test'");
 vale((await zoe("sobre", {})).status === 409, "pasado el tope ya no hay sobres");
 
+console.log("\n--- el acelerón del 23 ---");
+// Ese día los sobres caen cada dos horas en vez de cada cuatro. Se comprueba
+// por la puerta de enfrente, moviéndole el alta y preguntando qué le queda: así
+// se mide el reloj que de verdad contesta, no una copia de la fórmula.
+//
+// Lo que se coloca es la ranura que gastaría AHORA, que es el alta más lo que
+// lleva abierto; por eso hay que descontarle los sobres que ya sacó, o todo
+// sale corrido por uno.
+const R23 = Date.UTC(2026, 11, 23, 9, 0, 0);   // 23 dic, 02:00 en Culiacán: el corte
+const DOS_H = 2 * 60 * 60 * 1000;
+const yaAbrio = sql(`SELECT COUNT(*) AS n FROM sobres
+  WHERE usuario = (SELECT id FROM usuarios WHERE correo = 'zoe@ejemplo.test')`)[0].n;
+async function enRanura(n) {
+  sql("UPDATE usuarios SET alta = " + (n - yaAbrio) + " WHERE correo = 'zoe@ejemplo.test'");
+  return (await zoe("yo")).datos;
+}
+
+let e = await enRanura(132);
+vale(e.quedan === 11, "desde la primera ranura del 23 quedan 11 sobres, no 6 (quedan " + e.quedan + ")");
+vale(e.proxima === R23, "y esa primera empieza a las 02:00 del 23, donde cae el corte");
+
+e = await enRanura(131);
+vale(e.quedan === 12, "la de las 22:00 del 22, la última de a cuatro horas, suma 12 (suma " + e.quedan + ")");
+
+// Las horas del tramo rápido caen donde deben.
+vale((await enRanura(140)).proxima === R23 + 8 * DOS_H, "la ranura 140 empieza a las 18:00 del 23");
+vale((await enRanura(142)).proxima === R23 + 10 * DOS_H,
+  "y la última, la 142, a las 22:00 del 23: la hora de cierre de siempre");
+vale((await enRanura(143)).quedan === 0, "pasada la 142 ya no queda ninguno");
+vale((await zoe("sobre", {})).status === 409, "y pedir uno devuelve 409");
+
+// Y lo que no se puede romper: las ranuras de antes del corte conservan su hora,
+// porque el alta de cada invitado está guardada como uno de esos números y si se
+// movieran le cambiaría el pasado a todo el mundo.
+const ORIGEN_RANURAS = Date.UTC(2026, 11, 1, 9, 0, 0);
+vale((await enRanura(101)).proxima === ORIGEN_RANURAS + 101 * 4 * 60 * 60 * 1000,
+  "la 101 sigue empezando donde siempre, cada cuatro horas desde el origen");
+
 console.log("\n--- trueques ---");
 for (const t of TABLAS) sql(`DELETE FROM ${t}`);
 const uno = await entra("uno@ejemplo.test", "Ana", 0);

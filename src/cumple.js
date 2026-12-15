@@ -28,7 +28,8 @@ const POR_NUM = new Map(CARTAS.map((c) => [c.num, c]));
 // que Culiacan es UTC-7 todo el año y basta con una constante.
 const RANURA = 4 * 60 * 60 * 1000;
 
-// Las ranuras caen a las 02, 06, 10, 14, 18 y 22 de Culiacan. El origen se pone
+// Las ranuras caen a las 02, 06, 10, 14, 18 y 22 de Culiacan, salvo el 23, que
+// va al doble y las reparte cada dos horas. El origen se pone
 // antes de que exista el primer invitado para que ningun indice salga negativo;
 // da igual lo lejos que este, porque los sobres se cuentan desde el alta de
 // cada quien, no desde aqui.
@@ -38,15 +39,37 @@ const ORIGEN = Date.UTC(2026, 11, 1, 9, 0, 0);   // 1 dic, 02:00 en Culiacan
 // del 23, la noche de la fiesta.
 const FIN = Date.UTC(2026, 11, 24, 7, 0, 0);     // 24 dic, 00:00 en Culiacan
 
-const RANURA_TOPE = Math.ceil((FIN - ORIGEN) / RANURA) - 1;
+// El dia de la fiesta los sobres caen al doble de rapido: cada dos horas en vez
+// de cada cuatro, para que la gente llegue al Country Club con cartas recien
+// abiertas y ganas de cambiarlas en persona.
+//
+// El corte se escribe como numero de ranura y no como fecha suelta a proposito.
+// La 132 es justo la primera del 23 con el ritmo de siempre (ORIGEN + 132 * 4h
+// = 23 dic, 02:00), asi que todas las de antes conservan el numero que ya
+// tenian. Eso es lo que no se puede romper: en la base, el alta de cada
+// invitado esta guardada como un numero de ranura, y si la numeracion de atras
+// se moviera, a cada quien le cambiaria el pasado y le saldrian sobres de mas
+// o de menos.
+const RANURA_FIESTA = 2 * 60 * 60 * 1000;
+const CORTE = 132;
+const CORTE_EN = ORIGEN + CORTE * RANURA;        // 23 dic, 02:00 en Culiacan
 
 function ranuraDe(t) {
-  return Math.floor((t - ORIGEN) / RANURA);
+  if (t < CORTE_EN) return Math.floor((t - ORIGEN) / RANURA);
+  return CORTE + Math.floor((t - CORTE_EN) / RANURA_FIESTA);
 }
 
 function empiezaRanura(r) {
-  return ORIGEN + r * RANURA;
+  if (r < CORTE) return ORIGEN + r * RANURA;
+  return CORTE_EN + (r - CORTE) * RANURA_FIESTA;
 }
+
+// La ultima que alcanza a empezar antes del cierre. Se le pregunta al propio
+// reloj en vez de dividir el tramo, porque con dos ritmos la division ya no
+// vale; asi el tope se recalcula solo si se mueve el corte. Son 142: las 22:00
+// del 23, la misma hora de cierre de siempre, solo que con once sobres ese dia
+// en lugar de seis.
+const RANURA_TOPE = ranuraDe(FIN - 1);
 
 // Cuantos sobres tiene pendientes y cuando le toca el siguiente.
 //
@@ -723,4 +746,4 @@ export async function atiende(request, env, ruta) {
 }
 
 // Para las pruebas de scripts/.
-export const _pruebas = { estadoSobres, ranuraDe, RANURA_TOPE, ORIGEN, RANURA, FIN, CARTAS, PESO_TOTAL, sortea };
+export const _pruebas = { estadoSobres, ranuraDe, empiezaRanura, RANURA_TOPE, ORIGEN, RANURA, RANURA_FIESTA, CORTE, CORTE_EN, FIN, CARTAS, PESO_TOTAL, sortea };
