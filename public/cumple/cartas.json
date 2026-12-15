@@ -122,7 +122,7 @@
     },
     {
       "num": "018",
-      "nombre": "Karaoke",
+      "nombre": "FUHRER",
       "rareza": 3,
       "img": "img/karoke.jpeg",
       "alt": "Rick cantando con microfono en un bar de karaoke"
@@ -142,14 +142,14 @@
       "alt": "Rick con cara de sueño frente a la computadora de madrugada, con el perro dormido a su lado"
     },
     {
-      "num": "021",
+      "num": "022",
       "nombre": "Ravenclaw",
       "rareza": 4,
       "img": "img/ravenclaw.jpeg",
       "alt": "Rick en escuela magica"
     },
     {
-      "num": "022",
+      "num": "021",
       "nombre": "Caimanes",
       "rareza": 4,
       "img": "img/rick2.jpeg",
