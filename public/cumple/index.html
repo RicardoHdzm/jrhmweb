@@ -686,6 +686,9 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
         salga. Una de cinco estrellas aparece una vez cada diecinueve sobres.</li>
       <li><b>Las repetidas.</b> No sobran: se cambian con los demas invitados
         desde INTERCAMBIAR.</li>
+      <li id="regla-kit" hidden><b>El kit.</b> A una semana del evento todos
+        recibieron cinco sobres de golpe, y quien entra ahora arranca con
+        ellos.</li>
       <li><b>El final.</b> El 23, dia del evento, caen cada dos horas. El
         ultimo, a las 22:00.</li>
     </ol>
@@ -1568,6 +1571,7 @@ function guardaSesion(d){
   if(d && typeof d.listos === "number") SESION.listos = d.listos;
   if(d && "proxima" in d) SESION.proxima = d.proxima;
   if(d && typeof d.cerrado === "boolean") SESION.cerrado = d.cerrado;
+  if(d && typeof d.kit === "number") SESION.kit = d.kit;
   if(d && d.yo) SESION.yo = d.yo;
   if(d && typeof d.total === "number") SESION.total = d.total;
   if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
@@ -1692,6 +1696,11 @@ function aplicaEstado(d){
   pintaBarra();
   if(!SESION.dentro) return;
   abriendoSobre = false;
+  // La regla del kit solo se cuenta cuando ya esta dando sobres. Lo decide el
+  // servidor y no el reloj del telefono, que es el mismo criterio que para
+  // todo lo demas aqui.
+  var reglaKit = document.getElementById("regla-kit");
+  if(reglaKit) reglaKit.hidden = !(SESION.kit > 0);
   // Si no hay sobre que abrir pero ya sacaste alguna, se enseña la ultima en
   // vez de un sobre apagado con una carta en blanco detras. Sin animacion de
   // rasgado: esa es para cuando lo abres tu.

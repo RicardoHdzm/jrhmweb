@@ -71,6 +71,21 @@ function empiezaRanura(r) {
 // en lugar de seis.
 const RANURA_TOPE = ranuraDe(FIN - 1);
 
+// El kit de bienvenida. A una semana del evento todo el mundo recibe cinco
+// sobres de golpe: quien ya estaba registrado los suma a lo que llevara, y
+// quien entre desde entonces arranca con ellos en vez de con uno solo.
+//
+// Por que hacia falta: los sobres se cuentan desde el alta, asi que quien
+// llegaba tarde apenas alcanzaba a abrir unos pocos. Con los pesos de hoy,
+// quien entrara el dia de la fiesta tenia mas de un 50% de acabar sin ver
+// nunca una carta de cinco estrellas, sin enterarse de que existian.
+//
+// Va como constante y no como columna en la base porque lo reciben todos por
+// igual: no hay nada que guardar por usuario, y nada que migrar. La fecha
+// hace que entre solo, sin tener que tocar nada ese dia.
+const KIT = 5;
+const KIT_DESDE = Date.UTC(2026, 11, 16, 9, 0, 0);  // 16 dic, 02:00 en Culiacan
+
 // Cuantos sobres tiene pendientes y cuando le toca el siguiente.
 //
 // El sobre numero N que abre alguien gasta la ranura (alta + N - 1). O sea que
@@ -78,12 +93,18 @@ const RANURA_TOPE = ranuraDe(FIN - 1);
 // despertar, y no gana el que madruga.
 function estadoSobres(alta, abiertos, ahora) {
   const actual = Math.min(ranuraDe(ahora), RANURA_TOPE);
-  const siguiente = alta + abiertos;              // la ranura que gastaria ahora
+  // El kit resta ranuras: adelanta a todo el mundo cinco posiciones, asi que
+  // cuentan como ya ganadas. No toca la ranura con la que se guarda el sobre
+  // (esa sigue siendo alta + abiertos), solo cuantos se pueden abrir ya.
+  const kit = ahora >= KIT_DESDE ? KIT : 0;
+  const siguiente = alta + abiertos - kit;        // la ranura que gastaria ahora
   const listos = Math.max(0, actual - siguiente + 1);
   const quedan = Math.max(0, RANURA_TOPE - siguiente + 1);
   return {
     listos,
     quedan,
+    // Para que la pagina pueda contar la regla del kit solo cuando ya aplica.
+    kit,
     // Cuando se enciende el proximo, si es que falta alguno por llegar.
     proxima: listos > 0 || siguiente > RANURA_TOPE ? null : empiezaRanura(siguiente),
     cerrado: siguiente > RANURA_TOPE,

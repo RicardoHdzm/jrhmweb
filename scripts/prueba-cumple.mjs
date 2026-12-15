@@ -414,6 +414,43 @@ vale(sinMarcar.length === 0,
 const desfasadas = cat.filter((c) => c.img !== marcaEsperada(c.img));
 vale(desfasadas.length === 0,
   `ninguna marca se quedo vieja${desfasadas.length ? ": " + desfasadas.map((c) => c.num + " (" + c.nombre + ")").join(", ") + " -- corre: node scripts/versiona-imagenes.mjs" : ""}`);
+
+// El kit de bienvenida tiene fecha, asi que no se puede comprobar con el reloj
+// de hoy: se recorta el calculo de sobres del propio worker y se le pregunta
+// con dos relojes, uno antes del dia y otro despues. Se recorta en vez de
+// importar porque src/cumple.js es un modulo de Worker y traerlo entero aqui
+// arrastraria el fetch y los bindings.
+//
+// Lo que se vigila es que antes no de nada y que despues de exactamente cinco
+// sobres mas. Ni cuatro ni seis: un kit que da de mas se come el calendario.
+const fuente = readFileSync(join(RAIZ, "src/cumple.js"), "utf8").split("\r\n").join("\n");
+const desde = fuente.indexOf("const RANURA = ");
+const hasta = fuente.indexOf("\n}", fuente.indexOf("function estadoSobres")) + 2;
+vale(desde >= 0 && hasta > 2, "se pudo recortar el calculo de sobres del worker");
+const reloj = new Function(
+  fuente.slice(desde, hasta) +
+  "\nreturn { estadoSobres, ranuraDe, RANURA_TOPE, KIT, KIT_DESDE };")();
+
+vale(reloj.KIT === 5, `el kit son cinco sobres (son ${reloj.KIT})`);
+const antesDelKit = reloj.KIT_DESDE - 3600e3;
+const yaConKit = reloj.KIT_DESDE + 3600e3;
+vale(reloj.estadoSobres(0, 0, antesDelKit).kit === 0, "antes de su dia el kit no reparte nada");
+vale(reloj.estadoSobres(0, 0, yaConKit).kit === reloj.KIT, "desde su dia el kit reparte");
+
+// Cinco exactos: se compara contra la cuenta de siempre al MISMO reloj, para
+// que la diferencia no se mezcle con las ranuras que pasan entre dos relojes.
+const abiertos = 10;
+const actualKit = Math.min(reloj.ranuraDe(yaConKit), reloj.RANURA_TOPE);
+const sinKit = Math.max(0, actualKit - abiertos + 1);
+const conKit = reloj.estadoSobres(0, abiertos, yaConKit).listos;
+vale(conKit === sinKit + reloj.KIT,
+  `desde su dia hay exactamente cinco sobres mas (${sinKit} -> ${conKit})`);
+
+// Y que el kit no regale ranuras infinitas: el total tambien sube cinco y no mas.
+const quedanConKit = reloj.estadoSobres(0, 0, yaConKit).quedan;
+vale(quedanConKit === reloj.RANURA_TOPE + 1 + reloj.KIT,
+  `el total de sobres sube cinco y para ahi (${quedanConKit})`);
+
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
 vale(pesos.reduce((a, b) => a + b, 0) === 96,
