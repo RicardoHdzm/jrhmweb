@@ -305,15 +305,39 @@ const muyLargos = cat.filter((c) => c.nombre.length > 29);
 vale(muyLargos.length === 0,
   `ningun nombre se parte en dos renglones${muyLargos.length ? ": " + muyLargos.map((c) => c.nombre).join(", ") : ""}`);
 
-// La misma trampa de la fuente, pero en los rotulos fijos de la carta: una
-// etiqueta como RAZON no puede llevar tilde o la O saldria en minuscula. Se
-// comprueba sobre el HTML porque esos textos no estan en el catalogo.
+// La misma trampa de la fuente, pero en toda la pagina y no solo en las
+// cartas: Press Start 2P dibuja las MAYUSCULAS acentuadas como minusculas, asi
+// que RAZON con tilde salia RAZoN y MI CUMPLEAÑOS salia MI CUMPLEAñOS. Las
+// minusculas acentuadas se pintan bien, por eso "Mi cumpleaños 31" dentro de
+// la carta no tiene ningun problema: lo que se vigila es solo la mayuscula.
+//
+// Se miran los textos y no el HTML crudo: se quitan script, style y
+// comentarios, y luego las etiquetas, para quedarse con lo que se pinta. Los
+// atributos quedan fuera a proposito, porque un alt o un aria-label no se
+// dibujan con esta fuente.
+//
+// Se comprueba aqui y no en el navegador porque es una regla sobre el texto,
+// no sobre como se maqueta. El CSS no pasa nada a mayusculas por su cuenta
+// (no hay text-transform en ningun sitio) y los nombres de carta los sube
+// enMayusculas() en el JS, que ya tienen su propia prueba.
 const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
-const rotulos = [...pagina.matchAll(/<p class="k"><i><\/i>([^<]*)<\/p>/g)].map((m) => m[1]);
-vale(rotulos.length > 0, "se encontraron los rotulos de la carta");
-const rotuloMalo = rotulos.filter((r) => /[\u00C0-\u024F]/.test(r));
-vale(rotuloMalo.length === 0,
-  `ningun rotulo de la carta lleva acento${rotuloMalo.length ? ": " + rotuloMalo.join(", ") : ""}`);
+const MAYUSCULA_ACENTUADA = /[\u00C0-\u00DE]/;
+const soloTexto = (s) =>
+  s.replace(/<script[\s\S]*?<\/script>/g, " ")
+   .replace(/<style[\s\S]*?<\/style>/g, " ")
+   .replace(/<!--[\s\S]*?-->/g, " ")
+   .replace(/<[^>]*>/g, " ");
+const texto = soloTexto(pagina);
+vale(texto.includes("CUMPLE"), "se pudo leer el texto de la pagina");
+const conMayusculaAcentuada = texto
+  .split("\n")
+  .map((linea, i) => [i + 1, linea.trim()])
+  .filter(([, linea]) => MAYUSCULA_ACENTUADA.test(linea));
+vale(conMayusculaAcentuada.length === 0,
+  `ninguna mayuscula acentuada en la pagina${
+    conMayusculaAcentuada.length
+      ? ": " + conMayusculaAcentuada.map(([n, l]) => "linea " + n + " -> " + l.slice(0, 60)).join(" | ")
+      : ""}`);
 
 // Una etiqueta a medio escribir, como el <div cla que quedo de una edicion a
 // mano, el navegador se la traga junto a la siguiente y la carta sigue
