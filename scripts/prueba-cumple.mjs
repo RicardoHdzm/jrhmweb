@@ -374,6 +374,28 @@ vale(malas.length === 0,
 const rotas = pagina.match(/<[a-zA-Z][^<>]*</g) || [];
 vale(rotas.length === 0,
   `ninguna etiqueta quedo a medio escribir${rotas.length ? ": " + rotas.map((s) => s.replace(/\s+/g, " ")).join(", ") : ""}`);
+
+// El sobre se abre con una bandera que impide pedir dos a la vez. Esa bandera
+// se ponia en true al empezar y se soltaba a mano en cada salida: en los dos
+// caminos de error si, y en el bueno no. Resultado: con varios sobres
+// acumulados el primero abria y los demas no, porque todo clic posterior
+// moria en la primera linea del handler. Habia que recargar la pagina, que es
+// lo unico que volvia a ponerla en false. Reproducido con tres sobres antes de
+// tocar nada, y con los tres abriendo seguidos despues.
+//
+// Se vigila que se suelte en un finally, que es lo que quita la clase entera
+// de fallo: ninguna salida puede olvidarla, ni las que alguien añada manana.
+const sueltaEnFinally = /finally\s*\{[^{}]*abriendoSobre\s*=\s*false/.test(pagina);
+vale(sueltaEnFinally, "la bandera del sobre se suelta en un finally");
+const ponenTrue = (pagina.match(/abriendoSobre\s*=\s*true/g) || []).length;
+vale(ponenTrue === 1, `solo un sitio pone la bandera del sobre en true (hay ${ponenTrue})`);
+
+// Y como la bandera ya no se queda puesta, lo que impide abrir dos de un doble
+// toque pasa a ser el CSS: durante los 430ms del rasgado el sobre sigue en
+// pantalla y .abierto todavia no ha entrado. Sin esta regla, dos toques
+// seguidos abririan dos sobres y la primera carta se perderia sin verse.
+const tapaAlRasgar = /\.abriendo\s+\.sobre\s*\{[^}]*pointer-events\s*:\s*none/.test(estilos);
+vale(tapaAlRasgar, "el sobre no se deja pulsar mientras se rasga");
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
 vale(pesos.reduce((a, b) => a + b, 0) === 96,

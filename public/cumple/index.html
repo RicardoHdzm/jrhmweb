@@ -166,6 +166,12 @@ p{margin:0}
   56% 6%, 63% 1%, 70% 5%, 77% 1%, 84% 6%, 91% 1%, 100% 4%,
   100% 100%, 0 100%)}
 .abriendo .pide{opacity:0;transition:opacity .2s}
+/* Mientras se rasga, el sobre ya no se deja pulsar. Son los 430ms en que sigue
+   en pantalla y .abierto todavia no ha entrado. Hasta ahora lo tapaba sin
+   querer la bandera de abriendoSobre, que se quedaba puesta; ahora que se
+   suelta sola hace falta decirlo aqui, o dos toques seguidos abririan dos
+   sobres y la primera carta se perderia sin verse. */
+.abriendo .sobre{pointer-events:none}
 .abierto .sobre{opacity:0;transform:translateY(70px) scale(.8);pointer-events:none}
 
 /* ---------------- la carta ---------------- */
@@ -954,7 +960,6 @@ function cierraSobre(){
       var r = await fetch("/api/cumple/sobre", { method: "POST" });
       var d = await r.json();
       if(!r.ok){
-        abriendoSobre = false;
         aplicaEstado(await pideYo());
         avisa(d.error || "No se pudo abrir el sobre.");
         return;
@@ -965,8 +970,15 @@ function cierraSobre(){
       pintaBarra();
       pintaSobre();
     }catch(err){
-      abriendoSobre = false;
       avisa("Sin conexion. Intenta de nuevo.");
+    }finally{
+      // La bandera se suelta aqui y en ningun otro sitio del handler. Antes se
+      // soltaba a mano en los dos caminos de error y se olvidaba en el bueno:
+      // con varios sobres acumulados, el primero abria y a partir de ahi todo
+      // clic moria en la primera linea de esta funcion. La unica salida era
+      // recargar, que es lo que la vuelve a poner en false desde aplicaEstado.
+      // En un finally no hay camino que pueda olvidarla.
+      abriendoSobre = false;
     }
   });
 })();
