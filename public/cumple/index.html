@@ -750,6 +750,12 @@ function ponTitulo(el, nombre){
   var largo = 0;
   for(var j = 0; j < lineas.length; j++) largo = Math.max(largo, lineas[j].length);
   var u = largo <= 9 ? 4.3 : largo <= 15 ? 3.5 : 2.9;
+  // El cuerpo mayor es para una sola linea. Un nombre que se parte en dos
+  // cortas, como "Heroe del" y "tiempo", caia en ese tramo por la linea mas
+  // larga y se llevaba dos renglones del tamaño mas grande: el encabezado
+  // crecia tanto que en una pantalla corta la carta se salia por abajo y se
+  // comia su propio pie. Dos lineas nunca pasan de 3.5.
+  if(lineas.length > 1 && u > 3.5) u = 3.5;
   el.style.fontSize = "calc(" + u + " * var(--u))";
 }
 
