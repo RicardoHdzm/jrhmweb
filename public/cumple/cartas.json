@@ -44,7 +44,7 @@
       "alt": "Rick con gorra y sudadera de los Bulls, hundido en el sofa viendo perder a su equipo en la tele"
     },
     {
-      "num": "007",
+      "num": "012",
       "nombre": "Hotdog de Costco",
       "rareza": 2,
       "img": "img/costco.jpeg",
@@ -65,7 +65,7 @@
       "alt": "Rick con gorra y sudadera de los Raiders, hundido en el sofa viendo perder a su equipo en la tele"
     },
     {
-      "num": "010",
+      "num": "013",
       "nombre": "Rickstar",
       "rareza": 2,
       "img": "img/vlog.jpeg",
@@ -79,14 +79,14 @@
       "alt": "Rick jugando en una consola portatil en el avion"
     },
     {
-      "num": "012",
+      "num": "007",
       "nombre": "Real Madrid",
       "rareza": 2,
       "img": "img/madrid.jpeg",
       "alt": "Rick con gorra y sudadera del Real Madrid, hundido en el sofa viendo perder a su equipo en la tele"
     },
     {
-      "num": "013",
+      "num": "010",
       "nombre": "Santos Laguna",
       "rareza": 2,
       "img": "img/rick5.jpeg",
