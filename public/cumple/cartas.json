@@ -129,7 +129,7 @@
     },
     {
       "num": "019",
-      "nombre": "Malbec - Duki",
+      "nombre": "Modo Diablo",
       "rareza": 3,
       "img": "img/duki.webp",
       "alt": "Rick en primera fila en el concierto de Duki, con gorra y playera del tour, haciendo los cuernos entre el confeti y las llamas"
@@ -150,7 +150,7 @@
     },
     {
       "num": "022",
-      "nombre": "Ravenclaw",
+      "nombre": "Tu padre era un cerdo",
       "rareza": 4,
       "img": "img/ravenclaw.webp",
       "alt": "Rick en escuela magica"
@@ -164,14 +164,14 @@
     },
     {
       "num": "024",
-      "nombre": "Rick Kart",
+      "nombre": "A los pits",
       "rareza": 4,
       "img": "img/mariokart.webp",
       "alt": "Rick al volante de un kart, con un caparazon en la mano"
     },
     {
       "num": "025",
-      "nombre": "3+1 - PXNDX",
+      "nombre": "3+1",
       "rareza": 4,
       "img": "img/rick4.webp",
       "alt": "Rick en un concierto de rock mexicano"
