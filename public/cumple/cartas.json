@@ -38,14 +38,14 @@
     },
     {
       "num": "040",
-      "nombre": "Padel",
+      "nombre": "No es Deporte",
       "rareza": 1,
       "img": "img/rick13.jpeg",
       "alt": "Rick golpeando la bola en una pista de padel"
     },
     {
       "num": "355",
-      "nombre": "Altatiza",
+      "nombre": "Altata Shore",
       "rareza": 2,
       "img": "img/altata.jpeg",
       "alt": "Rick en una tumbona de playa con una cerveza con limon"
@@ -80,7 +80,7 @@
     },
     {
       "num": "015",
-      "nombre": "Tenis",
+      "nombre": "Deporte",
       "rareza": 1,
       "img": "img/tenis.jpeg",
       "alt": "Rick devolviendo la bola en una cancha de tenis"
