@@ -181,6 +181,41 @@ a:hover{color:var(--hot)}
 
   // Sin acentos y en minusculas: tecleando "sofia" deprisa tiene que salir
   // "Sofia Alejandra", y al reves tambien.
+  /* ===== blips =====
+     Los mismos que el juego, para que el panel suene a lo mismo. Recortados:
+     aqui no hay musica con la que convivir, ni sobres que rasgar. El contexto
+     de audio nace suspendido hasta que alguien toca algo, y como el primer
+     blip sale de un clic, eso se cumple solo. */
+  var AC = null;
+  function audioListo(){
+    if(AC) return true;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return false;
+    AC = new Ctx();
+    return true;
+  }
+  function tono(f, t0, dur, vol){
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = "square";
+    o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(.0001, t0);
+    g.gain.linearRampToValueAtTime(vol === undefined ? .14 : vol, t0 + .006);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t0); o.stop(t0 + dur + .02);
+  }
+  function blip(cual){
+    if(!audioListo()) return;
+    if(AC.state === "suspended") AC.resume();
+    var t = AC.currentTime;
+    if(cual === "tic") tono(900, t, .05);
+    else if(cual === "listo") [523, 659, 784, 1047].forEach(function(f, i){ tono(f, t + i * .07, .11); });
+    // Borrar a alguien tambien sale bien, pero no es para celebrarlo: baja en
+    // vez de subir, y asi no suena igual que regalarle sobres.
+    else if(cual === "baja") [784, 659, 523].forEach(function(f, i){ tono(f, t + i * .07, .11); });
+    else if(cual === "error"){ tono(220, t, .1, .2); tono(165, t + .1, .17, .2); }
+  }
+
   function plano(s){
     return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   }
@@ -211,6 +246,7 @@ a:hover{color:var(--hot)}
     b.type = "button";
     b.className = "btn" + (clase ? " " + clase : "");
     b.textContent = texto;
+    b.addEventListener("click", function(){ blip("tic"); });
     return b;
   }
   function campo(tipo, valor, ancho){
@@ -229,6 +265,7 @@ a:hover{color:var(--hot)}
     });
     var d = {};
     try{ d = await r.json(); }catch(e){}
+    blip(!r.ok ? "error" : ruta === "borrar" ? "baja" : "listo");
     return { ok: r.ok, status: r.status, datos: d };
   }
 
@@ -273,6 +310,7 @@ a:hover{color:var(--hot)}
     li.classList.toggle("abierta", !acc.hidden);
     li.appendChild(acc);
     cab.addEventListener("click", function(){
+      blip("tic");
       acc.hidden = !acc.hidden;
       if(acc.hidden){ est.textContent = ""; if(recado && recado.id === u.id) recado = null; }
       abierta = acc.hidden ? null : u.id;
@@ -314,7 +352,9 @@ a:hover{color:var(--hot)}
     bSobres.addEventListener("click", async function(){
       bSobres.disabled = true; dilo("...");
       var x = await llama("sobres", { id: u.id, sobres: parseInt(nSobres.value, 10) });
-      dilo(x.ok ? "Listo: " + x.datos.regalados + " sobres mas." : (x.datos.error || "No se pudo."));
+      dilo(x.ok ? "Listo: " + x.datos.regalados +
+        (x.datos.regalados === 1 ? " sobre mas." : " sobres mas.")
+        : (x.datos.error || "No se pudo."));
       bSobres.disabled = false;
       if(x.ok) recarga();
     });

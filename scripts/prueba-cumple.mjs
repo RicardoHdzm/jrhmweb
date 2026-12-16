@@ -438,6 +438,19 @@ vale(!/@gmail\.com|@hotmail\.|@outlook\./i.test(fuente), "no hay ningun correo p
 // Paso de verdad con "linea label", que parecia un selector CSS y eran dos
 // clases, de las cuales solo una existia.
 const panel = readFileSync(join(RAIZ, "public/admin/index.html"), "utf8");
+
+
+// --- el panel suena ---
+// Tres enganches cubren todo: el boton, el resultado y la cabecera de fila.
+vale(/function blip\(cual\)/.test(panel) && /createOscillator/.test(panel),
+  "el panel tiene sus propios blips, como el juego");
+vale(/b\.addEventListener\("click", function\(\)\{ blip\("tic"\); \}\);/.test(panel),
+  "suena cualquier boton, tambien los que se añadan luego");
+vale(/blip\(!r\.ok \? "error" : ruta === "borrar" \? "baja" : "listo"\);/.test(panel),
+  "y cada accion suena segun como acabe, sin dejarse ninguna");
+// Borrar a alguien sale bien, pero no es para celebrarlo.
+vale(/cual === "baja"/.test(panel) && /\[784, 659, 523\]/.test(panel),
+  "borrar baja en vez de subir, que no es lo mismo que regalar sobres");
 const estiloPanel = panel.slice(panel.indexOf("<style>"), panel.indexOf("</style>"));
 const clasesPanel = new Set();
 for (const m of panel.matchAll(/(?:className = |pon\([a-zA-Z0-9_]+, )"([a-z0-9 -]+)"/g))
@@ -619,6 +632,18 @@ vale(/"  \[" \+ new Array\(n \+ 1\)\.join\("\*"\) \+ "\]"/.test(pagina),
   "entre corchetes, que sueltas parecian una llamada a pie de pagina");
 vale(/\.tru-carta\{white-space:nowrap\}/.test(pagina),
   "el nombre no se separa de sus estrellas al partirse la linea en el telefono");
+// --- cuantas tienes de cada una ---
+// En la esquina de abajo a la derecha de cada carta de la coleccion.
+vale(/\.mini-x\{margin-left:auto/.test(pagina),
+  "la cuenta de copias se va al extremo derecho de su fila");
+vale(/cu\.textContent = "x" \+ copias/.test(pagina),
+  "y dice cuantas tienes, el x1 incluido");
+vale(/\.mini-c\.repe \.mini-x\{color:var\(--hot\)\}/.test(pagina),
+  "las que repites cantan mas, que son las que puedes cambiar");
+// El nombre la soltó: en dos sitios a la vez sobraba.
+vale(!/\(copias > 1 \? "  x" \+ copias : ""\)/.test(pagina),
+  "y el nombre de la carta ya no la repite");
+
 vale(/\.tru-est svg\{/.test(pagina), "y las estrellas del panel tienen su regla de tamaño");
 // Son las mismas de la carta grande, no un caracter: esta fuente no trae el
 // simbolo de estrella y saldria con otra tipografia.
