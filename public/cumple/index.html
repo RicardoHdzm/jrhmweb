@@ -376,6 +376,13 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   overflow:hidden;height:calc(2 * 1.9 * 7px);overflow-wrap:anywhere}
 .mini-c.tengo .mini-n{color:var(--hot)}
 .mini-e{display:flex;align-items:center;gap:2px}
+/* Cuantas tienes, abajo a la derecha de cada carta. Va en la fila de las
+   estrellas y no encima de la ilustracion, que es lo que se mira. Sale
+   tambien el "x1": la pregunta no es solo de cuales repites, sino de cuales
+   andas justo, y un hueco en esa esquina no se distingue de un fallo. */
+.mini-x{margin-left:auto;font-size:7px;letter-spacing:.06em;color:var(--dim)}
+/* De dos en adelante son las que puedes cambiar, asi que esas resaltan. */
+.mini-c.repe .mini-x{color:var(--hot)}
 .mini-e svg{height:8px;width:auto;display:block;fill:var(--dim2)}
 .mini-c.tengo .mini-e svg{fill:var(--hot)}
 
@@ -1350,7 +1357,8 @@ var pedirGato = null;
       var copias = tengo[a.num] || 0;
       // La que tienes es un boton que la abre entera; la que no, un hueco.
       var caja = document.createElement(copias ? "button" : "div");
-      caja.className = "mini-c " + (copias ? "tengo" : "falta");
+      caja.className = "mini-c " + (copias ? "tengo" : "falta") +
+        (copias > 1 ? " repe" : "");
       if(copias){
         caja.type = "button";
         caja.addEventListener("click", function(){ abreDeColeccion(a, copias); });
@@ -1373,12 +1381,17 @@ var pedirGato = null;
 
       var nom = document.createElement("p");
       nom.className = "mini-n";
-      nom.textContent = "No." + a.num + " " + enMayusculas(a.nombre) +
-        (copias > 1 ? "  x" + copias : "");
+      nom.textContent = "No." + a.num + " " + enMayusculas(a.nombre);
 
       var est = document.createElement("div");
       est.className = "mini-e";
       est.innerHTML = dibujaEstrellas(a.rareza);
+      if(copias){
+        var cu = document.createElement("span");
+        cu.className = "mini-x";
+        cu.textContent = "x" + copias;
+        est.appendChild(cu);
+      }
 
       caja.appendChild(vent); caja.appendChild(nom); caja.appendChild(est);
       rejilla.appendChild(caja);
