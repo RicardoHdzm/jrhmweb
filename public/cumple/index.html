@@ -79,8 +79,12 @@ p{margin:0}
    44 es el alto de la barra mas un respiro; el inset lo suma aparte porque en
    los telefonos con muesca la barra crece por arriba y hay que crecer con
    ella. */
+/* Por abajo, los 16 del cuerpo dejaban el ultimo boton pegado al canto de la
+   pantalla: en el telefono parecia que la pagina se cortaba ahi. Con estos
+   28 encima quedan 44, lo mismo que se le reserva a la barra por arriba. */
 .escena{min-height:100%;display:grid;place-items:center;gap:22px;
   padding-top:calc(44px + env(safe-area-inset-top));
+  padding-bottom:28px;
   grid-template-rows:1fr auto;perspective:1100px;position:relative}
 .defs{position:absolute;width:0;height:0;overflow:hidden}
 .ruido{position:fixed;inset:0;pointer-events:none;z-index:40;
@@ -332,8 +336,13 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 /* ---------------- botones ---------------- */
 /* La cuenta y los botones, en la misma fila del grid de la escena. La cuenta
    no se desvanece con ellos: es un dato, y se quiere leer desde el principio. */
+/* La caja da un salto a proposito. Seis botones en cinco columnas reparten
+   5+1 y dejan uno suelto abajo, que es la unica reparticion fea. Se para en
+   715, que da cuatro como mucho (cinco de 136 con sus huecos piden 716), y
+   solo se abre a 920 cuando ya caben los seis en una fila. Asi nunca hay
+   cinco columnas. */
 .mandos{grid-area:2/1;display:grid;gap:9px;justify-items:center;
-  width:min(100%,730px)}
+  width:min(100%,715px)}
 @media (min-width:940px){ .mandos{width:920px} }
 /* Todos del mismo ancho, que es lo que pidio Rick, y asi no parece que unos
    pesen mas que otros. Rejilla y no flex: con flex el ancho lo decidia el
@@ -343,7 +352,10 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    los botones quedan 9 + 13. Lo de arriba (cuantos y reloj) son dos lineas de
    lo mismo y se leen juntas; los botones son otra cosa, y pegados al reloj
    parecian la cuarta linea del mismo parrafo. */
-.botonera{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+/* El minimo es 136 y no 140 por un pixel: a 320 de pantalla quedan 288
+   utiles, y dos columnas de 140 con su hueco pedian 289, asi que los seis
+   botones se apilaban de uno en uno. */
+.botonera{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));
   gap:9px;width:100%;margin-top:13px;
   transition:opacity .4s ease .75s}
 /* Los botones se ven siempre, tambien mirando el sobre sin abrir. Antes
@@ -489,16 +501,26 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
 /* ---------------- la barra de arriba ---------------- */
 .barra{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;align-items:center;
-  gap:10px;padding:9px max(12px,env(safe-area-inset-right)) 9px max(12px,env(safe-area-inset-left));
+  gap:8px;padding:9px max(12px,env(safe-area-inset-right)) 9px max(12px,env(safe-area-inset-left));
   padding-top:max(9px,env(safe-area-inset-top));
   background:linear-gradient(#060606 65%,transparent);pointer-events:none}
 .barra[hidden]{display:none}
 .barra > *{pointer-events:auto}
+/* A la izquierda, como rotulo de la pantalla. Es lo unico que no cambia
+   nunca, asi que es lo que puede ocupar sitio fijo; el margen automatico
+   empuja al jugador al otro extremo. */
+.barra-juego{font-size:clamp(5.2px,1.75vw,6.5px);color:var(--dim2);
+  letter-spacing:.08em;white-space:nowrap;flex:0 0 auto;margin-right:auto}
+/* El nombre es lo unico que cede si no cabe: en un telefono estrecho se corta
+   con puntos suspensivos antes que empujar fuera la cuenta de cartas, que son
+   cinco caracteres y se leen de un vistazo. El min-width:0 hace falta para
+   que un hijo de flex pueda encogerse por debajo de su texto. */
 .barra-yo{font-size:6.5px;color:var(--hot);letter-spacing:.08em;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
 /* El margin-right:auto empujaba el boton de cerrar sesion al otro extremo.
    Ya no hay boton: se fue con los demas, debajo de la carta. */
-.barra-n{font-size:6.5px;color:var(--dim);letter-spacing:.08em}
+.barra-n{font-size:6.5px;color:var(--dim);letter-spacing:.08em;
+  white-space:nowrap;flex:0 0 auto}
 .barra-x{font-size:6px;color:var(--dim2);letter-spacing:.1em;background:none;
   border:1px solid var(--line);padding:6px 8px;cursor:pointer;font-family:var(--pix)}
 .barra-x:hover{color:var(--ink)}
@@ -672,6 +694,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 </div>
 
 <div class="barra" id="barra" hidden>
+  <span class="barra-juego">RICKSTAR TRADING CARD GAME</span>
   <span class="barra-yo" id="barra-yo"></span>
   <span class="barra-n" id="barra-n"></span>
 </div>

@@ -768,9 +768,50 @@ vale(pagina.includes(".abriendo:not(.abierto) .botonera{opacity:0}"),
 // --- que no quede un boton suelto abajo ---
 // Son seis: en cinco columnas reparten 5+1. La caja se para en 730, que da
 // cuatro como mucho, y solo se abre a 920 cuando caben los seis en una fila.
-vale(pagina.includes("width:min(100%,730px)") &&
+vale(pagina.includes("width:min(100%,715px)") &&
      pagina.includes("@media (min-width:940px){ .mandos{width:920px} }"),
   "la caja salta de cuatro columnas a seis, sin pasar por cinco");
+// --- aire por debajo de los botones ---
+// En el telefono el ultimo boton quedaba pegado al canto de la pantalla y
+// parecia que la pagina se cortaba ahi.
+{
+  const i = pagina.indexOf(".escena{");
+  const regla = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
+  vale(i > 0 && regla.includes("padding-bottom:28px"),
+    "la escena deja aire por debajo del ultimo boton");
+}
+
+// --- el rotulo del juego a la izquierda, el jugador a la derecha ---
+{
+  const ju = pagina.indexOf('class="barra-juego"');
+  const yo = pagina.indexOf('id="barra-yo"');
+  const n = pagina.indexOf('id="barra-n"');
+  vale(ju > 0 && ju < yo && yo < n,
+    "en la barra va primero el nombre del juego y despues el jugador");
+  const fin = pagina.indexOf("</span>", ju);
+  vale(ju > 0 && pagina.slice(ju, fin).includes("RICKSTAR TRADING CARD GAME"),
+    "y el rotulo dice RICKSTAR TRADING CARD GAME");
+}
+{
+  const i = pagina.indexOf(".barra-juego{");
+  const regla = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
+  vale(i > 0 && regla.includes("margin-right:auto"),
+    "el rotulo empuja al jugador al otro extremo");
+  vale(regla.includes("flex:0 0 auto"), "y no encoge");
+}
+{
+  const i = pagina.indexOf(".barra-yo{");
+  const regla = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
+  // Lo que cede cuando los tres no caben es el nombre, nunca la cuenta de
+  // cartas: son cinco caracteres y se leen de un vistazo. De 47 invitados,
+  // 16 pasan de trece caracteres, asi que esto se usa de verdad.
+  vale(i > 0 && regla.includes("text-overflow:ellipsis") && regla.includes("min-width:0"),
+    "el nombre del jugador es lo unico que se corta si no cabe");
+  const j = pagina.indexOf(".barra-n{");
+  const reglaN = j >= 0 ? pagina.slice(j, pagina.indexOf("}", j)) : "";
+  vale(j > 0 && reglaN.includes("flex:0 0 auto"), "y la cuenta de cartas no se corta nunca");
+}
+
 // A 320 los botones salen de 143 y "VER COLECCION" pide 114 de texto: con 14
 // de relleno a cada lado partia en dos lineas y su fila crecia sola.
 vale(/\.btn\{[^}]*padding:12px clamp\(/.test(pagina),
