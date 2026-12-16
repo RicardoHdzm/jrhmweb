@@ -461,6 +461,18 @@ const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
 vale(/g\.yaTiene/.test(pagina) && /ya la tiene/.test(pagina) && /le falta/.test(pagina),
   "al elegir que ofrecer, la invitacion mira lo que el otro ya tiene");
 vale(!/g\.tiene\b/.test(pagina), "y no espera recibir la coleccion entera");
+
+// El borde del historial: verde si el trueque se hizo, rojo si no. Se mira que
+// las dos clases tengan su regla, porque una clase sin regla no falla en
+// ningun lado: la fila se queda con el borde de siempre y nadie se entera.
+vale(/\.tru-hist\.tru-ok\{border-color:var\(--bien\)\}/.test(pagina),
+  "el trueque hecho lleva borde verde");
+vale(/\.tru-hist\.tru-no\{border-color:var\(--mal\)\}/.test(pagina),
+  "y el que no se hizo, rojo");
+vale(/--bien:#[0-9a-f]{6}/.test(pagina) && /--mal:#[0-9a-f]{6}/.test(pagina),
+  "con los dos colores definidos");
+vale(/"tru-ok" : "tru-no"/.test(pagina),
+  "y solo 'hecho' cuenta como bueno: lo cancelado, lo rechazado y lo caducado van en rojo");
 const MAYUSCULA_ACENTUADA = /[\u00C0-\u00D0\u00D2-\u00DE]/; // sin \u00D1, que es la enE
 const soloTexto = (s) =>
   s.replace(/<script[\s\S]*?<\/script>/g, " ")

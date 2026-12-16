@@ -54,6 +54,9 @@
   --bg:#060606;
   --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
   --hot:#ffffff;
+  /* Los dos unicos colores de la invitacion, y solo en el historial de
+     trueques: verde si se hizo, rojo si no. El rojo es el mismo del panel. */
+  --bien:#6ee7a0; --mal:#e06c6c;
   --line:rgba(255,255,255,.26);
   --pix:'Press Start 2P','Courier New',monospace;
   color-scheme:dark;
@@ -451,6 +454,13 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .tru-hist .tru-t{color:var(--dim)}
 .tru-hist .tru-t b{color:var(--ink)}
 .tru-hist.tru-ok .tru-t b{color:var(--hot)}
+/* El borde dice como acabo sin tener que leer la linea entera: verde el que se
+   hizo, rojo todo lo demas (lo cancelaste, te dijeron que no, o se cayo solo).
+   Solo cambia el borde; el texto sigue apagado porque el historial es consulta
+   y no aviso. El color no lleva informacion que no este escrita al lado, asi
+   que quien no lo distinga no se pierde nada. */
+.tru-hist.tru-ok{border-color:var(--bien)}
+.tru-hist.tru-no{border-color:var(--mal)}
 .tru-cuando{font-size:6px;color:var(--dim2);line-height:2.2;flex:0 0 auto}
 /* Con ofertas sin responder, INTERCAMBIAR parpadea: es lo unico de la pantalla
    que depende de otra persona, y hasta ahora no se notaba sin abrir el panel.
@@ -1822,7 +1832,7 @@ function aplicaEstado(d){
 
   function filaHist(t){
     var f = document.createElement("div");
-    f.className = "tru-f tru-hist" + (t.estado === "hecho" ? " tru-ok" : "");
+    f.className = "tru-f tru-hist " + (t.estado === "hecho" ? "tru-ok" : "tru-no");
     var p = document.createElement("p");
     p.className = "tru-t";
     p.append.apply(p, cuentaTrueque(t));
