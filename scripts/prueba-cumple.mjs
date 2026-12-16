@@ -598,8 +598,25 @@ vale(/\}\)\(\);/.test(entreDos),
 // Las estrellas junto al nombre, solo en las propuestas que te llegan: es el
 // unico sitio donde hay algo que decidir. En las tuyas ya decidiste y en el
 // historial se acabo.
-vale((pagina.match(/cartaConEstrellas\(t\./g) || []).length === 2,
-  "las dos cartas de una propuesta recibida llevan sus estrellas, y solo esas");
+// Esta es la buena, y vale por todas: si en algun sitio del panel vuelve a
+// escribirse el nombre de una carta a secas, salta. Cubre las secciones que
+// hay hoy y las que se añadan, que es lo que Rick pidio ("en todas").
+// El unico que puede quedar es el de dentro del propio ayudante.
+{
+  const sueltos = pagina.match(/fuerte\(nombreDe\(/g) || [];
+  const donde = pagina.indexOf("fuerte(nombreDe(");
+  const ini = pagina.indexOf("function cartaConEstrellas(num){");
+  const fin = pagina.indexOf("function estrellasEnTexto(num){");
+  vale(sueltos.length === 1 && ini > 0 && donde > ini && donde < fin,
+    "ningun nombre de carta se escribe ya sin sus estrellas");
+}
+vale((pagina.match(/cartaConEstrellas\(/g) || []).length >= 9,
+  "las llevan las que te proponen, las que propones tu y las dos del historial");
+// En los desplegables no cabe un dibujo, solo texto.
+vale(/o\.textContent = nombreDe\(n\) \+ estrellasEnTexto\(n\)/.test(pagina),
+  "y en los desplegables tambien, ahi escritas");
+vale(/"  \[" \+ new Array\(n \+ 1\)\.join\("\*"\) \+ "\]"/.test(pagina),
+  "entre corchetes, que sueltas parecian una llamada a pie de pagina");
 vale(/\.tru-carta\{white-space:nowrap\}/.test(pagina),
   "el nombre no se separa de sus estrellas al partirse la linea en el telefono");
 vale(/\.tru-est svg\{/.test(pagina), "y las estrellas del panel tienen su regla de tamaño");

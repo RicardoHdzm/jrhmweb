@@ -1823,12 +1823,9 @@ function aplicaEstado(d){
     return b;
   }
   function fuerte(t){ var b = document.createElement("b"); b.textContent = t; return b; }
-  // Las estrellas de una carta, con el mismo dibujo que lleva la carta grande.
-  // El numero sale del catalogo y no de ninguna persona, pero se fuerza a
-  // entero antes de tocar innerHTML igualmente: en este panel todo lo demas se
-  // escribe con textContent porque los nombres los ponen los invitados, y no
-  // quiero dejar aqui la excepcion que alguien copie sin mirar de donde venia.
-  // El nombre con sus estrellas, en una sola pieza que no se parte.
+  // El nombre de una carta con sus estrellas, en una sola pieza que no se
+  // parte. Es lo que se usa en todo el panel: el nombre a secas ya no se
+  // escribe en ningun sitio, y hay una prueba que lo vigila.
   function cartaConEstrellas(num){
     var s = document.createElement("span");
     s.className = "tru-carta";
@@ -1837,6 +1834,22 @@ function aplicaEstado(d){
     if(e.className) s.appendChild(e);
     return s;
   }
+  // En un <option> no cabe un dibujo, solo texto, asi que ahi las estrellas se
+  // escriben con asteriscos. No con el simbolo de estrella: Press Start 2P no
+  // lo trae, el navegador lo pintaria con otra tipografia, y dentro de una
+  // lista desplegable eso se nota mas todavia que en una linea suelta.
+  function estrellasEnTexto(num){
+    var c = PORNUM[num];
+    var n = Math.max(0, Math.min(5, parseInt(c && c.rareza, 10) || 0));
+    // Entre corchetes porque sueltos no se leian como rareza: pegados al "x2"
+    // de al lado, un asterisco solo parecia una llamada a pie de pagina.
+    return n ? "  [" + new Array(n + 1).join("*") + "]" : "";
+  }
+  // Las estrellas dibujadas, con el mismo SVG que lleva la carta grande. El
+  // numero sale del catalogo y no de ninguna persona, pero se fuerza a entero
+  // antes de tocar innerHTML igualmente: en este panel todo lo demas se
+  // escribe con textContent porque los nombres los ponen los invitados, y no
+  // quiero dejar aqui la excepcion que alguien copie sin mirar de donde venia.
   function estrellasDe(num){
     var c = PORNUM[num];
     var n = Math.max(0, Math.min(5, parseInt(c && c.rareza, 10) || 0));
@@ -1866,13 +1879,13 @@ function aplicaEstado(d){
     var miCarta = t.mia ? t.ofrece : t.pide;
     var suCarta = t.mia ? t.pide : t.ofrece;
     if(t.estado === "hecho"){
-      return ["Cambiaste tu ", fuerte(nombreDe(miCarta)), " por la ",
-              fuerte(nombreDe(suCarta)), " de ", fuerte(otro)];
+      return ["Cambiaste tu ", cartaConEstrellas(miCarta), " por la ",
+              cartaConEstrellas(suCarta), " de ", fuerte(otro)];
     }
     if(t.estado === "rechazado"){
       return t.mia
-        ? [fuerte(otro), " no quiso tu ", fuerte(nombreDe(miCarta))]
-        : ["No quisiste la ", fuerte(nombreDe(suCarta)), " de ", fuerte(otro)];
+        ? [fuerte(otro), " no quiso tu ", cartaConEstrellas(miCarta)]
+        : ["No quisiste la ", cartaConEstrellas(suCarta), " de ", fuerte(otro)];
     }
     if(t.estado === "cancelado"){
       return t.mia
@@ -1962,8 +1975,8 @@ function aplicaEstado(d){
     if(!mios.enviados.length) vacio(env, "Ninguna.");
     mios.enviados.forEach(function(t){
       env.appendChild(fila(
-        ["Le ofreces a ", fuerte(t.para_nombre), " tu ", fuerte(nombreDe(t.ofrece)),
-         " por su ", fuerte(nombreDe(t.pide))],
+        ["Le ofreces a ", fuerte(t.para_nombre), " tu ", cartaConEstrellas(t.ofrece),
+         " por su ", cartaConEstrellas(t.pide)],
         [boton2("CANCELAR", function(){ responde(t.id, false); })]
       ));
     });
@@ -2022,7 +2035,7 @@ function aplicaEstado(d){
         Object.keys(g.repetidas).filter(function(n){ return !mias[n]; }).forEach(function(n){
           var o = document.createElement("option");
           o.value = n;
-          o.textContent = nombreDe(n);
+          o.textContent = nombreDe(n) + estrellasEnTexto(n);
           selPide.appendChild(o);
         });
       }
@@ -2045,7 +2058,7 @@ function aplicaEstado(d){
         leFaltan.concat(yaTiene).forEach(function(n){
           var o = document.createElement("option");
           o.value = n;
-          o.textContent = nombreDe(n) + " x" + mias[n] +
+          o.textContent = nombreDe(n) + estrellasEnTexto(n) + " x" + mias[n] +
             (suyas[n] ? "  \u2014 ya la tiene" : "  \u2014 le falta");
           selDoy.appendChild(o);
         });
