@@ -842,6 +842,191 @@ async function respondeTrueque(request, env) {
   return json({ estado: 'hecho' });
 }
 
+// ------------------------------------------------------- el panel de Rick
+
+// El admin es un unico correo, y aqui va su SHA-256 y no la direccion en
+// claro: este repositorio es publico y un correo escrito en el codigo lo
+// recogen los rastreadores de spam en cuestion de dias. Comparar el hash hace
+// exactamente lo mismo y se puede auditar en git sin publicar nada.
+//
+// Los correos se guardan siempre en minusculas (entrar() los pasa por
+// toLowerCase), asi que el hash es el de la forma en minusculas.
+const ADMIN_HUELLA = '54edb4dcfa8180c1d06a75a1db6e2c8a290f4a5d7ff6e34a87f76b7d16eb9ef6';
+
+// Lo comprueba CADA endpoint por su cuenta. La pagina /admin/ no protege nada
+// por el hecho de existir: lo que protege son estas lineas. Y se contesta 404
+// y no 403 para no confirmarle a nadie que esa ruta existe.
+async function quienAdmin(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return null;
+  if ((await huellaDe(usuario.correo)) !== ADMIN_HUELLA) return null;
+  return usuario;
+}
+
+// El cuerpo de las peticiones del panel: siempre un id de invitado.
+async function pideCuerpo(request) {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
+async function conInvitado(request, env, cuerpo) {
+  const id = parseInt(cuerpo && cuerpo.id, 10);
+  if (!Number.isInteger(id)) return null;
+  return env.CUMPLE_DB.prepare('SELECT * FROM usuarios WHERE id = ?').bind(id).first();
+}
+
+async function adminGente(request, env) {
+  const jefe = await quienAdmin(request, env);
+  if (!jefe) return mal('No existe esa ruta.', 404);
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const d = new Date(ahora);
+  const medianocheUTC = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+
+  const [filas, correos] = await db.batch([
+    db.prepare(
+      `SELECT u.id, u.correo, u.nombre, u.alta, u.asiste, u.acomp, u.visto, u.creado,
+              (SELECT COUNT(*) FROM sobres  s WHERE s.usuario = u.id) AS abiertos,
+              (SELECT COUNT(DISTINCT c.num) FROM cartas c WHERE c.usuario = u.id) AS distintas,
+              (SELECT COUNT(*) FROM ligas   l WHERE l.correo = u.correo) AS ligas
+         FROM usuarios u
+        ORDER BY u.creado DESC`
+    ),
+    // Las dos cuentas que importan para no pasarse del tope de Resend. Se dan
+    // las dos porque no damos por hecho a que hora reinicia el proveedor: la
+    // del dia UTC y la de las ultimas 24 horas, que es cota de cualquier
+    // ventana de un dia.
+    db.prepare(
+      `SELECT SUM(CASE WHEN creado >= ? THEN 1 ELSE 0 END) AS hoy,
+              SUM(CASE WHEN creado >= ? THEN 1 ELSE 0 END) AS dia
+         FROM ligas`
+    ).bind(medianocheUTC, ahora - 24 * 60 * 60 * 1000),
+  ]);
+
+  const c = correos.results[0] || {};
+  return json({
+    yo: jefe.nombre,
+    ahora,
+    correos: { hoy: c.hoy || 0, dia: c.dia || 0, tope: 100 },
+    gente: filas.results.map((u) => ({
+      id: u.id,
+      nombre: u.nombre,
+      correo: u.correo,
+      asiste: u.asiste,
+      acomp: u.acomp,
+      visto: u.visto,
+      abiertos: u.abiertos,
+      distintas: u.distintas,
+      ligas: u.ligas,
+      ...estadoSobres(u.alta, u.abiertos, ahora),
+    })),
+  });
+}
+
+async function adminLiga(request, env) {
+  const jefe = await quienAdmin(request, env);
+  if (!jefe) return mal('No existe esa ruta.', 404);
+
+  const u = await conInvitado(request, env, await pideCuerpo(request));
+  if (!u) return mal('No existe ese invitado.', 404);
+
+  const faltan = ['RESEND_API_KEY', 'FROM_EMAIL'].filter((v) => !env[v]);
+  if (faltan.length) {
+    console.error('Faltan variables en el Worker: ' + faltan.join(', '));
+    return mal('No pudimos mandar el correo.', 500);
+  }
+
+  // Este camino se salta el freno de los quince minutos a proposito: es para
+  // cuando el invitado no encuentra el suyo y hay alguien mirando el contador.
+  const jeton = jetonNuevo();
+  const ahora = Date.now();
+  const huella = await huellaDe(jeton);
+  await env.CUMPLE_DB.prepare(
+    'INSERT INTO ligas (huella, correo, nombre, creado, expira) VALUES (?, ?, ?, ?, ?)'
+  )
+    .bind(huella, u.correo, u.nombre, ahora, ahora + DURA_LIGA)
+    .run();
+
+  const liga = `${new URL(request.url).origin}/cumple/?e=${jeton}`;
+  if (!(await mandaLiga(env, u.correo, u.nombre, liga))) {
+    await env.CUMPLE_DB.prepare('DELETE FROM ligas WHERE huella = ?').bind(huella).run();
+    return mal('Resend no lo acepto.', 502);
+  }
+  return json({ mandado: true });
+}
+
+async function adminSobres(request, env) {
+  const jefe = await quienAdmin(request, env);
+  if (!jefe) return mal('No existe esa ruta.', 404);
+
+  const cuerpo = await pideCuerpo(request);
+  const u = await conInvitado(request, env, cuerpo);
+  if (!u) return mal('No existe ese invitado.', 404);
+
+  const n = parseInt(cuerpo && cuerpo.sobres, 10);
+  if (!Number.isInteger(n) || n < 1 || n > 20) return mal('Entre 1 y 20 sobres.');
+
+  // Mismo mecanismo que el kit: adelantar el alta. No hace falta columna nueva
+  // ni tocar la tabla de sobres, y el calendario sigue contando igual.
+  await env.CUMPLE_DB.prepare('UPDATE usuarios SET alta = alta - ? WHERE id = ?')
+    .bind(n, u.id)
+    .run();
+  return json({ regalados: n });
+}
+
+async function adminNombre(request, env) {
+  const jefe = await quienAdmin(request, env);
+  if (!jefe) return mal('No existe esa ruta.', 404);
+
+  const cuerpo = await pideCuerpo(request);
+  const u = await conInvitado(request, env, cuerpo);
+  if (!u) return mal('No existe ese invitado.', 404);
+
+  const nombre = limpiaNombre(cuerpo && cuerpo.nombre);
+  if (nombre.length < 2) return mal('Pon un nombre, aunque sea el apodo.');
+
+  await env.CUMPLE_DB.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?')
+    .bind(nombre, u.id)
+    .run();
+  return json({ nombre });
+}
+
+async function adminBorrar(request, env) {
+  const jefe = await quienAdmin(request, env);
+  if (!jefe) return mal('No existe esa ruta.', 404);
+
+  const cuerpo = await pideCuerpo(request);
+  const u = await conInvitado(request, env, cuerpo);
+  if (!u) return mal('No existe ese invitado.', 404);
+
+  if (u.id === jefe.id) return mal('No te puedes borrar a ti mismo.', 409);
+
+  // El nombre escrito tiene que coincidir. La pagina ya lo pide, pero esto no
+  // puede depender de la pagina: un borrado no se deshace, y es lo unico de
+  // todo el sitio que destruye algo de verdad.
+  if (String((cuerpo && cuerpo.confirma) || '') !== u.nombre) {
+    return mal('Escribe el nombre tal cual para confirmar.', 409);
+  }
+
+  // Se borra a mano y no por ON DELETE CASCADE: no damos por hecho que las
+  // claves foraneas esten activas, y asi se ve aqui exactamente que se lleva.
+  // Las ligas van por correo, que es como estan guardadas.
+  const db = env.CUMPLE_DB;
+  await db.batch([
+    db.prepare('DELETE FROM trueques WHERE de = ? OR para = ?').bind(u.id, u.id),
+    db.prepare('DELETE FROM cartas   WHERE usuario = ?').bind(u.id),
+    db.prepare('DELETE FROM sobres   WHERE usuario = ?').bind(u.id),
+    db.prepare('DELETE FROM sesiones WHERE usuario = ?').bind(u.id),
+    db.prepare('DELETE FROM ligas    WHERE correo = ?').bind(u.correo),
+    db.prepare('DELETE FROM usuarios WHERE id = ?').bind(u.id),
+  ]);
+  return json({ borrado: true });
+}
+
 // ---------------------------------------------------------------- el ruteo
 
 export async function atiende(request, env, ruta) {
@@ -864,6 +1049,13 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);
   if (ruta === 'responder' && post) return respondeTrueque(request, env);
+
+  // El panel. Cada uno comprueba el admin por su cuenta.
+  if (ruta === 'admin/gente'  && get)  return adminGente(request, env);
+  if (ruta === 'admin/liga'   && post) return adminLiga(request, env);
+  if (ruta === 'admin/sobres' && post) return adminSobres(request, env);
+  if (ruta === 'admin/nombre' && post) return adminNombre(request, env);
+  if (ruta === 'admin/borrar' && post) return adminBorrar(request, env);
 
   return mal('No existe esa ruta.', 404);
 }

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Panel</title>
+
+<!-- Igual que la invitacion y la lista: fuera de los buscadores. Aunque aqui
+     da lo mismo, porque la pagina no trae ningun dato: todo lo sirve
+     /api/cumple/admin/*, que comprueba quien eres en cada peticion. Si no eres
+     el admin, esto es una caja vacia. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#060606">
+<link rel="icon" href="/favicon.gif" type="image/gif">
+
+<link rel="preload" href="/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
+
+<style>
+/* FONTS:START */
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/press-start-2p-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* FONTS:END */
+
+/* Misma piel que la invitacion. Press Start 2P dibuja las mayusculas
+   acentuadas como minusculas, asi que en los rotulos no se usan acentos. */
+:root{
+  --bg:#060606;
+  --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
+  --hot:#ffffff;
+  --mal:#e06c6c;
+  --line:rgba(255,255,255,.26);
+  --pix:'Press Start 2P','Courier New',monospace;
+  color-scheme:dark;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--pix);
+  min-height:100dvh;display:grid;place-items:start center;
+  padding:max(28px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
+          max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  -webkit-font-smoothing:none}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:34px 34px}
+
+.caja{position:relative;z-index:1;width:min(100%,620px);display:grid;gap:20px}
+h1{font-size:11px;color:var(--hot);letter-spacing:.14em;line-height:2.2;text-align:center}
+.sub{font-size:7px;color:var(--dim);line-height:2.4;text-align:center}
+
+.marcador{display:flex;justify-content:center;gap:9px;flex-wrap:wrap}
+.dato{border:1px solid var(--line);padding:10px 13px;text-align:center;min-width:88px}
+.dato b{display:block;font-size:16px;color:var(--hot);font-weight:400;line-height:1.6}
+.dato span{font-size:6px;color:var(--dim2);letter-spacing:.1em;line-height:2}
+/* El contador de correos se pone en rojo cuando queda poco margen: es el dato
+   por el que existe medio panel. */
+.dato.apretado b{color:var(--mal)}
+
+ul{list-style:none;display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
+ul:empty{display:none}
+li{background:#0b0b0b}
+
+.cab{padding:11px 12px;display:flex;align-items:baseline;gap:9px;cursor:pointer;
+  flex-wrap:wrap}
+.cab:hover{background:#121212}
+.quien{font-size:8px;color:var(--ink);line-height:1.9;overflow-wrap:anywhere}
+.correo{font-size:6px;color:var(--dim2);overflow-wrap:anywhere}
+.cuenta{font-size:6px;color:var(--dim);white-space:nowrap;margin-left:auto;
+  padding-left:10px;letter-spacing:.06em}
+.cuenta b{color:var(--hot);font-weight:400}
+.rsvp{font-size:6px;letter-spacing:.08em;white-space:nowrap}
+.rsvp.si{color:var(--hot)}
+.rsvp.no{color:var(--mal)}
+.rsvp.quiza{color:var(--dim2)}
+
+/* Las acciones aparecen al tocar la fila: con 37 invitados, enseñarlas todas a
+   la vez convierte la lista en un muro y deja de poder leerse. */
+.acciones{display:grid;gap:9px;padding:0 12px 12px;border-top:1px solid var(--line)}
+.acciones[hidden]{display:none}
+.linea{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:9px}
+.linea label{font-size:6px;color:var(--dim2);letter-spacing:.1em;flex:0 0 auto}
+
+.btn{font-family:var(--pix);font-size:6.5px;letter-spacing:.1em;line-height:1;
+  cursor:pointer;padding:9px 11px;background:transparent;border:1px solid var(--line);
+  color:var(--ink)}
+.btn:hover{color:var(--hot);border-color:var(--hot)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn.peligro{color:var(--mal);border-color:var(--mal)}
+.btn.peligro:hover{background:var(--mal);color:#070707}
+
+input{font-family:var(--pix);font-size:7px;color:var(--ink);background:#111;
+  border:1px solid var(--line);padding:8px 9px;min-width:0}
+input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+input[type=number]{width:62px}
+.crece{flex:1 1 120px}
+
+/* El borrado va aparte y detras de su propia confirmacion: es lo unico de todo
+   el sitio que destruye algo que no vuelve. */
+.zona-mala{border-top:1px solid var(--line);padding-top:9px;display:grid;gap:8px}
+.aviso-malo{font-size:6px;color:var(--mal);line-height:2.1}
+
+.est{font-size:6.5px;color:var(--dim);line-height:2.1;min-height:14px}
+.aviso{font-size:7px;color:var(--dim2);line-height:2.2;text-align:center}
+.pie{font-size:6.5px;color:var(--dim2);line-height:2.2;text-align:center}
+a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}
+a:hover{color:var(--hot)}
+</style>
+</head>
+<body>
+
+<main class="caja">
+  <h1>PANEL</h1>
+  <p class="sub" id="sub">Comprobando...</p>
+
+  <div class="marcador" id="marcador" hidden>
+    <div class="dato"><b id="m-gente">0</b><span>INVITADOS</span></div>
+    <div class="dato"><b id="m-vienen">0</b><span>CONFIRMAN</span></div>
+    <div class="dato"><b id="m-sobres">0</b><span>SOBRES ABIERTOS</span></div>
+    <div class="dato" id="d-correos"><b id="m-correos">0</b><span>CORREOS HOY</span></div>
+    <div class="dato" id="d-dia"><b id="m-dia">0</b><span>EN 24 HORAS</span></div>
+  </div>
+
+  <ul id="lista"></ul>
+  <p class="aviso" id="aviso">Cargando...</p>
+  <p class="pie"><a href="/cumple/">Ir a la invitacion</a> &nbsp; <a href="/asistentes/">Quien viene</a></p>
+</main>
+
+<script>
+/* Todo lo que se ve aqui lo sirve /api/cumple/admin/*, y cada una de esas
+   rutas comprueba por su cuenta que la sesion sea la del admin. Si no lo eres,
+   contestan 404 y esta pagina se queda vacia: no esconde nada, no protege
+   nada, y no hay por que confiar en ella. */
+(function(){
+  var lista = document.getElementById("lista");
+  var aviso = document.getElementById("aviso");
+  var sub = document.getElementById("sub");
+  var marcador = document.getElementById("marcador");
+  var TOPE = 100;
+
+  function pon(padre, clase, texto){
+    var e = document.createElement("span");
+    e.className = clase;
+    e.textContent = texto;
+    padre.appendChild(e);
+    return e;
+  }
+  function boton(texto, clase){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn" + (clase ? " " + clase : "");
+    b.textContent = texto;
+    return b;
+  }
+  function campo(tipo, valor, ancho){
+    var i = document.createElement("input");
+    i.type = tipo;
+    if(valor !== null && valor !== undefined) i.value = valor;
+    if(ancho) i.className = ancho;
+    return i;
+  }
+
+  async function llama(ruta, cuerpo){
+    var r = await fetch("/api/cumple/admin/" + ruta, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo)
+    });
+    var d = {};
+    try{ d = await r.json(); }catch(e){}
+    return { ok: r.ok, status: r.status, datos: d };
+  }
+
+  // Cada fila se arma entera aqui. Nombres y correos los escribio otra
+  // persona: siempre con textContent, nunca con innerHTML.
+  function fila(u, recarga){
+    var li = document.createElement("li");
+
+    var cab = document.createElement("div");
+    cab.className = "cab";
+    pon(cab, "quien", u.nombre);
+    pon(cab, "correo", u.correo);
+    var r = u.asiste === 1 ? ["si", "VIENE" + (u.acomp ? " +" + u.acomp : "")]
+          : u.asiste === 0 ? ["no", "NO PUEDE"]
+          : ["quiza", "SIN RESPONDER"];
+    pon(cab, "rsvp " + r[0], r[1]);
+    var c = document.createElement("span");
+    c.className = "cuenta";
+    var b1 = document.createElement("b"); b1.textContent = u.distintas;
+    var b2 = document.createElement("b"); b2.textContent = u.listos;
+    c.appendChild(b1); c.appendChild(document.createTextNode("/31 CARTAS · "));
+    c.appendChild(b2); c.appendChild(document.createTextNode(" POR ABRIR"));
+    cab.appendChild(c);
+    li.appendChild(cab);
+
+    var acc = document.createElement("div");
+    acc.className = "acciones";
+    acc.hidden = true;
+    li.appendChild(acc);
+    cab.addEventListener("click", function(){ acc.hidden = !acc.hidden; });
+
+    var est = document.createElement("p");
+    est.className = "est";
+    function dilo(t){ est.textContent = t || ""; }
+
+    // --- reenviar la liga ---
+    var l1 = document.createElement("div");
+    l1.className = "linea";
+    var bLiga = boton("REENVIAR LIGA");
+    l1.appendChild(bLiga);
+    pon(l1, "linea label", "lleva " + u.ligas + " pedidas");
+    bLiga.addEventListener("click", async function(){
+      bLiga.disabled = true; dilo("Mandando...");
+      var x = await llama("liga", { id: u.id });
+      dilo(x.ok ? "Mandada. Gasta uno de los 100 del dia." : (x.datos.error || "No se pudo."));
+      bLiga.disabled = false;
+      if(x.ok) recarga();
+    });
+    acc.appendChild(l1);
+
+    // --- regalar sobres ---
+    var l2 = document.createElement("div");
+    l2.className = "linea";
+    var nSobres = campo("number", 1);
+    nSobres.min = 1; nSobres.max = 20;
+    var bSobres = boton("REGALAR SOBRES");
+    l2.appendChild(nSobres);
+    l2.appendChild(bSobres);
+    bSobres.addEventListener("click", async function(){
+      bSobres.disabled = true; dilo("...");
+      var x = await llama("sobres", { id: u.id, sobres: parseInt(nSobres.value, 10) });
+      dilo(x.ok ? "Listo: " + x.datos.regalados + " sobres mas." : (x.datos.error || "No se pudo."));
+      bSobres.disabled = false;
+      if(x.ok) recarga();
+    });
+    acc.appendChild(l2);
+
+    // --- cambiar el nombre ---
+    var l3 = document.createElement("div");
+    l3.className = "linea";
+    var txtNombre = campo("text", u.nombre, "crece");
+    txtNombre.maxLength = 24;
+    var bNombre = boton("RENOMBRAR");
+    l3.appendChild(txtNombre);
+    l3.appendChild(bNombre);
+    bNombre.addEventListener("click", async function(){
+      bNombre.disabled = true; dilo("...");
+      var x = await llama("nombre", { id: u.id, nombre: txtNombre.value });
+      dilo(x.ok ? "Ahora se llama " + x.datos.nombre + "." : (x.datos.error || "No se pudo."));
+      bNombre.disabled = false;
+      if(x.ok) recarga();
+    });
+    acc.appendChild(l3);
+
+    acc.appendChild(est);
+
+    // --- borrar ---
+    var mala = document.createElement("div");
+    mala.className = "zona-mala";
+    var bAbre = boton("BORRAR INVITADO", "peligro");
+    mala.appendChild(bAbre);
+    acc.appendChild(mala);
+
+    bAbre.addEventListener("click", function(){
+      bAbre.hidden = true;
+      var p = document.createElement("p");
+      p.className = "aviso-malo";
+      p.textContent = "Esto no se deshace. Se va su cuenta, sus " + u.distintas +
+        " cartas distintas, los " + u.abiertos + " sobres que abrio y sus trueques. " +
+        "Escribe su nombre tal cual para confirmar.";
+      var l4 = document.createElement("div");
+      l4.className = "linea";
+      var conf = campo("text", "", "crece");
+      conf.placeholder = u.nombre;
+      var bYa = boton("BORRAR DE VERDAD", "peligro");
+      var bNo = boton("MEJOR NO");
+      l4.appendChild(conf); l4.appendChild(bYa); l4.appendChild(bNo);
+      mala.appendChild(p); mala.appendChild(l4);
+      conf.focus();
+      bNo.addEventListener("click", function(){
+        mala.removeChild(p); mala.removeChild(l4); bAbre.hidden = false; dilo("");
+      });
+      bYa.addEventListener("click", async function(){
+        bYa.disabled = true; dilo("Borrando...");
+        var x = await llama("borrar", { id: u.id, confirma: conf.value });
+        if(x.ok){ dilo("Borrado."); recarga(); }
+        else { dilo(x.datos.error || "No se pudo."); bYa.disabled = false; }
+      });
+    });
+
+    return li;
+  }
+
+  async function carga(){
+    var r;
+    try{ r = await fetch("/api/cumple/admin/gente"); }
+    catch(e){ aviso.textContent = "Sin conexion."; return; }
+
+    if(r.status === 404 || r.status === 401){
+      sub.textContent = "";
+      aviso.textContent = "Nada que ver aqui.";
+      marcador.hidden = true;
+      lista.textContent = "";
+      return;
+    }
+    var d = await r.json();
+    if(!d || !d.gente){ aviso.textContent = "Respuesta rara."; return; }
+
+    sub.textContent = "Hola " + d.yo + ".";
+    document.getElementById("m-gente").textContent = d.gente.length;
+    document.getElementById("m-vienen").textContent =
+      d.gente.filter(function(u){ return u.asiste === 1; }).length;
+    document.getElementById("m-sobres").textContent =
+      d.gente.reduce(function(a, u){ return a + u.abiertos; }, 0);
+    document.getElementById("m-correos").textContent = d.correos.hoy;
+    document.getElementById("m-dia").textContent = d.correos.dia;
+    TOPE = d.correos.tope || 100;
+    // Se avisa a partir de tres cuartos del tope, que es donde ya conviene
+    // mirar antes de reenviar nada.
+    document.getElementById("d-correos").classList.toggle("apretado", d.correos.hoy >= TOPE * 0.75);
+    document.getElementById("d-dia").classList.toggle("apretado", d.correos.dia >= TOPE * 0.75);
+    marcador.hidden = false;
+
+    lista.textContent = "";
+    d.gente.forEach(function(u){ lista.appendChild(fila(u, carga)); });
+    aviso.hidden = d.gente.length > 0;
+    if(!d.gente.length) aviso.textContent = "Todavia no hay nadie registrado.";
+  }
+
+  carga();
+})();
+</script>
+</body>
+</html>

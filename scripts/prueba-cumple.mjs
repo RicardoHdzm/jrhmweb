@@ -306,6 +306,67 @@ r = await lia("rsvp", { nombre: "Lia la de Culiacan", asiste: true, acomp: 0 });
 vale(r.datos.nombre === "Lia la de Culiacan", "al confirmar se puede cambiar el nombre");
 vale((await lia("yo")).datos.yo.nombre === "Lia la de Culiacan", "y es el nombre de la cuenta");
 
+console.log("\n--- el panel ---");
+// Es la superficie mas peligrosa del sitio: desde aqui se borran cuentas
+// enteras y no se deshace. Lo que se vigila aqui NO es que el panel funcione,
+// sino que no funcione para quien no debe, que es la mitad que puede fallar
+// en silencio.
+//
+// No se prueba el caso bueno porque no se puede: del correo del admin solo
+// esta guardado su SHA-256, justamente para no escribirlo en un repositorio
+// publico, asi que la suite no tiene con que entrar. Ese lado se comprueba
+// abriendo /admin/.
+for (const t of TABLAS) sql(`DELETE FROM ${t}`);
+const dona = await entra("dona@ejemplo.test", "Doña Nadie", 0);
+const nadie = cliente();
+// Se apunta a un invitado que EXISTE, y con datos validos. Con un id
+// inventado esta prueba pasaba en falso: sin guardia, el endpoint llegaba a
+// buscar el invitado, no lo encontraba y devolvia 404 igual, asi que un panel
+// abierto de par en par se veia idéntico a uno cerrado. Apuntando a alguien
+// real, sin guardia la peticion saldria bien y la prueba se cae.
+//
+// Por eso tambien se mira el mensaje: 404 lo dan las dos cosas, y el unico que
+// dice "ruta" es la guardia.
+const idDona = sql("SELECT id FROM usuarios WHERE correo = 'dona@ejemplo.test'")[0].id;
+const RUTAS_PANEL = [
+  ["admin/gente", undefined],
+  ["admin/liga", { id: idDona }],
+  ["admin/sobres", { id: idDona, sobres: 20 }],
+  ["admin/nombre", { id: idDona, nombre: "Pirata" }],
+  ["admin/borrar", { id: idDona, confirma: "Doña Nadie" }],
+];
+for (const [ruta, cuerpo] of RUTAS_PANEL) {
+  const a = await dona(ruta, cuerpo);
+  vale(a.status === 404 && /esa ruta/.test((a.datos && a.datos.error) || ""),
+    `un invitado normal no pasa de ${ruta}`);
+  const b = await nadie(ruta, cuerpo);
+  vale(b.status === 404 && /esa ruta/.test((b.datos && b.datos.error) || ""),
+    `y sin sesion tampoco pasa de ${ruta}`);
+}
+// Y que el intento no haya hecho nada: sigue con su nombre y sus sobres.
+const trasElIntento = (await dona("yo")).datos;
+vale(trasElIntento.yo.nombre === "Doña Nadie",
+  `el intento no le cambio el nombre (se llama "${trasElIntento.yo.nombre}")`);
+vale((await dona("yo")).datos.listos < 20, "ni le regalo los veinte sobres que pidio");
+vale(trasElIntento.dentro === true, "ni borro la cuenta desde la que se intento");
+
+// Si mañana se añade otro endpoint del panel y se olvida la guardia, el
+// agujero no se ve de ninguna otra forma: la ruta funcionaria perfectamente,
+// solo que para cualquiera. Por eso se mira el fuente y no solo las
+// respuestas, que solo cubren las rutas que hoy existen.
+const funcionesPanel = [...fuente.matchAll(/async function (admin[A-Za-z]+)\s*\(/g)].map((m) => m[1]);
+vale(funcionesPanel.length >= 5, `estan las funciones del panel (${funcionesPanel.length})`);
+const sinGuardia = funcionesPanel.filter((n) => {
+  const i = fuente.indexOf("async function " + n + "(");
+  return !/quienAdmin\(request, env\)/.test(fuente.slice(i, fuente.indexOf("\n}", i)));
+});
+vale(sinGuardia.length === 0,
+  `toda funcion del panel comprueba el admin${sinGuardia.length ? ": " + sinGuardia.join(", ") : ""}`);
+// Y que el correo del admin no se haya colado en claro en ningun sitio.
+const huellaAdmin = (fuente.match(/const ADMIN_HUELLA = '([0-9a-f]+)'/) || [])[1];
+vale(huellaAdmin && huellaAdmin.length === 64, "el admin se guarda como SHA-256, no como correo");
+vale(!/@gmail\.com|@hotmail\.|@outlook\./i.test(fuente), "no hay ningun correo personal escrito en el worker");
+
 console.log("\n--- el catálogo ---");
 const cat = JSON.parse(readFileSync(join(RAIZ, "public/cumple/cartas.json"), "utf8")).cartas;
 vale(cat.length === 31, "son 31 cartas");
