@@ -330,11 +330,25 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .hecho .chico{font-size:calc(2.2 * var(--u));color:var(--dim);line-height:2;max-width:26ch}
 
 /* ---------------- botones ---------------- */
-.botonera{grid-area:2/1;display:flex;gap:9px;flex-wrap:wrap;justify-content:center;
+/* La cuenta y los botones, en la misma fila del grid de la escena. La cuenta
+   no se desvanece con ellos: es un dato, y se quiere leer desde el principio. */
+.mandos{grid-area:2/1;display:grid;gap:9px;justify-items:center;
+  width:min(100%,760px)}
+/* Todos del mismo ancho, que es lo que pidio Rick, y asi no parece que unos
+   pesen mas que otros. Rejilla y no flex: con flex el ancho lo decidia el
+   texto de cada uno. Las columnas caben enteras a 760, y por debajo se van
+   partiendo solas sin dejar de ser iguales entre si. */
+.botonera{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:9px;width:100%;
   opacity:0;transition:opacity .4s ease .75s}
 .abierto .botonera{opacity:1}
+/* El relleno de los lados cede en pantallas estrechas. A 320 los botones
+   salen de 143 y "VER COLECCION" pide 114 de texto: con 14 a cada lado se
+   quedaba en 113 y partia en dos lineas, asi que esa fila crecia y las de
+   abajo no. De 467 para arriba son los 14 de siempre. */
 .btn{font-family:var(--pix);font-size:8px;letter-spacing:.1em;line-height:1;cursor:pointer;
-  padding:12px 14px;background:transparent;border:1px solid var(--line);color:var(--ink)}
+  padding:12px clamp(8px,3vw,14px);background:transparent;border:1px solid var(--line);
+  color:var(--ink)}
 .btn:hover{color:var(--hot);border-color:var(--hot)}
 .btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .btn.lleno{background:var(--hot);color:#070707;border-color:var(--hot)}
@@ -477,8 +491,11 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 /* Cuando no toca sobre, el pack se queda apagado y debajo va la cuenta atras. */
 .sobre[disabled]{cursor:default}
 .sobre[disabled] .pack{opacity:.4;filter:grayscale(1)}
+/* La cuenta de sobres vivia colgada del sobre, asi que al abrir una carta
+   desaparecia justo cuando quieres saber si te queda otro. Ahora va encima de
+   los botones, que es donde se mira, y se ve siempre. */
 .cuantos{display:block;font-size:6px;color:var(--dim);letter-spacing:.1em;
-  line-height:2.4;margin-top:6px}
+  line-height:2.4;text-align:center;margin:0}
 
 /* Cuando ya hay carta en pantalla, el sobre esta escondido: la cuenta atras
    al siguiente tiene que verse igual, o no se sabe cuando volver. */
@@ -664,7 +681,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       </span>
     </span>
     <span class="pide" id="pide">TOCA PARA ABRIR</span>
-    <span class="cuantos" id="cuantos"></span>
   </button>
 
   <div class="cartel" id="cartel">
@@ -766,15 +782,18 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
   <p class="proximo" id="proximo"></p>
 
-  <div class="botonera" id="botonera">
-    <button class="btn" id="girar" type="button">CONFIRMAR ASISTENCIA</button>
-    <!-- Guardada, no borrada: el lienzo que dibuja la imagen sigue entero mas
-         abajo. Para devolverla, quitar el hidden de esta linea. -->
-    <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
-    <button class="btn" id="ver-col" type="button">VER COLECCION</button>
-    <button class="btn" id="ver-tru" type="button">INTERCAMBIAR</button>
-    <button class="btn" id="ver-reglas" type="button">REGLAS</button>
-    <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
+  <div class="mandos">
+    <p class="cuantos" id="cuantos"></p>
+    <div class="botonera" id="botonera">
+      <button class="btn" id="girar" type="button">ASISTENCIA</button>
+      <!-- Guardada, no borrada: el lienzo que dibuja la imagen sigue entero mas
+           abajo. Para devolverla, quitar el hidden de esta linea. -->
+      <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
+      <button class="btn" id="ver-col" type="button">VER COLECCION</button>
+      <button class="btn" id="ver-tru" type="button">INTERCAMBIAR</button>
+      <button class="btn" id="ver-reglas" type="button">REGLAS</button>
+      <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
+    </div>
   </div>
 
 </div>
@@ -1174,7 +1193,7 @@ function cierraSobre(){
     detras = !detras;
     blip("sel");
     cuerpo.classList.toggle("volteada", detras);
-    girar.textContent = detras ? "VER LA CARTA" : "CONFIRMAR ASISTENCIA";
+    girar.textContent = detras ? "VER LA CARTA" : "ASISTENCIA";
     if(detras) setTimeout(function(){
       var campo = document.getElementById("f-nombre");
       if(campo) campo.focus({ preventScroll: true });

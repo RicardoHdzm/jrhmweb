@@ -677,6 +677,33 @@ vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
 vale(/\.datos\{[^}]*min-height:0/.test(pagina),
   "y .datos puede encoger antes que empujar al pie fuera");
 
+// --- la cuenta de sobres y los botones ---
+// La cuenta vivia dentro del boton del sobre, asi que al abrir una carta
+// desaparecia justo cuando quieres saber si te queda otro.
+{
+  const sobre = pagina.indexOf('id="sobre"');
+  const cierra = pagina.indexOf("</button>", sobre);
+  vale(sobre > 0 && !pagina.slice(sobre, cierra).includes('id="cuantos"'),
+    "la cuenta de sobres ya no cuelga del sobre");
+  const c = pagina.indexOf('id="cuantos"');
+  const b = pagina.indexOf('id="botonera"');
+  vale(c > 0 && b > 0 && c < b, "va justo encima de los botones");
+}
+// Todos del mismo ancho. Rejilla de columnas iguales, no flex: con flex el
+// ancho lo decidia el texto de cada boton.
+vale(/\.botonera\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(\d+px,1fr\)\)/.test(pagina),
+  "los botones van en columnas iguales");
+vale(!/\.botonera\{[^}]*flex-wrap/.test(pagina), "y no en una fila flexible, que los hacia desiguales");
+// A 320 los botones salen de 143 y "VER COLECCION" pide 114 de texto: con 14
+// de relleno a cada lado partia en dos lineas y su fila crecia sola.
+vale(/\.btn\{[^}]*padding:12px clamp\(/.test(pagina),
+  "y el relleno cede en pantallas estrechas, para que ninguno parta en dos lineas");
+// El boton se llama ASISTENCIA en los dos sitios: el html y el texto que se
+// le pone al volver de la cara de atras.
+vale(!/CONFIRMAR ASISTENCIA/.test(pagina), "ya no dice CONFIRMAR ASISTENCIA en ningun sitio");
+vale(/>ASISTENCIA</.test(pagina) && /: "ASISTENCIA"/.test(pagina),
+  "dice ASISTENCIA tanto en el html como al volver de la cara de atras");
+
 // --- la portada ---
 // Las cinco estrellas arriba y las cinco abajo, con el dibujo de las cartas.
 {
