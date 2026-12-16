@@ -508,10 +508,23 @@ vale(!/g\.tiene\b/.test(pagina), "y no espera recibir la coleccion entera");
 // El borde del historial: verde si el trueque se hizo, rojo si no. Se mira que
 // las dos clases tengan su regla, porque una clase sin regla no falla en
 // ningun lado: la fila se queda con el borde de siempre y nadie se entera.
-vale(/\.tru-hist\.tru-ok\{border-color:var\(--bien\)\}/.test(pagina),
-  "el trueque hecho lleva borde verde");
-vale(/\.tru-hist\.tru-no\{border-color:var\(--mal\)\}/.test(pagina),
-  "y el que no se hizo, rojo");
+vale(/\.tru-ok \.tru-icono svg\{fill:var\(--bien\)\}/.test(pagina),
+  "el trueque hecho lleva palomita verde");
+vale(/\.tru-no \.tru-icono svg\{fill:var\(--mal\)\}/.test(pagina),
+  "y el que no se hizo, equis roja");
+// El color se fue del borde al icono: la caja entera de color hacia que cuatro
+// filas seguidas parecieran cuatro avisos, y el historial es consulta.
+vale(!/\.tru-hist\.tru-(ok|no)\{border-color/.test(pagina),
+  "y el borde vuelve a ser el gris de todo lo demas");
+vale(/<g id="si">/.test(pagina) && /<g id="no">/.test(pagina),
+  "los dos dibujos estan definidos una sola vez, como la estrella");
+// Dibujados, no escritos: esta fuente no trae ni palomita ni equis.
+vale(!/\u2713|\u2714|\u2717|\u2718|\u274c|\u2716/.test(pagina),
+  "sin caracteres de check o cruz, que la fuente no tiene");
+// Y delante del texto, que es donde Rick lo quiere y donde sirve.
+const iIco = pagina.indexOf('ico.className = "tru-icono"');
+const iTxt = pagina.indexOf('p.append.apply(p, cuentaTrueque(t))');
+vale(iIco > 0 && iTxt > iIco, "el icono va antes de la descripcion");
 vale(/--bien:#[0-9a-f]{6}/.test(pagina) && /--mal:#[0-9a-f]{6}/.test(pagina),
   "con los dos colores definidos");
 vale(/"tru-ok" : "tru-no"/.test(pagina),

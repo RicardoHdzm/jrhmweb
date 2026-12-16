@@ -454,13 +454,15 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .tru-hist .tru-t{color:var(--dim)}
 .tru-hist .tru-t b{color:var(--ink)}
 .tru-hist.tru-ok .tru-t b{color:var(--hot)}
-/* El borde dice como acabo sin tener que leer la linea entera: verde el que se
-   hizo, rojo todo lo demas (lo cancelaste, te dijeron que no, o se cayo solo).
-   Solo cambia el borde; el texto sigue apagado porque el historial es consulta
-   y no aviso. El color no lleva informacion que no este escrita al lado, asi
-   que quien no lo distinga no se pierde nada. */
-.tru-hist.tru-ok{border-color:var(--bien)}
-.tru-hist.tru-no{border-color:var(--mal)}
+/* Como acabo cada trueque se ve en el icono de delante y no en el borde: con
+   el borde entero de color, cuatro filas seguidas parecian cuatro avisos, y el
+   historial es consulta. Asi el color ocupa lo justo y la caja sigue siendo
+   del gris de todo lo demas. El color no lleva nada que no este escrito al
+   lado, asi que quien no lo distinga no se pierde nada. */
+.tru-icono{flex:0 0 auto;display:flex;align-items:center}
+.tru-icono svg{height:7px;width:auto;display:block}
+.tru-ok .tru-icono svg{fill:var(--bien)}
+.tru-no .tru-icono svg{fill:var(--mal)}
 .tru-cuando{font-size:6px;color:var(--dim2);line-height:2.2;flex:0 0 auto}
 /* Las estrellas junto al nombre, solo en las propuestas que recibes: es el
    unico sitio donde hay algo que decidir. Son las mismas de la carta grande,
@@ -522,6 +524,26 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     <rect x="2" y="5" width="5" height="2"/>
     <rect x="1" y="7" width="2" height="1"/><rect x="6" y="7" width="2" height="1"/>
     <rect x="1" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/>
+  </g>
+  <!-- La palomita y la equis del historial de trueques, a la misma rejilla
+       que la estrella: dos trazos gruesos en diagonal. No se usan los
+       caracteres de check y cruz porque esta fuente no los trae y saldrian
+       con otra tipografia. -->
+  <g id="si">
+    <rect x="0" y="3" width="2" height="2"/><rect x="1" y="4" width="2" height="2"/>
+    <rect x="2" y="5" width="2" height="2"/><rect x="3" y="4" width="2" height="2"/>
+    <rect x="4" y="3" width="2" height="2"/><rect x="5" y="2" width="2" height="2"/>
+    <rect x="6" y="1" width="2" height="2"/><rect x="7" y="0" width="2" height="2"/>
+  </g>
+  <!-- La equis va corrida una unidad: ocupa siete de las nueve del lienzo y
+       sin esto quedaba pegada a la izquierda, mas chica que la palomita. -->
+  <g id="no">
+    <rect x="1" y="0" width="2" height="2"/><rect x="2" y="1" width="2" height="2"/>
+    <rect x="3" y="2" width="2" height="2"/><rect x="4" y="3" width="2" height="2"/>
+    <rect x="5" y="4" width="2" height="2"/><rect x="6" y="5" width="2" height="2"/>
+    <rect x="6" y="0" width="2" height="2"/><rect x="5" y="1" width="2" height="2"/>
+    <rect x="3" y="3" width="2" height="2"/><rect x="2" y="4" width="2" height="2"/>
+    <rect x="1" y="5" width="2" height="2"/>
   </g></defs>
 </svg>
 
@@ -1866,7 +1888,14 @@ function aplicaEstado(d){
 
   function filaHist(t){
     var f = document.createElement("div");
-    f.className = "tru-f tru-hist " + (t.estado === "hecho" ? "tru-ok" : "tru-no");
+    var salioBien = t.estado === "hecho";
+    f.className = "tru-f tru-hist " + (salioBien ? "tru-ok" : "tru-no");
+    var ico = document.createElement("span");
+    ico.className = "tru-icono";
+    ico.innerHTML = '<svg viewBox="0 0 9 7" shape-rendering="crispEdges"' +
+      ' aria-hidden="true"><use href="#' + (salioBien ? "si" : "no") + '"/></svg>';
+    ico.setAttribute("aria-label", salioBien ? "se hizo" : "no se hizo");
+    f.appendChild(ico);
     var p = document.createElement("p");
     p.className = "tru-t";
     p.append.apply(p, cuentaTrueque(t));
