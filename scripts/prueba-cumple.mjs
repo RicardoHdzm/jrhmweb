@@ -85,6 +85,26 @@ async function entra(correo, nombre, retraso) {
 
 const TABLAS = ["trueques", "cartas", "sobres", "sesiones", "ligas", "usuarios"];
 
+// El calculo de sobres del worker, recortado y traido aqui. Se recorta en vez
+// de importar porque src/cumple.js es un modulo de Worker y traerlo entero
+// arrastraria el fetch y los bindings.
+//
+// Va arriba del todo porque el kit de bienvenida cambia las cuentas de sobres
+// de TODA la suite: desde el 16 de diciembre todo el mundo tiene cinco mas.
+// Las pruebas de abajo decian "4 sobres" y "un sobre" a secas, y el dia que el
+// kit entro se pusieron rojas de golpe con el sitio funcionando perfectamente.
+// Ahora se le pregunta al worker cuanto reparte HOY en vez de escribirlo a
+// mano, asi que valen igual antes y despues de la fecha, y seguiran valiendo
+// si el kit se cambia o se quita.
+const fuente = readFileSync(join(RAIZ, "src/cumple.js"), "utf8").split("\r\n").join("\n");
+const desde = fuente.indexOf("const RANURA = ");
+const hasta = fuente.indexOf("\n}", fuente.indexOf("function estadoSobres")) + 2;
+vale(desde >= 0 && hasta > 2, "se pudo recortar el calculo de sobres del worker");
+const reloj = new Function(
+  fuente.slice(desde, hasta) +
+  "\nreturn { estadoSobres, ranuraDe, RANURA_TOPE, KIT, KIT_DESDE };")();
+const KIT_HOY = reloj.estadoSobres(0, 0, Date.now()).kit;
+
 console.log("\n--- limpieza ---");
 for (const t of TABLAS) sql(`DELETE FROM ${t}`);
 console.log("  tablas vacías");
@@ -95,7 +115,8 @@ let r = await ana("yo");
 vale(r.datos.dentro === true, "la sesión queda abierta");
 vale(r.datos.yo.nombre === "Ana", "guarda el nombre");
 vale(r.datos.total === 31, "el set son 31 cartas");
-vale(r.datos.listos === 4, "con 3 ranuras de retraso tiene 4 sobres (tiene " + r.datos.listos + ")");
+vale(r.datos.listos === 4 + KIT_HOY,
+  `con 3 ranuras de retraso tiene ${4 + KIT_HOY} sobres (tiene ${r.datos.listos})`);
 vale(r.datos.distintas === 0, "empieza sin cartas");
 vale(r.datos.ultima === null, "y sin última carta");
 
@@ -107,19 +128,20 @@ vale((await fuera("gente")).status === 401, "ni ver la lista de invitados");
 
 console.log("\n--- abrir sobres ---");
 const sacadas = [];
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < 4 + KIT_HOY; i++) {
   const s = await ana("sobre", {});
   if (s.status !== 200) { vale(false, "sobre " + (i + 1) + ": " + JSON.stringify(s.datos)); break; }
   sacadas.push(s.datos.carta.num);
 }
-vale(sacadas.length === 4, "salen los 4 sobres que tenía");
+vale(sacadas.length === 4 + KIT_HOY, `salen los ${4 + KIT_HOY} sobres que tenía`);
 r = await ana("sobre", {});
 vale(r.status === 425, "el quinto se rechaza con 425 (dio " + r.status + ")");
 
 r = await ana("yo");
-vale(Object.values(r.datos.coleccion).reduce((a, b) => a + b, 0) === 4, "tiene 4 copias");
+vale(Object.values(r.datos.coleccion).reduce((a, b) => a + b, 0) === 4 + KIT_HOY,
+  `tiene ${4 + KIT_HOY} copias`);
 vale(r.datos.listos === 0, "y ningún sobre pendiente");
-vale(r.datos.ultima === sacadas[3], "recuerda la última que sacó");
+vale(r.datos.ultima === sacadas[sacadas.length - 1], "recuerda la última que sacó");
 vale(typeof r.datos.proxima === "number" && r.datos.proxima > Date.now(), "sabe cuándo es el siguiente");
 
 console.log("\n--- la ranura no se gasta dos veces ---");
@@ -128,7 +150,13 @@ console.log("\n--- la ranura no se gasta dos veces ---");
 // acuerde de comprobarlo.
 for (const t of TABLAS) sql(`DELETE FROM ${t}`);
 const zoe = await entra("zoe@ejemplo.test", "Zoe", 0);
-vale((await zoe("yo")).datos.listos === 1, "recién dada de alta tiene exactamente un sobre");
+vale((await zoe("yo")).datos.listos === 1 + KIT_HOY,
+  `recién dada de alta tiene ${1 + KIT_HOY} sobres: el suyo y el kit`);
+// Y para lo que viene hace falta que le quede UNO solo: se le adelanta el alta
+// tantas ranuras como reparta el kit. Con seis disponibles, cuatro peticiones
+// a la vez saldrian bien por su cuenta y no se veria lo que se quiere ver.
+if (KIT_HOY) sql(`UPDATE usuarios SET alta = alta + ${KIT_HOY} WHERE correo = 'zoe@ejemplo.test'`);
+vale((await zoe("yo")).datos.listos === 1, "y se le deja con un solo sobre para la prueba");
 const simultaneas = await Promise.all([zoe("sobre", {}), zoe("sobre", {}), zoe("sobre", {}), zoe("sobre", {})]);
 const exitos = simultaneas.filter((x) => x.status === 200).length;
 vale(exitos === 1, "cuatro peticiones a la vez reparten una sola carta (fueron " + exitos + ")");
@@ -151,7 +179,7 @@ const DOS_H = 2 * 60 * 60 * 1000;
 const yaAbrio = sql(`SELECT COUNT(*) AS n FROM sobres
   WHERE usuario = (SELECT id FROM usuarios WHERE correo = 'zoe@ejemplo.test')`)[0].n;
 async function enRanura(n) {
-  sql("UPDATE usuarios SET alta = " + (n - yaAbrio) + " WHERE correo = 'zoe@ejemplo.test'");
+  sql("UPDATE usuarios SET alta = " + (n - yaAbrio + KIT_HOY) + " WHERE correo = 'zoe@ejemplo.test'");
   return (await zoe("yo")).datos;
 }
 
@@ -423,13 +451,6 @@ vale(desfasadas.length === 0,
 //
 // Lo que se vigila es que antes no de nada y que despues de exactamente cinco
 // sobres mas. Ni cuatro ni seis: un kit que da de mas se come el calendario.
-const fuente = readFileSync(join(RAIZ, "src/cumple.js"), "utf8").split("\r\n").join("\n");
-const desde = fuente.indexOf("const RANURA = ");
-const hasta = fuente.indexOf("\n}", fuente.indexOf("function estadoSobres")) + 2;
-vale(desde >= 0 && hasta > 2, "se pudo recortar el calculo de sobres del worker");
-const reloj = new Function(
-  fuente.slice(desde, hasta) +
-  "\nreturn { estadoSobres, ranuraDe, RANURA_TOPE, KIT, KIT_DESDE };")();
 
 vale(reloj.KIT === 5, `el kit son cinco sobres (son ${reloj.KIT})`);
 const antesDelKit = reloj.KIT_DESDE - 3600e3;

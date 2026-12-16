@@ -729,7 +729,8 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   <div class="col-in caja" role="dialog" aria-modal="true" aria-labelledby="salir-tit">
     <p class="col-tit" id="salir-tit">CERRAR SESION</p>
     <p class="pregunta-txt">No pierdes nada: tus cartas y tus sobres se quedan
-      en la cuenta. Para volver a entrar solicita acceso de nuevo.</p>
+      en la cuenta. Para volver a entrar, abre otra vez la liga que te mandamos
+      por correo: sigue valiendo.</p>
     <div class="pregunta-bot">
       <button class="btn" id="salir-no" type="button">SEGUIR AQUI</button>
       <button class="btn lleno" id="salir-si" type="button">CERRAR SESION</button>
@@ -2061,8 +2062,10 @@ var arrancarMusica;
       var d = await r.json();
       if(r.ok){
         form.hidden = true;
-        est.textContent = "Listo. Te mandamos una liga a " + correo +
-          ". Abrela en media hora o pide otra.";
+        est.textContent = d.yaVa
+          ? "Ya te mandamos una hace un momento. Buscala en tu correo, mira tambien en spam."
+          : "Listo. Te mandamos una liga a " + correo +
+            ". Guardala: te sirve para entrar las veces que quieras.";
       } else {
         est.textContent = d.error || "No se pudo. Intenta en un momento.";
         btn.disabled = false;
@@ -2134,10 +2137,7 @@ var arrancarMusica;
     }
 
     try{
-      // Evita que el navegador reutilice una copia antigua del catalogo.
-      var respuesta = await fetch("cartas.json", { cache: "no-store" });
-      if(!respuesta.ok) throw new Error("HTTP " + respuesta.status);
-      var cat = await respuesta.json();
+      var cat = await (await fetch("cartas.json")).json();
       guardaCatalogo(cat.cartas);
     }catch(e){
       est.textContent = "No se pudo cargar el set. Recarga la pagina.";

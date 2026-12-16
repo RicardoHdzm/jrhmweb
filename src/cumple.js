@@ -176,7 +176,25 @@ async function huellaDe(jeton) {
 
 const COOKIE = 'cumple';
 const DURA_SESION = 70 * 24 * 60 * 60 * 1000;   // bastante mas que la fiesta
-const DURA_LIGA = 30 * 60 * 1000;
+// La liga dura lo mismo que la sesion y vale las veces que haga falta. Era de
+// 30 minutos y de un solo uso, y eso salia carisimo: el invitado abre el correo
+// desde la app de Gmail, la sesion se queda en ESE navegador, y al entrar luego
+// desde WhatsApp o desde el icono de inicio no hay cookie y pide otra liga.
+// Medido: 101 ligas para 53 personas, 18 sin llegar a usarse, y una sola
+// direccion pidio 12. Con el limite de 100 correos al dia, el 23 nos
+// quedabamos sin poder dejar entrar a nadie justo el dia de la fiesta.
+//
+// Ahora el correo que ya tienen en la bandeja es su llave: la tocan desde el
+// navegador que sea, el dia que sea. A cambio, quien entre a ese buzon entra a
+// la cuenta. Es el trato de siempre de un magic link, y es bastante mejor que
+// la alternativa que valoramos, dejar entrar solo con el correo, que es no
+// tener contraseña ninguna.
+const DURA_LIGA = DURA_SESION;
+
+// Si acabamos de mandar una, no se manda otra: se le dice que la busque. Mata
+// los pedidos repetidos sin dejar fuera a quien de verdad la perdio, que puede
+// volver a pedirla pasado este rato.
+const ESPERA_REENVIO = 15 * 60 * 1000;
 
 function galleta(request, nombre) {
   const crudo = request.headers.get('Cookie') || '';
@@ -289,8 +307,21 @@ async function entrar(request, env) {
     return mal('No pudimos mandar el correo. Intenta en un momento.', 500);
   }
 
-  const jeton = jetonNuevo();
   const ahora = Date.now();
+
+  // Una cada cuarto de hora por correo. No se puede reenviar LA MISMA porque
+  // de la liga solo se guarda el hash, asi que lo que se hace es no mandar
+  // nada y decirle que la busque: la que ya tiene sigue valiendo.
+  const ultima = await env.CUMPLE_DB.prepare(
+    'SELECT creado FROM ligas WHERE correo = ? ORDER BY creado DESC LIMIT 1'
+  )
+    .bind(correo)
+    .first();
+  if (ultima && ahora - ultima.creado < ESPERA_REENVIO) {
+    return json({ mandado: false, yaVa: true });
+  }
+
+  const jeton = jetonNuevo();
   await env.CUMPLE_DB.prepare(
     'INSERT INTO ligas (huella, correo, nombre, creado, expira) VALUES (?, ?, ?, ?, ?)'
   )
@@ -300,6 +331,13 @@ async function entrar(request, env) {
   const origen = new URL(request.url).origin;
   const liga = `${origen}/cumple/?e=${jeton}`;
   if (!(await mandaLiga(env, correo, nombre, liga))) {
+    // Si el correo no salio, esta liga no existe para nadie: se borra. Si se
+    // quedara, el freno de los quince minutos le diria al siguiente intento
+    // que busque en su bandeja un correo que nunca se mando, y lo dejaria
+    // encerrado fuera justo cuando mas falta le hace entrar.
+    await env.CUMPLE_DB.prepare('DELETE FROM ligas WHERE huella = ?')
+      .bind(await huellaDe(jeton))
+      .run();
     return mal('No pudimos mandar el correo. Intenta en un momento.', 502);
   }
 
@@ -321,11 +359,12 @@ async function canjear(request, env) {
   const huella = await huellaDe(jeton);
 
   const liga = await db.prepare('SELECT * FROM ligas WHERE huella = ?').bind(huella).first();
-  if (!liga || liga.usado || liga.expira < ahora) {
+  if (!liga || liga.expira < ahora) {
     return mal('Esa liga ya no sirve. Pide una nueva.', 410);
   }
-  // De un solo uso: se marca antes de crear nada, para que dos clics seguidos
-  // no abran dos sesiones.
+  // Ya no es de un solo uso. Se sigue anotando CUANDO se uso la primera vez,
+  // que es lo que distingue un alta de una vuelta a entrar.
+  const primeraVez = !liga.usado;
   await db.prepare('UPDATE ligas SET usado = ? WHERE huella = ? AND usado IS NULL')
     .bind(ahora, huella)
     .run();
@@ -342,10 +381,19 @@ async function canjear(request, env) {
       .first();
     usuario = r;
   } else {
-    await db.prepare('UPDATE usuarios SET visto = ?, nombre = ? WHERE id = ?')
-      .bind(ahora, liga.nombre, usuario.id)
-      .run();
-    usuario.nombre = liga.nombre;
+    // El nombre se toma solo la primera vez que se canjea esta liga. Antes se
+    // reescribia en cada canje, y ahora que una liga vale muchas veces eso
+    // haria que abrir un correo viejo te revirtiera el nombre que ya cambiaste.
+    if (primeraVez) {
+      await db.prepare('UPDATE usuarios SET visto = ?, nombre = ? WHERE id = ?')
+        .bind(ahora, liga.nombre, usuario.id)
+        .run();
+      usuario.nombre = liga.nombre;
+    } else {
+      await db.prepare('UPDATE usuarios SET visto = ? WHERE id = ?')
+        .bind(ahora, usuario.id)
+        .run();
+    }
   }
 
   const sesion = jetonNuevo();
