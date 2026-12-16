@@ -19,7 +19,7 @@
 
 import { execSync } from "node:child_process";
 import { webcrypto as crypto } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -318,18 +318,40 @@ const nel = await entra("nel@ejemplo.test", "Nel", 0);
 
 vale((await lia("yo")).datos.rsvp === null, "se empieza sin responder");
 
+// Quien viene tiene que decir de comer. No es un capricho del formulario: lo
+// exige el worker, que es lo unico que no se puede saltar.
 r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2 });
+vale(r.status === 400, "confirmar sin elegir platillo no cuela");
+r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "pizza" });
+vale(r.status === 400, "ni inventarse uno que no esta en el menu");
+r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "angus" });
+vale(r.status === 400, "ni olvidarse del de quien te acompaña");
+
+r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "angus", plato2: "costilla" });
 vale(r.status === 200 && r.datos.rsvp.asiste === true && r.datos.rsvp.acomp === 2, "Lia confirma con 2");
+vale(r.datos.rsvp.plato === "angus" && r.datos.rsvp.plato2 === "costilla", "y con lo que van a comer");
 r = await lia("yo");
 vale(r.datos.rsvp && r.datos.rsvp.asiste === true && r.datos.rsvp.acomp === 2,
   "al volver, la confirmación sigue guardada");
+vale(r.datos.rsvp.plato === "angus" && r.datos.rsvp.plato2 === "costilla",
+  "y el pedido tambien");
 
-r = await max("rsvp", { nombre: "Max", asiste: true, acomp: 999 });
+// No querer platillo es una respuesta, y se guarda como tal.
+r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 0, plato: "nada" });
+vale(r.status === 200 && r.datos.rsvp.plato === "nada" && r.datos.rsvp.plato2 === null,
+  "no querer platillo se guarda, y al quedarse sin +1 se va el segundo");
+// Y se la devuelve a como estaba, que los conteos de mas abajo cuentan con
+// sus dos acompañantes.
+await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "angus", plato2: "costilla" });
+
+r = await max("rsvp", { nombre: "Max", asiste: true, acomp: 999, plato: "nada", plato2: "nada" });
 vale(r.datos.rsvp.acomp === 10, "los acompañantes se topan en 10 (quedó " + r.datos.rsvp.acomp + ")");
 
 r = await nel("rsvp", { nombre: "Nel", asiste: false, acomp: 3 });
 vale(r.datos.rsvp.asiste === false && r.datos.rsvp.acomp === 0,
   "quien no va no arrastra acompañantes");
+vale(r.datos.rsvp.plato === null && r.datos.rsvp.plato2 === null,
+  "ni platillo, que a quien no viene no se le pregunta");
 
 const sinSesion = cliente();
 vale((await sinSesion("rsvp", { asiste: true })).status === 401, "sin sesión no se confirma");
@@ -367,7 +389,7 @@ vale(r.datos.sinResponder === 1, "y vuelve a contar como sin responder");
 vale(r.datos.pendientes[0] && r.datos.pendientes[0].sobres === 1,
   "y conserva su sobre al cambiar de lista");
 
-r = await lia("rsvp", { nombre: "Lia la de Culiacan", asiste: true, acomp: 0 });
+r = await lia("rsvp", { nombre: "Lia la de Culiacan", asiste: true, acomp: 0, plato: "angus" });
 vale(r.datos.nombre === "Lia la de Culiacan", "al confirmar se puede cambiar el nombre");
 vale((await lia("yo")).datos.yo.nombre === "Lia la de Culiacan", "y es el nombre de la cuenta");
 
@@ -843,6 +865,70 @@ vale(pagina.includes(".sin-frente .frente{visibility:hidden}"),
     "hay " + cuantas + " animaciones en la pagina; si cambia el numero, mira " +
     "si la nueva cae dentro de una cara de la carta y necesita lo de arriba");
 }
+
+// --- el menu de la fiesta ---
+// Esta escrito en dos sitios: el worker, que valida y suma el pedido, y el
+// formulario, que es lo que lee el invitado. Si se separan, el panel acabaria
+// contando platos con un nombre que nadie vio nunca.
+{
+  const i = fuente.indexOf("const PLATILLOS = {");
+  const bloque = i >= 0 ? fuente.slice(i, fuente.indexOf("};", i)) : "";
+  const delWorker = [];
+  for (const linea of bloque.split("\n")) {
+    const m = linea.match(/^\s*([a-z0-9]+):\s*'(.+)',\s*$/);
+    if (m) delWorker.push([m[1], m[2]]);
+  }
+  vale(delWorker.length === 3, "el menu del worker tiene tres opciones");
+  for (const [clave, texto] of delWorker) {
+    const linea = '<option value="' + clave + '">' + texto + '</option>';
+    const n = pagina.split(linea).length - 1;
+    vale(n === 2, clave + " esta escrito igual en los dos desplegables del formulario");
+  }
+  // "Sin Platillo" tiene que ser una opcion de verdad: no es lo mismo que no
+  // haber elegido, y para el pedido esa diferencia cuenta.
+  vale(delWorker.some(([k]) => k === "nada"), "no querer platillo es una opcion y no un hueco");
+}
+
+// --- se guarda y se valida ---
+vale(fuente.includes("if (asiste && !Object.prototype.hasOwnProperty.call(PLATILLOS, plato))"),
+  "a quien viene se le exige elegir del menu");
+vale(fuente.includes("if (asiste && acomp > 0 && !Object.prototype.hasOwnProperty.call(PLATILLOS, plato2))"),
+  "y si trae a alguien, tambien lo de esa persona");
+vale(fuente.includes("'UPDATE usuarios SET asiste = ?, acomp = ?, platillo = ?, platillo2 = ?, rsvp_en = ?, nombre = ? WHERE id = ?'"),
+  "el pedido se guarda con la respuesta");
+vale(fuente.includes("platillo = NULL, platillo2 = NULL"),
+  "y desconfirmar se lo lleva, para que el panel no cuente platos de quien ya no viene");
+
+// --- las columnas existen ---
+{
+  const esquema = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+  vale(esquema.includes("platillo  TEXT") && esquema.includes("platillo2 TEXT"),
+    "una base nueva ya nace con las columnas del menu");
+  // La base que ya existe necesita la migracion, y tiene que estar escrita.
+  const mig = readdirSync(join(RAIZ, "migraciones"));
+  const suya = mig.filter((f) => f.includes("platillo"));
+  vale(suya.length === 1, "y la que ya existia tiene su migracion");
+  const texto = readFileSync(join(RAIZ, "migraciones", suya[0]), "utf8");
+  vale(texto.includes("ALTER TABLE usuarios ADD COLUMN platillo  TEXT") &&
+       texto.includes("ALTER TABLE usuarios ADD COLUMN platillo2 TEXT"),
+    "que añade las dos columnas");
+  // El orden importa: el worker nuevo escribe esas columnas en cada
+  // confirmacion, asi que si se despliega antes de aplicarla, fallan todas.
+  vale(texto.includes("antes de desplegar el worker nuevo"),
+    "y dice que se aplica antes de desplegar, que es el orden que no se puede equivocar");
+}
+
+// --- quien confirmo antes de que hubiera menu ---
+vale(fuente.includes("plato: usuario.platillo || null"),
+  "la pagina recibe lo que pidio, o null si todavia no ha pedido");
+vale(pagina.includes("if(r.asiste && (!r.plato || (r.acomp > 0 && !r.plato2))){"),
+  "y a quien confirmo sin menu se le vuelve a abrir el formulario");
+vale(pagina.includes('decir("Ya hay menu. Elige de comer y vuelve a enviar.");'),
+  "diciendole por que, que si no parece que se perdio su respuesta");
+
+// --- y Rick puede leer el pedido ---
+vale(fuente.includes("menu: PLATILLOS,"), "el panel recibe el menu del worker");
+vale(fuente.includes("plato: u.platillo || null,"), "y lo que pidio cada quien");
 
 
 // A 320 los botones salen de 143 y "VER COLECCION" pide 114 de texto: con 14

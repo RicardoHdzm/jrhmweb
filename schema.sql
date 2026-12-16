@@ -31,6 +31,13 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- deshacer. Es tambien de donde sale /asistentes.
   asiste  INTEGER,
   acomp   INTEGER NOT NULL DEFAULT 0,
+  -- Lo que va a comer, y lo que come su +1. Se guarda la clave del menu
+  -- (angus, costilla, nada), no el texto: asi el nombre o el precio del
+  -- platillo se pueden cambiar sin tocar lo ya guardado. NULL es que todavia
+  -- no lo ha elegido, que es el caso de quien confirmo antes de que hubiera
+  -- menu. platillo2 solo tiene sentido con acomp mayor que cero.
+  platillo  TEXT,
+  platillo2 TEXT,
   rsvp_en INTEGER
 );
 

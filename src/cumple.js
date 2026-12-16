@@ -235,7 +235,8 @@ async function quienEs(request, env) {
   const jeton = galleta(request, COOKIE);
   if (!jeton) return null;
   const fila = await env.CUMPLE_DB.prepare(
-    `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.asiste, u.acomp, s.expira
+    `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.asiste, u.acomp,
+            u.platillo, u.platillo2, s.expira
        FROM sesiones s JOIN usuarios u ON u.id = s.usuario
       WHERE s.huella = ?`
   )
@@ -488,7 +489,14 @@ async function yo(request, env) {
     // null mientras no haya respondido; si respondio, lo que dijo.
     rsvp: usuario.asiste === null || usuario.asiste === undefined
       ? null
-      : { asiste: usuario.asiste === 1, acomp: usuario.acomp || 0 },
+      : {
+          asiste: usuario.asiste === 1,
+          acomp: usuario.acomp || 0,
+          // null aqui significa que confirmo antes de que hubiera menu. La
+          // pagina lo usa para volver a abrirle el formulario y pedirselo.
+          plato: usuario.platillo || null,
+          plato2: usuario.platillo2 || null,
+        },
     yo: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo },
     coleccion,
     distintas: Object.keys(coleccion).length,
@@ -563,7 +571,12 @@ async function confirma(request, env) {
 
   // Desconfirmar: vuelve a dejarlo sin responder y lo saca de /asistentes.
   if (cuerpo.quitar === true) {
-    await db.prepare('UPDATE usuarios SET asiste = NULL, acomp = 0, rsvp_en = ? WHERE id = ?')
+    // Se va tambien el pedido: si vuelve a confirmar puede querer otra cosa,
+    // y dejarlo puesto haria que el panel contara un plato de alguien que
+    // ahora mismo no viene.
+    await db.prepare(
+      'UPDATE usuarios SET asiste = NULL, acomp = 0, platillo = NULL, platillo2 = NULL, rsvp_en = ? WHERE id = ?'
+    )
       .bind(ahora, usuario.id)
       .run();
     return json({ rsvp: null });
@@ -573,18 +586,34 @@ async function confirma(request, env) {
   // Los acompañantes solo cuentan si viene, y con un tope: el campo es libre y
   // alguien va a escribir 999 por probar.
   const acomp = asiste ? Math.max(0, Math.min(10, parseInt(cuerpo.acomp, 10) || 0)) : 0;
+  // El platillo solo se pide a quien viene, y el segundo solo a quien trae
+  // acompañante. Se valida contra el menu y no se acepta vacio: "Sin Platillo"
+  // es una opcion de verdad, asi que no elegir nada no es lo mismo que no
+  // querer nada, y para el pedido esa diferencia importa.
+  const plato = asiste ? String((cuerpo.plato != null ? cuerpo.plato : '')) : '';
+  if (asiste && !Object.prototype.hasOwnProperty.call(PLATILLOS, plato)) {
+    return mal('Elige un platillo.');
+  }
+  const plato2 = asiste && acomp > 0 ? String((cuerpo.plato2 != null ? cuerpo.plato2 : '')) : '';
+  if (asiste && acomp > 0 && !Object.prototype.hasOwnProperty.call(PLATILLOS, plato2)) {
+    return mal('Elige tambien el platillo de tu acompañante.');
+  }
+
   const nombre = limpiaNombre(cuerpo.nombre) || usuario.nombre;
   if (nombre.length < 2) return mal('Pon tu nombre, aunque sea el apodo.');
 
   // El nombre de la cuenta es el que se ve en /asistentes y en los trueques:
   // uno solo por persona, para que no haya dos versiones del mismo invitado.
   await db.prepare(
-    'UPDATE usuarios SET asiste = ?, acomp = ?, rsvp_en = ?, nombre = ? WHERE id = ?'
+    'UPDATE usuarios SET asiste = ?, acomp = ?, platillo = ?, platillo2 = ?, rsvp_en = ?, nombre = ? WHERE id = ?'
   )
-    .bind(asiste, acomp, ahora, nombre, usuario.id)
+    .bind(asiste, acomp, plato || null, plato2 || null, ahora, nombre, usuario.id)
     .run();
 
-  return json({ rsvp: { asiste: asiste === 1, acomp }, nombre });
+  return json({
+    rsvp: { asiste: asiste === 1, acomp, plato: plato || null, plato2: plato2 || null },
+    nombre,
+  });
 }
 
 // La lista de quien viene. No pide sesion, igual que la invitacion: quien
@@ -918,6 +947,7 @@ async function adminGente(request, env) {
   const [filas, correos] = await db.batch([
     db.prepare(
       `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.asiste, u.acomp, u.visto, u.creado,
+              u.platillo, u.platillo2,
               (SELECT COUNT(*) FROM sobres  s WHERE s.usuario = u.id) AS abiertos,
               (SELECT COUNT(DISTINCT c.num) FROM cartas c WHERE c.usuario = u.id) AS distintas,
               (SELECT COUNT(*) FROM ligas   l WHERE l.correo = u.correo) AS ligas
@@ -939,6 +969,8 @@ async function adminGente(request, env) {
   return json({
     yo: jefe.nombre,
     ahora,
+    // El menu viaja al panel para que los nombres salgan de un solo sitio.
+    menu: PLATILLOS,
     correos: { hoy: c.hoy || 0, dia: c.dia || 0, tope: 100 },
     gente: filas.results.map((u) => ({
       id: u.id,
@@ -946,6 +978,8 @@ async function adminGente(request, env) {
       correo: u.correo,
       asiste: u.asiste,
       acomp: u.acomp,
+      plato: u.platillo || null,
+      plato2: u.platillo2 || null,
       visto: u.visto,
       abiertos: u.abiertos,
       distintas: u.distintas,
@@ -1032,6 +1066,16 @@ async function adminNombre(request, env) {
 // El nombre y la rareza salen del catalogo del worker y no de otra peticion:
 // el panel no carga cartas.json, y pedirselo aparte seria un viaje mas para
 // repetir datos que aqui ya estan.
+// El menu de la fiesta. La clave es lo que se guarda en la base; el texto es
+// lo que se lee, y esta escrito igual en el formulario de la invitacion. La
+// prueba compara los dos sitios, porque si se separan el panel acabaria
+// sumando pedidos con un nombre que el invitado nunca vio.
+const PLATILLOS = {
+  angus: 'Hamburguesa Angus con Papas $150',
+  costilla: 'Sandwich de Costilla BBQ $140',
+  nada: 'Sin Platillo',
+};
+
 async function adminCartas(request, env) {
   const jefe = await quienAdmin(request, env);
   if (!jefe) return mal('No existe esa ruta.', 404);

@@ -327,7 +327,7 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
   color:var(--ink);font-family:var(--pix);font-size:calc(2.3 * var(--u));
   padding:calc(2.4 * var(--u)) calc(2.2 * var(--u));border-radius:0}
 .campo input:focus,.campo select:focus{outline:none;border-color:var(--hot)}
-.campo.mal input{border-color:#ff6b6b}
+.campo.mal input,.campo.mal select{border-color:#ff6b6b}
 .dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .estado{font-size:calc(1.9 * var(--u));line-height:2;color:var(--dim);min-height:2em;text-align:center;
   flex:0 0 auto;margin-top:auto;padding-top:6px}
@@ -823,12 +823,34 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
                 </select>
               </div>
             </div>
+            <!-- El platillo solo aparece si vienes, y el del +1 solo si traes
+                 a alguien: preguntar de comer a quien ya dijo que no podra
+                 seria raro. Lo esconde y lo saca pintaPlatos. -->
+            <div class="campo" id="c-plato" hidden>
+              <label for="f-plato">QUE VAS A COMER</label>
+              <select id="f-plato" name="plato">
+                <option value="">Elige...</option>
+                <option value="angus">Hamburguesa Angus con Papas $150</option>
+                <option value="costilla">Sandwich de Costilla BBQ $140</option>
+                <option value="nada">Sin Platillo</option>
+              </select>
+            </div>
+            <div class="campo" id="c-plato2" hidden>
+              <label for="f-plato2">Y TU +1</label>
+              <select id="f-plato2" name="plato2">
+                <option value="">Elige...</option>
+                <option value="angus">Hamburguesa Angus con Papas $150</option>
+                <option value="costilla">Sandwich de Costilla BBQ $140</option>
+                <option value="nada">Sin Platillo</option>
+              </select>
+            </div>
             <button class="btn lleno" type="submit" id="f-btn" style="width:100%">ENVIAR</button>
           </form>
 
           <div class="hecho" id="hecho" hidden>
             <p class="grande" id="hecho-t"></p>
             <p class="chico" id="hecho-s"></p>
+            <p class="chico" id="hecho-p"></p>
             <button class="btn" id="desconfirmar" type="button">CAMBIAR RESPUESTA</button>
           </div>
 
@@ -1378,7 +1400,26 @@ var pedirGato = null;
   var btn = document.getElementById("f-btn");
   var fila = document.getElementById("c-nombre");
   var quitar = document.getElementById("desconfirmar");
+  var cPlato = document.getElementById("c-plato");
+  var cPlato2 = document.getElementById("c-plato2");
   var enviando = false;
+
+  // Que preguntas de comida tienen sentido ahora mismo.
+  function pintaPlatos(){
+    var viene = form.elements.asiste.value === "si";
+    cPlato.hidden = !viene;
+    cPlato2.hidden = !(viene && form.elements.acomp.value === "1");
+  }
+  form.elements.asiste.addEventListener("change", pintaPlatos);
+  form.elements.acomp.addEventListener("change", pintaPlatos);
+
+  // El nombre del platillo se lee de la propia lista y no de una copia: si
+  // manana cambia el precio, se cambia en un sitio y aqui sale solo.
+  function nombrePlato(clave){
+    var ops = form.elements.plato.options;
+    for(var i = 0; i < ops.length; i++) if(ops[i].value === clave) return ops[i].textContent;
+    return "";
+  }
 
   function decir(t, clase){
     estado.textContent = t || "";
@@ -1395,12 +1436,28 @@ var pedirGato = null;
       btn.disabled = false;
       enviando = false;
       if(SESION.yo && !form.elements.nombre.value) form.elements.nombre.value = SESION.yo.nombre;
+      pintaPlatos();
       return;
     }
     // Lo guardado manda tambien en los desplegables, para que cambiar la
     // respuesta parta de lo que dijiste y no de los valores de fabrica.
     form.elements.asiste.value = r.asiste ? "si" : "no";
     form.elements.acomp.value = r.acomp ? "1" : "0";
+    form.elements.plato.value = r.plato || "";
+    form.elements.plato2.value = r.plato2 || "";
+    pintaPlatos();
+    // Quien confirmo antes de que existiera el menu no tiene platillo. A ese
+    // no se le enseña el "ya confirmaste", porque entonces no habria manera
+    // de pedirselo sin deshacer su respuesta: se le vuelve a abrir el
+    // formulario con lo que ya dijo puesto, y solo le falta elegir de comer.
+    if(r.asiste && (!r.plato || (r.acomp > 0 && !r.plato2))){
+      hecho.hidden = true;
+      form.hidden = false;
+      btn.disabled = false;
+      enviando = false;
+      decir("Ya hay menu. Elige de comer y vuelve a enviar.");
+      return;
+    }
     form.hidden = true;
     hecho.hidden = false;
     decir("");
@@ -1408,6 +1465,14 @@ var pedirGato = null;
     document.getElementById("hecho-s").textContent = r.asiste
       ? "Nos vemos el 23." + (r.acomp ? " Vienes con tu +1." : "")
       : "Gracias por avisar.";
+    var pedido = [];
+    if(r.asiste && r.plato){
+      pedido.push(r.plato === "nada" ? "Pediste: sin platillo." : "Pediste: " + nombrePlato(r.plato) + ".");
+      if(r.acomp && r.plato2){
+        pedido.push(r.plato2 === "nada" ? "Tu +1, sin platillo." : "Para tu +1: " + nombrePlato(r.plato2) + ".");
+      }
+    }
+    document.getElementById("hecho-p").textContent = pedido.join(" ");
   };
 
   form.addEventListener("submit", function(ev){
@@ -1420,6 +1485,18 @@ var pedirGato = null;
       return;
     }
     fila.classList.remove("mal");
+    // "Sin Platillo" es una respuesta; dejarlo en "Elige..." no lo es, y para
+    // el pedido la diferencia cuenta.
+    var viene = form.elements.asiste.value === "si";
+    cPlato.classList.toggle("mal", viene && !form.elements.plato.value);
+    if(viene && !form.elements.plato.value){
+      blip("error"); decir("Elige que vas a comer.", "mal"); return;
+    }
+    var conMas = viene && form.elements.acomp.value === "1";
+    cPlato2.classList.toggle("mal", conMas && !form.elements.plato2.value);
+    if(conMas && !form.elements.plato2.value){
+      blip("error"); decir("Elige tambien lo de tu +1.", "mal"); return;
+    }
     decir("");
     // El gato ya se jugo en la puerta, antes de mandar el correo: aqui dentro
     // estas identificado y volver a pedirlo seria pedirlo dos veces.
@@ -1437,7 +1514,9 @@ var pedirGato = null;
         body: JSON.stringify({
           nombre: form.elements.nombre.value.trim(),
           asiste: form.elements.asiste.value === "si",
-          acomp: parseInt(form.elements.acomp.value, 10) || 0
+          acomp: parseInt(form.elements.acomp.value, 10) || 0,
+          plato: form.elements.plato.value,
+          plato2: form.elements.plato2.value
         })
       });
       var d = await r.json();
