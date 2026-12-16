@@ -473,6 +473,57 @@ vale(/--bien:#[0-9a-f]{6}/.test(pagina) && /--mal:#[0-9a-f]{6}/.test(pagina),
   "con los dos colores definidos");
 vale(/"tru-ok" : "tru-no"/.test(pagina),
   "y solo 'hecho' cuenta como bueno: lo cancelado, lo rechazado y lo caducado van en rojo");
+
+// El salto de nivel 30 a 31 pasa una sola vez, a medianoche del 24, y si para
+// entonces estuviera mal ya no habria arreglo que valiera: es el unico momento
+// del sitio que no admite segunda toma. Asi que se recorta el bloque de la
+// barra tal cual esta en la pagina y se corre con el reloj movido a mano.
+// Reescribir aqui la cuenta no probaria nada, porque probaria mi copia.
+const dXp = pagina.indexOf("/* ===== barra de XP y cuenta atrás ===== */");
+const hXp = pagina.indexOf("})();", dXp) + 5;
+vale(dXp >= 0 && hXp > 5, "se pudo recortar la barra de experiencia de la pagina");
+const bloqueXp = pagina.slice(dXp, hXp);
+const dDatos = pagina.indexOf("var DATOS = {");
+const DATOS = new Function(
+  pagina.slice(dDatos, pagina.indexOf("};", dDatos) + 2) + "\nreturn DATOS;")();
+
+function cacho(){
+  return { className: "", textContent: "", _hijos: [],
+    appendChild(x){ this._hijos.push(x); }, setAttribute(k, v){ this[k] = v; } };
+}
+function enElInstante(ahora){
+  const Real = Date;
+  const caja = cacho(), num = cacho(), falta = cacho(), lv = cacho();
+  const doc = {
+    getElementById: (id) => ({ xp: caja, xpn: num, falta, lv }[id]),
+    createElement: () => cacho(),
+  };
+  class Falso extends Real {
+    constructor(...x){ super(...(x.length ? x : [ahora])); }
+    static now(){ return ahora; }
+  }
+  global.Date = Falso;
+  try { new Function("document", "DATOS", "setInterval", bloqueXp)(doc, DATOS, () => {}); }
+  finally { global.Date = Real; }
+  return { nivel: lv.textContent, exp: num.textContent,
+           llenos: caja._hijos.filter((x) => /\bon\b/.test(x.className)).length,
+           trozos: caja._hijos.length };
+}
+
+const elDia = new Date(DATOS.cumple).getTime();
+const antes = enElInstante(elDia - 1);
+const justo = enElInstante(elDia);
+const luego = enElInstante(elDia + 86400000);
+vale(antes.nivel === DATOS.edad - 1 && antes.llenos < antes.trozos,
+  `un milisegundo antes del cumple sigue en el ${antes.nivel} y la barra sin llenar`);
+vale(justo.nivel === DATOS.edad && justo.llenos === justo.trozos,
+  `en el instante exacto pasa al ${justo.nivel} con la barra al tope`);
+vale(luego.nivel === DATOS.edad, "y al dia siguiente ahi se queda");
+// Que no se quede a medias: barra llena con el nivel viejo, o al reves.
+vale(justo.exp === "MAX" && antes.exp !== "MAX",
+  "la barra y el nivel cambian a la vez, no uno antes que el otro");
+vale(enElInstante(Date.parse(DATOS.fiesta)).nivel === DATOS.edad - 1,
+  `durante la fiesta todavia es el ${DATOS.edad - 1}: sube a medianoche, en plena fiesta`);
 const MAYUSCULA_ACENTUADA = /[\u00C0-\u00D0\u00D2-\u00DE]/; // sin \u00D1, que es la enE
 const soloTexto = (s) =>
   s.replace(/<script[\s\S]*?<\/script>/g, " ")
