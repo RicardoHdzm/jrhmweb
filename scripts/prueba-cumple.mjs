@@ -446,8 +446,9 @@ vale(/function blip\(cual\)/.test(panel) && /createOscillator/.test(panel),
   "el panel tiene sus propios blips, como el juego");
 vale(/b\.addEventListener\("click", function\(\)\{ blip\("tic"\); \}\);/.test(panel),
   "suena cualquier boton, tambien los que se añadan luego");
-vale(/blip\(!r\.ok \? "error" : ruta === "borrar" \? "baja" : "listo"\);/.test(panel),
-  "y cada accion suena segun como acabe, sin dejarse ninguna");
+vale(panel.includes('blip(!r.ok ? "error"') &&
+     panel.includes('(ruta === "borrar" || ruta === "quitarcarta") ? "baja" : "listo");'),
+  "y cada accion suena segun como acabe: quitar y borrar bajan, el resto sube");
 // Borrar a alguien sale bien, pero no es para celebrarlo.
 vale(/cual === "baja"/.test(panel) && /\[784, 659, 523\]/.test(panel),
   "borrar baja en vez de subir, que no es lo mismo que regalar sobres");
@@ -466,6 +467,29 @@ for (const ch of estiloPanel) { if (ch === "{") hondoPanel++; else if (ch === "}
 vale(hondoPanel === 0 && pisoPanel === 0, `las llaves del panel cuadran (acaba en ${hondoPanel}, baja hasta ${pisoPanel})`);
 
 console.log("\n--- el catálogo ---");
+// --- las cartas de cada invitado, en el panel ---
+// El renglon se armaba entero y no se colgaba de ningun sitio: la lista salia
+// vacia sin decir nada. Es la clase de fallo que no deja rastro, asi que se
+// vigila la linea que lo arregla.
+vale(panel.includes("lista.appendChild(f)"), "cada carta se cuelga de la lista");
+// Dos toques para quitar. No se pide escribir nada, como si fuera borrar a
+// alguien, pero un solo clic en una lista larga se falla.
+vale(/bQ.textContent = "\u00bfSEGURO\?"/.test(panel) || panel.includes('bQ.textContent = "¿SEGURO?"'),
+  "quitar una carta pide dos toques");
+{
+  const i = panel.indexOf("armado = setTimeout(");
+  const dentro = i >= 0 ? panel.slice(i, i + 200) : "";
+  vale(dentro.includes("}, 4000);") && dentro.includes('bQ.textContent = "QUITAR"'),
+    "y se desarma solo si no confirmas");
+}
+// Quitar recarga la lista entera, asi que sin recordarlo la lista de cartas
+// se cerraba justo despues de quitar la primera de tres.
+vale(panel.includes("var cartasDe = null;") && panel.includes("if(cartasDe === u.id) abreCartas(true);"),
+  "la lista de cartas se queda abierta despues de quitar una");
+// Y suena a baja, no a celebracion.
+vale(/\(ruta === "borrar" \|\| ruta === "quitarcarta"\) \? "baja"/.test(panel),
+  "quitar una carta suena a baja");
+
 const cat = JSON.parse(readFileSync(join(RAIZ, "public/cumple/cartas.json"), "utf8")).cartas;
 vale(cat.length === 31, "son 31 cartas");
 // El peso de cada carta es 6 - rareza. Antes sumaban justo 100 y la prueba lo
@@ -676,6 +700,16 @@ vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
 // que ya se lee arriba, y no el pie, que es lo unico que no se recupera.
 vale(/\.datos\{[^}]*min-height:0/.test(pagina),
   "y .datos puede encoger antes que empujar al pie fuera");
+
+// --- la cuenta atras, encima de los botones ---
+// Estaba debajo, en una fila que el grid le inventaba al no tener area.
+{
+  const m = pagina.indexOf('<div class="mandos">');
+  const p = pagina.indexOf('id="proximo"');
+  const b = pagina.indexOf('id="botonera"');
+  vale(m > 0 && p > m && p < b, "la cuenta atras va dentro de .mandos y encima de los botones");
+  vale((pagina.match(/id="proximo"/g) || []).length === 1, "y solo esta escrita una vez");
+}
 
 // --- la cuenta de sobres y los botones ---
 // La cuenta vivia dentro del boton del sobre, asi que al abrir una carta
@@ -970,6 +1004,48 @@ const pesoDe = (c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza));
 const pesos = cat.map(pesoDe);
 vale(fuente.includes("CARTAS.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)))"),
   "el worker reparte con los pesos que esta prueba da por buenos");
+
+// --- el panel no se abre a quien no es ---
+// Cada endpoint de admin se guarda solo. Esta prueba no da por bueno que el
+// de al lado lo haga: recorre todos los que hay y exige las dos lineas a cada
+// uno, para que el que se añada mañana no se cuele sin ellas.
+{
+  const nombres = [];
+  let i = -1;
+  while ((i = fuente.indexOf("async function admin", i + 1)) >= 0) {
+    nombres.push(fuente.slice(i + "async function ".length, fuente.indexOf("(", i)));
+  }
+  vale(nombres.length >= 7, "hay " + nombres.length + " endpoints de admin");
+  for (const n of nombres) {
+    const abre = fuente.indexOf("async function " + n + "(");
+    const cuerpo = fuente.slice(abre, abre + 420);
+    vale(cuerpo.includes("const jefe = await quienAdmin(request, env);") &&
+         cuerpo.includes("if (!jefe) return mal('No existe esa ruta.', 404);"),
+      n + " comprueba que eres tu, y contesta 404 y no 403");
+  }
+  // Y que esten enchufados al ruteo, que si no la funcion es adorno.
+  for (const ruta of ["admin/cartas", "admin/quitarcarta"]) {
+    vale(fuente.includes("ruta === '" + ruta + "' && post"), ruta + " esta en el ruteo");
+  }
+}
+
+// --- quitar una carta ---
+// Se quita una copia, la mas vieja, que es la misma que elegiria un trueque.
+vale(fuente.includes("'SELECT id FROM cartas WHERE usuario = ? AND num = ? ORDER BY id LIMIT 1'"),
+  "quitar una carta se lleva una sola copia, la mas vieja");
+vale(fuente.includes("if (!POR_NUM.has(num)) return mal('Esa carta no existe.', 404);"),
+  "y solo de una carta que exista en el catalogo");
+// Si era la ultima, las ofertas que la daban por suya se caen. Es lo mismo
+// que hace un trueque al llevarse una copia, y por el mismo motivo.
+{
+  const i = fuente.indexOf("if (quedan === 0) {");
+  const dentro = i >= 0 ? fuente.slice(i, i + 420) : "";
+  vale(dentro.includes("UPDATE trueques SET estado = 'caducado'"),
+    "si era la ultima copia, las ofertas que dependian de ella se caen");
+  vale(dentro.includes("(de = ? AND ofrece = ?) OR (para = ? AND pide = ?)"),
+    "las de los dos lados: la que el ofrece y la que le piden");
+}
+
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
 const sumaPesos = pesos.reduce((a, b) => a + b, 0);
 vale(sumaPesos === 187,

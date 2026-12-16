@@ -499,6 +499,8 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
 /* Cuando ya hay carta en pantalla, el sobre esta escondido: la cuenta atras
    al siguiente tiene que verse igual, o no se sabe cuando volver. */
+/* Estaba debajo de los botones, en una fila que el grid le inventaba. Ahora
+   va dentro de .mandos, encima de ellos. */
 .proximo{min-height:30px;text-align:center;opacity:0;transition:opacity .5s .3s;
   display:grid;gap:5px;justify-items:center}
 .abierto .proximo{opacity:1}
@@ -780,10 +782,13 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     </div>
   </div>
 
-  <p class="proximo" id="proximo"></p>
-
   <div class="mandos">
     <p class="cuantos" id="cuantos"></p>
+    <!-- La cuenta atras y el boton de abrir otro comparten caja y nunca salen
+         a la vez: o te queda sobre, y sale el boton, o no te queda, y sale el
+         reloj. Van aqui arriba, con la cuenta de sobres, porque lo que dicen
+         es cuando vuelves, y eso no se busca debajo del menu. -->
+    <p class="proximo" id="proximo"></p>
     <div class="botonera" id="botonera">
       <button class="btn" id="girar" type="button">ASISTENCIA</button>
       <!-- Guardada, no borrada: el lienzo que dibuja la imagen sigue entero mas

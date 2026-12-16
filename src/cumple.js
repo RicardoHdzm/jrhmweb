@@ -1027,6 +1027,101 @@ async function adminNombre(request, env) {
   return json({ nombre });
 }
 
+// Que cartas tiene alguien. Una fila por copia en la tabla, asi que aqui se
+// agrupan: lo que se quiere ver es "tres del 002", no tres renglones iguales.
+// El nombre y la rareza salen del catalogo del worker y no de otra peticion:
+// el panel no carga cartas.json, y pedirselo aparte seria un viaje mas para
+// repetir datos que aqui ya estan.
+async function adminCartas(request, env) {
+  const jefe = await quienAdmin(request, env);
+  if (!jefe) return mal('No existe esa ruta.', 404);
+
+  const cuerpo = await pideCuerpo(request);
+  const u = await conInvitado(request, env, cuerpo);
+  if (!u) return mal('No existe ese invitado.', 404);
+
+  const db = env.CUMPLE_DB;
+  const [copias, atadas] = await db.batch([
+    db.prepare('SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? GROUP BY num')
+      .bind(u.id),
+    // Las ofertas abiertas que dependen de que siga teniendo esa carta: o la
+    // ofrece el, o se la estan pidiendo. Se enseña para que quitar una carta
+    // no tumbe un trato por sorpresa.
+    db.prepare(
+      `SELECT num, COUNT(*) AS n FROM (
+           SELECT ofrece AS num FROM trueques WHERE estado = 'abierto' AND de = ?
+           UNION ALL
+           SELECT pide   AS num FROM trueques WHERE estado = 'abierto' AND para = ?
+         ) GROUP BY num`
+    ).bind(u.id, u.id),
+  ]);
+
+  const enTrueque = new Map(atadas.results.map((f) => [f.num, f.n]));
+  const cartas = copias.results
+    .map((f) => {
+      const c = POR_NUM.get(f.num);
+      return {
+        num: f.num,
+        nombre: (c && c.nombre) || f.num,
+        rareza: (c && c.rareza) || 0,
+        copias: f.copias,
+        enTrueque: enTrueque.get(f.num) || 0,
+      };
+    })
+    .sort((a, b) => a.num.localeCompare(b.num));
+
+  return json({
+    nombre: u.nombre,
+    total: cartas.reduce((a, c) => a + c.copias, 0),
+    cartas,
+  });
+}
+
+// Quitar UNA copia. De una en una a proposito: con repetidas casi siempre se
+// quiere bajar la cuenta, no vaciar la carta, y volver a pulsar es barato
+// mientras que deshacerlo no se puede.
+async function adminQuitaCarta(request, env) {
+  const jefe = await quienAdmin(request, env);
+  if (!jefe) return mal('No existe esa ruta.', 404);
+
+  const cuerpo = await pideCuerpo(request);
+  const u = await conInvitado(request, env, cuerpo);
+  if (!u) return mal('No existe ese invitado.', 404);
+
+  const num = String((cuerpo && cuerpo.num) || '');
+  if (!POR_NUM.has(num)) return mal('Esa carta no existe.', 404);
+
+  const db = env.CUMPLE_DB;
+  // La mas vieja, que es el mismo criterio con el que el trueque elige copia.
+  const copia = await db.prepare(
+    'SELECT id FROM cartas WHERE usuario = ? AND num = ? ORDER BY id LIMIT 1'
+  ).bind(u.id, num).first();
+  if (!copia) return mal('No tiene esa carta.', 404);
+
+  await db.prepare('DELETE FROM cartas WHERE id = ?').bind(copia.id).run();
+
+  const resto = await db.prepare(
+    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ?'
+  ).bind(u.id, num).first();
+  const quedan = (resto && resto.n) || 0;
+
+  // Si era la ultima, las ofertas que la daban por suya dejan de sostenerse.
+  // Es lo mismo que hace un trueque cuando se lleva una copia, y por el mismo
+  // motivo: aceptarlas fallaria despues, y mas vale que se vea ahora en el
+  // historial de los dos que quede una oferta fantasma.
+  let caducados = 0;
+  if (quedan === 0) {
+    const x = await db.prepare(
+      `UPDATE trueques SET estado = 'caducado', resuelto = ?
+        WHERE estado = 'abierto'
+          AND ((de = ? AND ofrece = ?) OR (para = ? AND pide = ?))`
+    ).bind(Date.now(), u.id, num, u.id, num).run();
+    caducados = (x.meta && x.meta.changes) || 0;
+  }
+
+  return json({ quitada: num, quedan, caducados });
+}
+
 async function adminBorrar(request, env) {
   const jefe = await quienAdmin(request, env);
   if (!jefe) return mal('No existe esa ruta.', 404);
@@ -1087,6 +1182,8 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'admin/liga'   && post) return adminLiga(request, env);
   if (ruta === 'admin/sobres' && post) return adminSobres(request, env);
   if (ruta === 'admin/nombre' && post) return adminNombre(request, env);
+  if (ruta === 'admin/cartas' && post) return adminCartas(request, env);
+  if (ruta === 'admin/quitarcarta' && post) return adminQuitaCarta(request, env);
   if (ruta === 'admin/borrar' && post) return adminBorrar(request, env);
 
   return mal('No existe esa ruta.', 404);

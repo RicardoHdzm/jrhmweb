@@ -122,6 +122,20 @@ input[type=number]{width:62px}
   justify-items:start}
 .zona-mala .linea{width:100%}
 .aviso-malo{font-size:6px;color:var(--mal);line-height:2.1}
+/* La lista de cartas de un invitado. Cada una en su renglon, con el boton de
+   quitar a la derecha, pegado al borde, para que todos caigan en la misma
+   columna y no bailen con lo largo que sea el nombre. */
+.cartas-lista{display:grid;gap:5px;padding-top:9px}
+.carta-f{display:flex;gap:6px;align-items:center}
+.carta-n{font-size:6.5px;color:var(--ink);letter-spacing:.06em;line-height:2.2;
+  flex:1 1 auto;word-break:break-word}
+/* Las repetidas en blanco: son las que puede cambiar, y las que de verdad
+   sobran si hay que quitar algo. */
+.carta-x{font-size:6.5px;color:var(--dim);letter-spacing:.06em;flex:0 0 auto}
+.carta-f.repe .carta-x{color:var(--ink)}
+/* Aviso de que esa carta sostiene un trato abierto. */
+.carta-t{font-size:6px;color:var(--mal);letter-spacing:.06em;flex:0 0 auto}
+.carta-f .btn{font-size:6px;padding:7px 9px}
 
 .est{font-size:6.5px;color:var(--dim);line-height:2.1;min-height:14px}
 .aviso{font-size:7px;color:var(--dim2);line-height:2.2;text-align:center}
@@ -178,6 +192,10 @@ a:hover{color:var(--hot)}
   // se rehacia vacia y lo unico que quedaba era un numero cambiado que no
   // tiene por que mirar nadie.
   var recado = null;
+  // Y de quien estan desplegadas las cartas, por lo mismo: quitar una copia
+  // recarga la lista entera, y sin esto la lista de cartas se cerraba justo
+  // despues de quitar la primera de tres.
+  var cartasDe = null;
 
   // Sin acentos y en minusculas: tecleando "sofia" deprisa tiene que salir
   // "Sofia Alejandra", y al reves tambien.
@@ -265,7 +283,8 @@ a:hover{color:var(--hot)}
     });
     var d = {};
     try{ d = await r.json(); }catch(e){}
-    blip(!r.ok ? "error" : ruta === "borrar" ? "baja" : "listo");
+    blip(!r.ok ? "error"
+      : (ruta === "borrar" || ruta === "quitarcarta") ? "baja" : "listo");
     return { ok: r.ok, status: r.status, datos: d };
   }
 
@@ -376,6 +395,98 @@ a:hover{color:var(--hot)}
       if(x.ok) recarga();
     });
     acc.appendChild(l3);
+
+    // --- las cartas que tiene ---
+    // Se piden solo cuando se piden: la lista de invitados ya trae mucho, y
+    // de cuarenta y tantas fichas casi ninguna se abre por las cartas.
+    var l5 = document.createElement("div");
+    l5.className = "linea";
+    var bCartas = boton("VER CARTAS");
+    l5.appendChild(bCartas);
+    pon(l5, "nota", u.distintas === 1 ? "1 distinta" : u.distintas + " distintas");
+    acc.appendChild(l5);
+
+    var lista = document.createElement("div");
+    lista.className = "cartas-lista";
+    lista.hidden = true;
+    acc.appendChild(lista);
+
+    async function pintaCartas(){
+      lista.textContent = "";
+      var x = await llama("cartas", { id: u.id });
+      if(!x.ok){ dilo(x.datos.error || "No se pudo."); return false; }
+      if(!x.datos.cartas.length){
+        pon(lista, "nota", "Todavia no tiene ninguna.");
+        return true;
+      }
+      x.datos.cartas.forEach(function(c){
+        var f = document.createElement("div");
+        f.className = "carta-f" + (c.copias > 1 ? " repe" : "");
+        // El nombre sale del catalogo, no lo escribio nadie, pero va con
+        // textContent igual que todo lo demas de esta pagina.
+        pon(f, "carta-n", "No." + c.num + " " + c.nombre.toUpperCase() +
+          (c.rareza ? "  [" + new Array(c.rareza + 1).join("*") + "]" : ""));
+        if(c.enTrueque) pon(f, "carta-t", "EN TRATO");
+        pon(f, "carta-x", "x" + c.copias);
+        var bQ = boton("QUITAR");
+        f.appendChild(bQ);
+        // Dos toques. No se pide escribir nada, como en el borrado de un
+        // invitado: eso se lleva la cuenta entera y esto una copia, que se
+        // repone regalando sobres. Pero un solo clic en una lista de treinta
+        // renglones se falla, asi que el primero solo arma y el segundo tira.
+        lista.appendChild(f);
+        var armado = null;
+        bQ.addEventListener("click", async function(){
+          if(!armado){
+            armado = setTimeout(function(){
+              armado = null; bQ.textContent = "QUITAR"; bQ.classList.remove("peligro");
+            }, 4000);
+            bQ.textContent = "¿SEGURO?";
+            bQ.classList.add("peligro");
+            return;
+          }
+          clearTimeout(armado); armado = null;
+          bQ.disabled = true; dilo("...");
+          var q = await llama("quitarcarta", { id: u.id, num: c.num });
+          if(!q.ok){ dilo(q.datos.error || "No se pudo."); bQ.disabled = false; return; }
+          dilo("Fuera una del No." + q.datos.quitada +
+            (q.datos.quedan ? ". Le quedan " + q.datos.quedan + "." : ". Ya no tiene ninguna.") +
+            (q.datos.caducados ? (q.datos.caducados === 1
+              ? " Se cayo una oferta."
+              : " Se cayeron " + q.datos.caducados + " ofertas.") : ""));
+          recarga();
+        });
+      });
+      return true;
+    }
+
+    async function abreCartas(callado){
+      bCartas.disabled = true;
+      if(!callado) dilo("...");
+      // pintaCartas pone el recado si algo sale mal, asi que aqui solo se
+      // limpia el "..." cuando salio bien. Borrarlo siempre tapaba el error.
+      var fue = await pintaCartas();
+      if(fue && !callado) dilo("");
+      lista.hidden = false;
+      bCartas.textContent = "OCULTAR CARTAS";
+      bCartas.disabled = false;
+      cartasDe = u.id;
+    }
+
+    bCartas.addEventListener("click", function(){
+      if(!lista.hidden){
+        lista.hidden = true;
+        bCartas.textContent = "VER CARTAS";
+        cartasDe = null;
+        return;
+      }
+      abreCartas(false);
+    });
+
+    // Al rehacerse la fila, si sus cartas estaban a la vista se vuelven a
+    // pedir. Callado: el recado que se conserva es el de lo que se acaba de
+    // hacer, y no se pisa con un "..." de esta peticion.
+    if(cartasDe === u.id) abreCartas(true);
 
     acc.appendChild(est);
 
