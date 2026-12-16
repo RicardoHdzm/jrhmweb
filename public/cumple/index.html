@@ -1963,7 +1963,9 @@ function aplicaEstado(d){
       var g = aQuien();
       if(!g) return;
       var suyas = {};
-      (g.tiene || []).forEach(function(n){ suyas[n] = true; });
+      // Solo trae las que yo podria darle, no su coleccion: de lo demas el
+      // servidor no dice nada.
+      (g.yaTiene || []).forEach(function(n){ suyas[n] = true; });
       var leFaltan = repetidasMias.filter(function(n){ return !suyas[n]; });
       var yaTiene = repetidasMias.filter(function(n){ return suyas[n]; });
       leFaltan.concat(yaTiene).forEach(function(n){

@@ -646,11 +646,17 @@ async function gente(request, env) {
     .bind(usuario.id)
     .all();
 
-  // Que tiene cada quien. De aqui salen dos cosas distintas: sus repetidas,
-  // que es lo unico que vale la pena pedirle, y el conjunto de lo que ya
-  // tiene, que es lo unico que dice si lo que le vas a ofrecer le sirve.
-  // Antes solo se mandaban las repetidas, asi que se podia ofrecer a ciegas
-  // una carta que el otro ya tenia y lo unico que podia hacer era rechazarla.
+  // Lo unico que puedo ofrecer son mis repetidas, asi que es lo unico sobre lo
+  // que hace falta saber algo del otro. Se mira solo esa interseccion y no su
+  // coleccion entera: asi se puede decir si lo que le vas a dar le sirve sin
+  // enseñar a nadie que cartas tiene.
+  const { results: miasRepe } = await env.CUMPLE_DB.prepare(
+    `SELECT num FROM cartas WHERE usuario = ? GROUP BY num HAVING COUNT(*) > 1`
+  )
+    .bind(usuario.id)
+    .all();
+  const puedoDar = new Set(miasRepe.map((f) => f.num));
+
   const { results: suyas } = await env.CUMPLE_DB.prepare(
     `SELECT usuario, num, COUNT(*) AS copias
        FROM cartas WHERE usuario <> ?
@@ -659,10 +665,14 @@ async function gente(request, env) {
     .bind(usuario.id)
     .all();
 
-  const repes = {}, todas = {};
+  const repes = {}, yaTienen = {};
   for (const f of suyas) {
-    (todas[f.usuario] ||= []).push(f.num);
+    // Sus repetidas: lo unico que vale la pena pedirle.
     if (f.copias > 1) (repes[f.usuario] ||= {})[f.num] = f.copias;
+    // Y de lo que yo podria darle, que tiene ya. Nada mas sale de aqui: de una
+    // carta que yo no tengo repetida, el de enfrente no dice ni que si ni que
+    // no.
+    if (puedoDar.has(f.num)) (yaTienen[f.usuario] ||= []).push(f.num);
   }
 
   return json({
@@ -672,7 +682,7 @@ async function gente(request, env) {
       copias: u.copias,
       distintas: u.distintas,
       repetidas: repes[u.id] || {},
-      tiene: todas[u.id] || [],
+      yaTiene: yaTienen[u.id] || [],
     })),
   });
 }

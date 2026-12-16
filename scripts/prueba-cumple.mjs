@@ -220,15 +220,20 @@ r = await uno("gente");
 vale(r.datos.gente.some((g) => g.nombre === "Beto"), "Ana ve a Beto en la lista");
 vale(!JSON.stringify(r.datos.gente).includes("@"), "la lista no enseña el correo de nadie");
 
-// Y que diga que tiene cada quien, no solo lo que le sobra. Son dos preguntas
-// distintas: las repetidas dicen que le puedes PEDIR, y esto dice si lo que le
-// vas a DAR le sirve. Sin ello se ofrecia a ciegas una carta que el otro ya
-// tenia, y lo unico que podia hacer el era rechazarla sin saber por que se la
-// mandaste.
+// Hace falta saber si lo que le vas a DAR le sirve (las repetidas solo dicen
+// que le puedes PEDIR), pero sin enseñar la coleccion de nadie: Rick lo pidio
+// asi. Lo unico que se manda es, de las cartas que YO tengo repetidas, cuales
+// tiene ya. De cualquier otra no se dice ni que si ni que no.
+//
+// Aqui Ana solo repite la 031, y Beto no la tiene: no hay nada que contar. Su
+// 016 es justo lo que no se puede filtrar, porque Ana no la tiene repetida y
+// por tanto nunca va a ofrecersela.
 const beto = r.datos.gente.find((g) => g.nombre === "Beto");
-vale(Array.isArray(beto.tiene) && beto.tiene.includes("016"),
-  "la lista dice que Beto ya tiene la 016");
-vale(!beto.tiene.includes("031"), "y que la 031 le falta");
+vale(beto.tiene === undefined, "la lista no manda la coleccion de nadie");
+vale(Array.isArray(beto.yaTiene) && beto.yaTiene.length === 0,
+  "de la 031, que es la repetida de Ana, Beto no tiene ninguna");
+vale(!JSON.stringify(r.datos.gente).includes("016"),
+  "y la 016 de Beto no se filtra por ningun lado");
 
 r = await uno("trueque", { para: idDos, ofrece: "031", pide: "016" });
 vale(r.status === 200, "Ana propone una repetida por la que le falta");
@@ -250,6 +255,13 @@ vale(cUno["031"] === 2 && cUno["016"] === 1, "Ana queda con 2 de la 031 y 1 de l
 vale(cDos["016"] === undefined && cDos["031"] === 1, "Beto queda con la 031 y sin la 016");
 vale((await dos("responder", { id: oferta, acepta: true })).status === 409,
   "la misma oferta no se acepta dos veces");
+
+// Ahora Beto si tiene la 031, y Ana sigue repitiendola: eso si se cuenta, que
+// es justo lo que evita ofrecer algo inutil.
+r = await uno("gente");
+const beto2 = r.datos.gente.find((g) => g.nombre === "Beto");
+vale(beto2.yaTiene.includes("031"), "tras el cambio, avisa de que Beto ya tiene la 031");
+vale(beto2.tiene === undefined, "y sigue sin mandar su coleccion");
 
 console.log("\n--- salir ---");
 await uno("salir", {});
@@ -446,8 +458,9 @@ vale(muyLargos.length === 0,
 // (no hay text-transform en ningun sitio) y los nombres de carta los sube
 // enMayusculas() en el JS, que ya tienen su propia prueba.
 const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
-vale(/g\.tiene/.test(pagina) && /ya la tiene/.test(pagina) && /le falta/.test(pagina),
+vale(/g\.yaTiene/.test(pagina) && /ya la tiene/.test(pagina) && /le falta/.test(pagina),
   "al elegir que ofrecer, la invitacion mira lo que el otro ya tiene");
+vale(!/g\.tiene\b/.test(pagina), "y no espera recibir la coleccion entera");
 const MAYUSCULA_ACENTUADA = /[\u00C0-\u00D0\u00D2-\u00DE]/; // sin \u00D1, que es la enE
 const soloTexto = (s) =>
   s.replace(/<script[\s\S]*?<\/script>/g, " ")
