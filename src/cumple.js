@@ -116,11 +116,18 @@ function estadoSobres(alta, abiertos, ahora, regalo = 0) {
 
 // --------------------------------------------------------------- el sorteo
 
-// Los pesos son 6 menos las estrellas. No suman 100 ni tienen por que: el
-// sorteo reparte sobre la suma que haya, sea cual sea. Con el set de hoy suman
-// 96, asi que una de una estrella sale el 5.21% de las veces y una de cinco el
-// 1.04%. Mover una rareza cambia estos numeros solo.
-const PESOS = CARTAS.map((c) => 6 - c.rareza);
+// Los pesos eran 6 menos las estrellas: 5, 4, 3, 2 y 1. Ahora van al doble,
+// 10, 8, 6 y 4, y la de cinco estrellas se queda en 1 en vez de 2. Es la unica
+// que cambia de verdad, y a proposito: Rick las quiso mas dificiles sin tocar
+// el resto del reparto.
+//
+// No suman 100 ni tienen por que: el sorteo reparte sobre la suma que haya,
+// sea cual sea. Con el set de hoy suman 187, asi que una de cinco estrellas
+// sale el 2.67% de las veces, justo la mitad que antes, y una concreta el
+// 0.53%. Las demas se mueven menos de punto y medio: una estrella pasa de
+// 26.0% a 26.7%, dos de 37.5% a 38.5%, tres de 18.8% a 19.3% y cuatro de
+// 12.5% a 12.8%. Mover una rareza en el catalogo cambia estos numeros solo.
+const PESOS = CARTAS.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)));
 const PESO_TOTAL = PESOS.reduce((a, b) => a + b, 0);
 
 function sortea() {

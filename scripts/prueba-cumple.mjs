@@ -855,10 +855,31 @@ vale(/las veces que quieras/.test(correoLiga.text) && /las veces que quieras/.te
 vale(!correoTodo.includes("${"), "no quedo ninguna plantilla sin resolver en el correo");
 vale(correoTodo.includes("?e=TOKENDEPRUEBA"), "la liga va dentro del correo");
 
-const pesos = cat.map((c) => 6 - c.rareza);
+// El peso de cada carta. La formula se escribe aqui igual que en el worker, y
+// justo debajo se comprueba que el worker la lleva tal cual: si no, esta
+// prueba estaria midiendo una copia suya y no el sorteo de verdad.
+const pesoDe = (c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza));
+const pesos = cat.map(pesoDe);
+vale(fuente.includes("CARTAS.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)))"),
+  "el worker reparte con los pesos que esta prueba da por buenos");
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
-vale(pesos.reduce((a, b) => a + b, 0) === 96,
-  "los pesos suman 96 (cambia este numero si mueves una rareza)");
+const sumaPesos = pesos.reduce((a, b) => a + b, 0);
+vale(sumaPesos === 187,
+  "los pesos suman 187 (cambia este numero si mueves una rareza)");
+
+// Lo que Rick pidio: que las de cinco cuesten. Se comprueba el numero que
+// importa y no la formula, que es cuantas veces sale una de cinco estrellas.
+const saleRareza = (rz) =>
+  cat.filter((c) => c.rareza === rz).reduce((a, c) => a + pesoDe(c), 0) / sumaPesos;
+vale(Math.abs(saleRareza(5) * 100 - 2.67) < 0.05,
+  "una de cinco estrellas sale el " + (saleRareza(5) * 100).toFixed(2) + "% de las veces");
+// Antes era el 5.21%, asi que se quedo en la mitad justa.
+vale(Math.abs(saleRareza(5) * 2 - 0.0521) < 0.002,
+  "la mitad de lo que salia antes, ni mas ni menos");
+// Y las otras cuatro casi no se movieron: el cambio era solo para la de arriba.
+vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
+  Math.abs(saleRareza(i + 1) * 100 - antes) < 1.3),
+  "y las demas rarezas se quedaron donde estaban");
 vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
 
 // La numeración va corrida del 001 al 031 y de menos estrellas a más, con RICK
