@@ -632,6 +632,26 @@ vale(/"  \[" \+ new Array\(n \+ 1\)\.join\("\*"\) \+ "\]"/.test(pagina),
   "entre corchetes, que sueltas parecian una llamada a pie de pagina");
 vale(/\.tru-carta\{white-space:nowrap\}/.test(pagina),
   "el nombre no se separa de sus estrellas al partirse la linea en el telefono");
+
+// --- como se llama el juego ---
+// Lo que se rompe al renombrar no es el titulo, que se ve; son los dos de
+// compartir, que solo se ven cuando alguien pega el enlace en un chat.
+{
+  const titulos = [...pagina.matchAll(
+    /<title>([^<]+)<\/title>|og:title" content="([^"]+)"|twitter:title" content="([^"]+)"/g
+  )].map((m) => m[1] || m[2] || m[3]);
+  vale(titulos.length === 3 && new Set(titulos).size === 1,
+    "el titulo y los dos de compartir dicen lo mismo: " + (titulos[0] || "nada"));
+  vale(titulos[0] === "RICKSTAR TRADING CARD GAME",
+    "y el juego se llama RICKSTAR TRADING CARD GAME");
+}
+// En los dos rotulos apilados el corte va tras el nombre, nunca dentro de
+// "trading card game", que es un termino de tres palabras que se lee entero.
+vale(/>RICKSTAR<br>TRADING CARD GAME</.test(pagina),
+  "la portada lo parte en dos tras el nombre");
+vale(/>RICKSTAR<br>TRADING<br>CARD GAME</.test(pagina),
+  "y el sobre en tres, que ahi solo hay 198px en un telefono de 320");
+vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
 // --- cuantas tienes de cada una ---
 // En la esquina de abajo a la derecha de cada carta de la coleccion.
 vale(/\.mini-x\{margin-left:auto/.test(pagina),
