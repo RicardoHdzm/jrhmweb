@@ -653,6 +653,30 @@ vale(/>RICKSTAR<br>TRADING<br>CARD GAME</.test(pagina),
   "y el sobre en tres, que ahi solo hay 198px en un telefono de 320");
 vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
 
+// --- que no se coma el pie de la carta ---
+// Paso de verdad: en cualquier telefono, el borde de abajo partia por la
+// mitad "RICKSTAR TRADING CARD GAME" y "JRHM.STUDIO". La carta tiene
+// proporcion fija, asi que al estrecharse encoge de alto en la misma medida,
+// pero dentro habia 67px de huecos y paddings en pixeles que no encogian con
+// ella. A 460 de ancho cabian justos y por eso en escritorio no se veia; a
+// 320 la carta baja a 398 de alto y el pie se salia 24px.
+{
+  const dentroDeLaCarta = [".jefe{", ".jefe-fila{", ".franja{", ".datos{",
+                           ".dato .v{", ".pie{", ".pie .fila{"];
+  for (const sel of dentroDeLaCarta) {
+    const i = pagina.indexOf(sel);
+    const cuerpo = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
+    const fijos = cuerpo.match(/(?:gap|column-gap|row-gap|padding|margin-top):[^;}]*\d+px/g) || [];
+    vale(i > 0 && fijos.length === 0,
+      "en " + sel.replace("{", "") + " los huecos escalan con la carta" +
+      (fijos.length ? ", y no: " + fijos.join(" / ") : ""));
+  }
+}
+// El cinturon, por si algun dia un dato cae en dos lineas: que ceda el texto,
+// que ya se lee arriba, y no el pie, que es lo unico que no se recupera.
+vale(/\.datos\{[^}]*min-height:0/.test(pagina),
+  "y .datos puede encoger antes que empujar al pie fuera");
+
 // --- la portada ---
 // Las cinco estrellas arriba y las cinco abajo, con el dibujo de las cartas.
 {
