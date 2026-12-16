@@ -238,6 +238,11 @@ async function quienEs(request, env) {
 // ------------------------------------------------------------ el correo
 
 async function mandaLiga(env, correo, nombre, liga) {
+  // El kit cambia lo que se encuentra el invitado nada mas entrar, asi que el
+  // correo solo lo menciona mientras este repartiendo. Si algun dia se quita,
+  // el correo deja de prometerlo solo.
+  const kitAhora = Date.now() >= KIT_DESDE ? KIT : 0;
+
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -250,10 +255,16 @@ async function mandaLiga(env, correo, nombre, liga) {
       subject: 'Tu sobre del cumple de Rick',
       text:
         `Hola ${nombre}:\n\n` +
-        `Abre esta liga para entrar a tu coleccion. Vence en media hora.\n\n${liga}\n\n` +
-        `Hay un sobre nuevo cada cuatro horas (2, 6 y 10, mañana y tarde) ` +
-        `hasta el 24 de diciembre. Son 31 cartas y las repetidas se cambian ` +
-        `con los demas invitados.\n\n` +
+        `Abre esta liga para entrar a tu coleccion.\n\n${liga}\n\n` +
+        `Guarda este correo: la misma liga te sirve para entrar las veces que ` +
+        `quieras, desde el telefono o la computadora.\n\n` +
+        (kitAhora
+          ? `Por ser la semana del evento, arrancas con ${kitAhora} sobres de ` +
+            `regalo ademas del tuyo.\n\n`
+          : '') +
+        `Despues cae un sobre nuevo cada cuatro horas (2, 6 y 10, mañana y ` +
+        `tarde) hasta el 24 de diciembre, y el 23, dia del evento, cada dos. ` +
+        `Son 31 cartas y las repetidas se cambian con los demas invitados.\n\n` +
         `Si no pediste esto, puedes ignorarlo.\n`,
       html: `
         <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:480px">
@@ -262,10 +273,17 @@ async function mandaLiga(env, correo, nombre, liga) {
                 style="display:inline-block;background:#111;color:#fff;padding:14px 22px;
                        border-radius:4px;text-decoration:none;font-weight:600">
              Entrar a mi coleccion</a></p>
-          <p style="color:#666;font-size:14px">La liga vence en media hora.</p>
-          <p style="font-size:14px">Hay un sobre nuevo cada cuatro horas (2, 6 y 10,
-             mañana y tarde) hasta el 24 de diciembre. Son 31 cartas, y las repetidas
-             se cambian con los demas invitados.</p>
+          <p style="color:#666;font-size:14px">Guarda este correo: la misma liga te
+             sirve para entrar las veces que quieras, desde el telefono o la
+             computadora.</p>
+          ${kitAhora
+            ? `<p style="font-size:14px"><b>Por ser la semana del evento, arrancas con
+                 ${kitAhora} sobres de regalo</b> ademas del tuyo.</p>`
+            : ''}
+          <p style="font-size:14px">Despues cae un sobre nuevo cada cuatro horas
+             (2, 6 y 10, mañana y tarde) hasta el 24 de diciembre, y el 23, dia del
+             evento, cada dos. Son 31 cartas, y las repetidas se cambian con los
+             demas invitados.</p>
           <p style="color:#999;font-size:13px">Si no pediste esto, puedes ignorarlo.</p>
         </div>
       `,

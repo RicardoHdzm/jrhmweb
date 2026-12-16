@@ -510,6 +510,36 @@ const sinMedias = (s) => {
 vale(!/animation-duration\s*:\s*[.0]\S*s\s*!important/.test(sinMedias(css)),
   "ninguna regla apaga las animaciones de toda la pagina");
 
+
+// El correo de la liga. Decia "vence en media hora", y el dia que la liga paso
+// a durar lo que la sesion ese texto se quedo mintiendo: el invitado tiraba un
+// correo que le servia para siempre y volvia a pedir otro, que es justo lo que
+// se intentaba evitar. No lo caza nadie mirando la pagina, porque esto solo se
+// ve al recibirlo, y para verlo hay que gastar uno de los 100 del dia.
+//
+// Se renderiza de verdad: se recorta mandaLiga del worker y se le da un fetch
+// falso que captura lo que se mandaria. Buscar frases en el codigo fuente no
+// valdria, porque el texto se arma con plantillas.
+const sacaFn = (n) => {
+  const i = fuente.indexOf("function " + n + "(");
+  const ini = fuente.lastIndexOf("async", i) === i - 6 ? i - 6 : i;
+  return fuente.slice(ini, fuente.indexOf("\n}", i) + 2);
+};
+const correoLiga = await new Promise((listo) => {
+  const armado = new Function("fetch",
+    `const KIT = ${reloj.KIT};\nconst KIT_DESDE = ${reloj.KIT_DESDE};\n` +
+    sacaFn("escapaHtml") + "\n" + sacaFn("mandaLiga") + "\nreturn { mandaLiga };"
+  )(async (_u, o) => { listo(JSON.parse(o.body)); return { ok: true }; });
+  armado.mandaLiga({ RESEND_API_KEY: "x", FROM_EMAIL: "a@b" }, "x@y.test", "Rick",
+    "https://jrhm.studio/cumple/?e=TOKENDEPRUEBA");
+});
+const correoTodo = correoLiga.text + correoLiga.html;
+vale(!/media hora|vence/i.test(correoTodo), "el correo no promete que la liga venza");
+vale(/las veces que quieras/.test(correoLiga.text) && /las veces que quieras/.test(correoLiga.html),
+  "el correo dice que la liga sirve siempre, en texto y en html");
+vale(!correoTodo.includes("${"), "no quedo ninguna plantilla sin resolver en el correo");
+vale(correoTodo.includes("?e=TOKENDEPRUEBA"), "la liga va dentro del correo");
+
 const pesos = cat.map((c) => 6 - c.rareza);
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
 vale(pesos.reduce((a, b) => a + b, 0) === 96,
