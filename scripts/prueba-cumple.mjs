@@ -581,6 +581,20 @@ const entreDos = pagina.slice(iProp, iHist);
 vale(/\breturn;/.test(entreDos), "proponer sigue teniendo salidas tempranas");
 vale(/\}\)\(\);/.test(entreDos),
   "y van encerradas en su propia funcion, para que no se lleven el historial por delante");
+
+// Las estrellas junto al nombre, solo en las propuestas que te llegan: es el
+// unico sitio donde hay algo que decidir. En las tuyas ya decidiste y en el
+// historial se acabo.
+vale((pagina.match(/cartaConEstrellas\(t\./g) || []).length === 2,
+  "las dos cartas de una propuesta recibida llevan sus estrellas, y solo esas");
+vale(/\.tru-carta\{white-space:nowrap\}/.test(pagina),
+  "el nombre no se separa de sus estrellas al partirse la linea en el telefono");
+vale(/\.tru-est svg\{/.test(pagina), "y las estrellas del panel tienen su regla de tamaño");
+// Son las mismas de la carta grande, no un caracter: esta fuente no trae el
+// simbolo de estrella y saldria con otra tipografia.
+vale(/s\.innerHTML = dibujaEstrellas\(n\)/.test(pagina),
+  "se dibujan con el mismo SVG que la carta, no con un caracter que la fuente no tiene");
+vale(!/\u2605/.test(pagina), "no se cuela ninguna estrella de texto");
 const MAYUSCULA_ACENTUADA = /[\u00C0-\u00D0\u00D2-\u00DE]/; // sin \u00D1, que es la enE
 const soloTexto = (s) =>
   s.replace(/<script[\s\S]*?<\/script>/g, " ")

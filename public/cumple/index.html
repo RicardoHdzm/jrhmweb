@@ -462,6 +462,16 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .tru-hist.tru-ok{border-color:var(--bien)}
 .tru-hist.tru-no{border-color:var(--mal)}
 .tru-cuando{font-size:6px;color:var(--dim2);line-height:2.2;flex:0 0 auto}
+/* Las estrellas junto al nombre, solo en las propuestas que recibes: es el
+   unico sitio donde hay algo que decidir. Son las mismas de la carta grande,
+   mas chicas y sin el brillo, que aqui acompañan al nombre y no son el
+   espectaculo. */
+/* El nombre y sus estrellas no se separan nunca. En un telefono la linea se
+   parte donde cae, y partida en medio las estrellas amanecen al lado de "por
+   tu", como si fueran de la otra carta. */
+.tru-carta{white-space:nowrap}
+.tru-est{display:inline-flex;align-items:center;vertical-align:middle;margin:0 2px 0 4px}
+.tru-est svg{height:6px;width:auto;display:block;fill:var(--hot)}
 /* Con ofertas sin responder, INTERCAMBIAR parpadea: es lo unico de la pantalla
    que depende de otra persona, y hasta ahora no se notaba sin abrir el panel.
    Parpadea en color y no en opacidad para que el texto se lea en todo momento,
@@ -1791,6 +1801,30 @@ function aplicaEstado(d){
     return b;
   }
   function fuerte(t){ var b = document.createElement("b"); b.textContent = t; return b; }
+  // Las estrellas de una carta, con el mismo dibujo que lleva la carta grande.
+  // El numero sale del catalogo y no de ninguna persona, pero se fuerza a
+  // entero antes de tocar innerHTML igualmente: en este panel todo lo demas se
+  // escribe con textContent porque los nombres los ponen los invitados, y no
+  // quiero dejar aqui la excepcion que alguien copie sin mirar de donde venia.
+  // El nombre con sus estrellas, en una sola pieza que no se parte.
+  function cartaConEstrellas(num){
+    var s = document.createElement("span");
+    s.className = "tru-carta";
+    s.appendChild(fuerte(nombreDe(num)));
+    var e = estrellasDe(num);
+    if(e.className) s.appendChild(e);
+    return s;
+  }
+  function estrellasDe(num){
+    var c = PORNUM[num];
+    var n = Math.max(0, Math.min(5, parseInt(c && c.rareza, 10) || 0));
+    var s = document.createElement("span");
+    if(!n) return s;
+    s.className = "tru-est";
+    s.innerHTML = dibujaEstrellas(n);
+    s.setAttribute("aria-label", n + (n === 1 ? " estrella" : " estrellas"));
+    return s;
+  }
   function hace(t){
     if(!t) return "";
     var s = Math.max(0, Math.floor((Date.now() - t) / 1000));
@@ -1888,8 +1922,8 @@ function aplicaEstado(d){
     if(!mios.recibidos.length) vacio(rec, "Nada por ahora.");
     mios.recibidos.forEach(function(t){
       rec.appendChild(fila(
-        [fuerte(t.de_nombre), " te da ", fuerte(nombreDe(t.ofrece)),
-         " por tu ", fuerte(nombreDe(t.pide))],
+        [fuerte(t.de_nombre), " te da ", cartaConEstrellas(t.ofrece),
+         " por tu ", cartaConEstrellas(t.pide)],
         [boton2("ACEPTAR", function(){ responde(t.id, true); }),
          boton2("NO", function(){ responde(t.id, false); })]
       ));
