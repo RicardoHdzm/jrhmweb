@@ -367,6 +367,26 @@ const huellaAdmin = (fuente.match(/const ADMIN_HUELLA = '([0-9a-f]+)'/) || [])[1
 vale(huellaAdmin && huellaAdmin.length === 64, "el admin se guarda como SHA-256, no como correo");
 vale(!/@gmail\.com|@hotmail\.|@outlook\./i.test(fuente), "no hay ningun correo personal escrito en el worker");
 
+// Una clase mal escrita en el panel no da error en ningun sitio: el elemento
+// se queda sin regla y hereda los 16px del documento, que al lado de una
+// tipografia de 6px sale tres veces mas grande y descuadra la fila entera.
+// Paso de verdad con "linea label", que parecia un selector CSS y eran dos
+// clases, de las cuales solo una existia.
+const panel = readFileSync(join(RAIZ, "public/admin/index.html"), "utf8");
+const estiloPanel = panel.slice(panel.indexOf("<style>"), panel.indexOf("</style>"));
+const clasesPanel = new Set();
+for (const m of panel.matchAll(/(?:className = |pon\([a-zA-Z0-9_]+, )"([a-z0-9 -]+)"/g))
+  for (const c of m[1].split(" ").filter(Boolean)) clasesPanel.add(c);
+vale(clasesPanel.size >= 8, `se leyeron las clases del panel (${clasesPanel.size})`);
+const huerfanas = [...clasesPanel].filter((c) => !new RegExp("\\." + c + "[^a-z0-9-]").test(estiloPanel));
+vale(huerfanas.length === 0,
+  `toda clase del panel tiene su regla${huerfanas.length ? ": " + huerfanas.join(", ") : ""}`);
+
+// Y que las llaves del <style> cierren, como en la invitacion.
+let hondoPanel = 0, pisoPanel = 0;
+for (const ch of estiloPanel) { if (ch === "{") hondoPanel++; else if (ch === "}") { hondoPanel--; if (hondoPanel < pisoPanel) pisoPanel = hondoPanel; } }
+vale(hondoPanel === 0 && pisoPanel === 0, `las llaves del panel cuadran (acaba en ${hondoPanel}, baja hasta ${pisoPanel})`);
+
 console.log("\n--- el catálogo ---");
 const cat = JSON.parse(readFileSync(join(RAIZ, "public/cumple/cartas.json"), "utf8")).cartas;
 vale(cat.length === 31, "son 31 cartas");

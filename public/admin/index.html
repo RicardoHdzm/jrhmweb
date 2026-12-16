@@ -61,19 +61,35 @@ h1{font-size:11px;color:var(--hot);letter-spacing:.14em;line-height:2.2;text-ali
    por el que existe medio panel. */
 .dato.apretado b{color:var(--mal)}
 
+/* El buscador se queda pegado arriba: con 37 filas, al desplazarse hacia
+   abajo se perdia de vista justo cuando hace falta. */
+.buscador{position:sticky;top:0;z-index:2;background:var(--bg);
+  padding:10px 0;display:grid;gap:7px}
+.buscador input{width:100%;font-size:8px;padding:12px 13px}
+.cuantos{font-size:6px;color:var(--dim2);letter-spacing:.1em;line-height:2}
+
 ul{list-style:none;display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
 ul:empty{display:none}
 li{background:#0b0b0b}
 
-.cab{padding:11px 12px;display:flex;align-items:baseline;gap:9px;cursor:pointer;
-  flex-wrap:wrap}
+/* Dos lineas por fila, no cuatro datos en una. Antes el nombre, el correo, la
+   confirmacion y las cuentas iban seguidos en el mismo renglon y con 37
+   invitados aquello era un muro: no se sabia donde acababa un nombre y
+   empezaba el correo. Arriba lo que identifica, abajo lo accesorio. */
+.cab{padding:15px 14px;display:grid;gap:7px;cursor:pointer}
 .cab:hover{background:#121212}
-.quien{font-size:8px;color:var(--ink);line-height:1.9;overflow-wrap:anywhere}
-.correo{font-size:6px;color:var(--dim2);overflow-wrap:anywhere}
-.cuenta{font-size:6px;color:var(--dim);white-space:nowrap;margin-left:auto;
-  padding-left:10px;letter-spacing:.06em}
+.l1,.l2{display:flex;align-items:baseline;gap:10px}
+.quien{font-size:9px;color:var(--ink);line-height:1.8;overflow-wrap:anywhere;
+  flex:1 1 auto;min-width:0}
+.correo{font-size:6px;color:var(--dim2);overflow-wrap:anywhere;flex:1 1 auto;min-width:0}
+.cuenta{font-size:6px;color:var(--dim);white-space:nowrap;letter-spacing:.06em;
+  flex:0 0 auto}
 .cuenta b{color:var(--hot);font-weight:400}
-.rsvp{font-size:6px;letter-spacing:.08em;white-space:nowrap}
+.rsvp{font-size:6px;letter-spacing:.08em;white-space:nowrap;flex:0 0 auto}
+/* La cruz dice que la fila se abre. Sin ella no habia nada que lo insinuara. */
+.mas-menos{font-size:8px;color:var(--dim2);flex:0 0 auto;width:12px;text-align:center}
+.abierta .mas-menos{color:var(--hot)}
+.abierta .cab{background:#121212}
 .rsvp.si{color:var(--hot)}
 .rsvp.no{color:var(--mal)}
 .rsvp.quiza{color:var(--dim2)}
@@ -83,7 +99,7 @@ li{background:#0b0b0b}
 .acciones{display:grid;gap:9px;padding:0 12px 12px;border-top:1px solid var(--line)}
 .acciones[hidden]{display:none}
 .linea{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:9px}
-.linea label{font-size:6px;color:var(--dim2);letter-spacing:.1em;flex:0 0 auto}
+.nota{font-size:6px;color:var(--dim2);letter-spacing:.1em;flex:0 0 auto;line-height:2.4}
 
 .btn{font-family:var(--pix);font-size:6.5px;letter-spacing:.1em;line-height:1;
   cursor:pointer;padding:9px 11px;background:transparent;border:1px solid var(--line);
@@ -102,7 +118,9 @@ input[type=number]{width:62px}
 
 /* El borrado va aparte y detras de su propia confirmacion: es lo unico de todo
    el sitio que destruye algo que no vuelve. */
-.zona-mala{border-top:1px solid var(--line);padding-top:9px;display:grid;gap:8px}
+.zona-mala{border-top:1px solid var(--line);padding-top:9px;display:grid;gap:8px;
+  justify-items:start}
+.zona-mala .linea{width:100%}
 .aviso-malo{font-size:6px;color:var(--mal);line-height:2.1}
 
 .est{font-size:6.5px;color:var(--dim);line-height:2.1;min-height:14px}
@@ -126,6 +144,12 @@ a:hover{color:var(--hot)}
     <div class="dato" id="d-dia"><b id="m-dia">0</b><span>EN 24 HORAS</span></div>
   </div>
 
+  <div class="buscador" id="buscador" hidden>
+    <input id="filtro" type="search" placeholder="Buscar por nombre o correo"
+           autocomplete="off" aria-label="Filtrar invitados">
+    <p class="cuantos" id="cuantos"></p>
+  </div>
+
   <ul id="lista"></ul>
   <p class="aviso" id="aviso">Cargando...</p>
   <p class="pie"><a href="/cumple/">Ir a la invitacion</a> &nbsp; <a href="/asistentes/">Quien viene</a></p>
@@ -142,6 +166,38 @@ a:hover{color:var(--hot)}
   var sub = document.getElementById("sub");
   var marcador = document.getElementById("marcador");
   var TOPE = 100;
+  var filtro = document.getElementById("filtro");
+  var cuantos = document.getElementById("cuantos");
+  var buscador = document.getElementById("buscador");
+  // Que fila esta desplegada. Cada accion recarga la lista entera, y sin esto
+  // la fila se cerraba en las narices justo cuando ibas a hacer lo siguiente
+  // con esa misma persona.
+  var abierta = null;
+  // Y lo ultimo que se le dijo, con a quien se le dijo. Las acciones recargan
+  // la lista, asi que el "Listo: 3 sobres mas" se perdia al instante: la fila
+  // se rehacia vacia y lo unico que quedaba era un numero cambiado que no
+  // tiene por que mirar nadie.
+  var recado = null;
+
+  // Sin acentos y en minusculas: tecleando "sofia" deprisa tiene que salir
+  // "Sofia Alejandra", y al reves tambien.
+  function plano(s){
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  }
+
+  function filtra(){
+    var q = plano(filtro.value.trim());
+    var vistos = 0, total = 0;
+    [].forEach.call(lista.children, function(li){
+      total++;
+      var cabe = !q || li.dataset.busca.indexOf(q) >= 0;
+      li.hidden = !cabe;
+      if(cabe) vistos++;
+    });
+    cuantos.textContent = !q ? total + (total === 1 ? " invitado" : " invitados")
+      : vistos === 0 ? "Nadie coincide con eso."
+      : vistos + " de " + total;
+  }
 
   function pon(padre, clase, texto){
     var e = document.createElement("span");
@@ -180,40 +236,64 @@ a:hover{color:var(--hot)}
   // persona: siempre con textContent, nunca con innerHTML.
   function fila(u, recarga){
     var li = document.createElement("li");
+    // Por nombre y por correo: a veces lo que tienes a mano es la direccion.
+    li.dataset.busca = plano(u.nombre + " " + u.correo);
 
     var cab = document.createElement("div");
     cab.className = "cab";
-    pon(cab, "quien", u.nombre);
-    pon(cab, "correo", u.correo);
+
+    // Arriba: quien es y si viene. Abajo: el correo y lo que lleva jugado.
+    var l1 = document.createElement("div");
+    l1.className = "l1";
+    pon(l1, "quien", u.nombre);
     var r = u.asiste === 1 ? ["si", "VIENE" + (u.acomp ? " +" + u.acomp : "")]
           : u.asiste === 0 ? ["no", "NO PUEDE"]
           : ["quiza", "SIN RESPONDER"];
-    pon(cab, "rsvp " + r[0], r[1]);
+    pon(l1, "rsvp " + r[0], r[1]);
+    var cruz = pon(l1, "mas-menos", "+");
+    cab.appendChild(l1);
+
+    var l2 = document.createElement("div");
+    l2.className = "l2";
+    pon(l2, "correo", u.correo);
     var c = document.createElement("span");
     c.className = "cuenta";
     var b1 = document.createElement("b"); b1.textContent = u.distintas;
     var b2 = document.createElement("b"); b2.textContent = u.listos;
-    c.appendChild(b1); c.appendChild(document.createTextNode("/31 CARTAS · "));
-    c.appendChild(b2); c.appendChild(document.createTextNode(" POR ABRIR"));
-    cab.appendChild(c);
+    c.appendChild(b1); c.appendChild(document.createTextNode("/31 cartas · "));
+    c.appendChild(b2); c.appendChild(document.createTextNode(" por abrir"));
+    l2.appendChild(c);
+    cab.appendChild(l2);
     li.appendChild(cab);
 
     var acc = document.createElement("div");
     acc.className = "acciones";
-    acc.hidden = true;
+    acc.hidden = abierta !== u.id;
+    cruz.textContent = acc.hidden ? "+" : "\u2212";
+    li.classList.toggle("abierta", !acc.hidden);
     li.appendChild(acc);
-    cab.addEventListener("click", function(){ acc.hidden = !acc.hidden; });
+    cab.addEventListener("click", function(){
+      acc.hidden = !acc.hidden;
+      if(acc.hidden){ est.textContent = ""; if(recado && recado.id === u.id) recado = null; }
+      abierta = acc.hidden ? null : u.id;
+      cruz.textContent = acc.hidden ? "+" : "\u2212";
+      li.classList.toggle("abierta", !acc.hidden);
+    });
 
     var est = document.createElement("p");
     est.className = "est";
-    function dilo(t){ est.textContent = t || ""; }
+    if(recado && recado.id === u.id) est.textContent = recado.texto;
+    function dilo(t){
+      est.textContent = t || "";
+      recado = t ? { id: u.id, texto: t } : null;
+    }
 
     // --- reenviar la liga ---
     var l1 = document.createElement("div");
     l1.className = "linea";
     var bLiga = boton("REENVIAR LIGA");
     l1.appendChild(bLiga);
-    pon(l1, "linea label", "lleva " + u.ligas + " pedidas");
+    pon(l1, "nota", u.ligas === 1 ? "1 liga pedida" : u.ligas + " ligas pedidas");
     bLiga.addEventListener("click", async function(){
       bLiga.disabled = true; dilo("Mandando...");
       var x = await llama("liga", { id: u.id });
@@ -330,7 +410,18 @@ a:hover{color:var(--hot)}
     d.gente.forEach(function(u){ lista.appendChild(fila(u, carga)); });
     aviso.hidden = d.gente.length > 0;
     if(!d.gente.length) aviso.textContent = "Todavia no hay nadie registrado.";
+    // Las acciones recargan la lista entera: hay que volver a aplicar lo que
+    // hubiera escrito en el buscador, o al regalar un sobre reaparecerian los
+    // 37 de golpe.
+    buscador.hidden = d.gente.length === 0;
+    filtra();
   }
+
+  filtro.addEventListener("input", filtra);
+  // Escape limpia el filtro sin tener que borrar a mano.
+  filtro.addEventListener("keydown", function(e){
+    if(e.key === "Escape" && filtro.value){ filtro.value = ""; filtra(); }
+  });
 
   carga();
 })();
