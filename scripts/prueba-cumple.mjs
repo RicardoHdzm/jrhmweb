@@ -728,6 +728,49 @@ vale(/\.datos\{[^}]*min-height:0/.test(pagina),
 vale(/\.botonera\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(\d+px,1fr\)\)/.test(pagina),
   "los botones van en columnas iguales");
 vale(!/\.botonera\{[^}]*flex-wrap/.test(pagina), "y no en una fila flexible, que los hacia desiguales");
+
+// --- cerrar sesion, con los demas botones ---
+// Vivia arriba en la barra fija. Rick lo quiso junto a MUSICA.
+{
+  const barra = pagina.indexOf('<div class="barra"');
+  const finBarra = pagina.indexOf("</div>", barra);
+  vale(barra > 0 && !pagina.slice(barra, finBarra).includes('id="salir"'),
+    "cerrar sesion ya no vive en la barra de arriba");
+  const son = pagina.indexOf('id="son"');
+  const salir = pagina.indexOf('id="salir"');
+  const finBotonera = pagina.indexOf("</div>", pagina.indexOf('id="botonera"'));
+  vale(son > 0 && salir > son && salir < finBotonera,
+    "va dentro de la botonera y justo detras de MUSICA");
+  vale((pagina.match(/id="salir"/g) || []).length === 1, "y solo hay uno");
+}
+// Y por eso los botones ya no se esconden hasta que sale una carta: con ellos
+// ocultos no habria modo de salir, y quien entra y todavia no tiene sobre
+// listo se quedaria encerrado hasta que le tocara uno. El desvanecido se
+// queda solo para el medio segundo del rasgado.
+vale(pagina.includes(".abriendo:not(.abierto) .botonera{opacity:0}"),
+  "los botones solo se esconden mientras se rasga el sobre");
+{
+  const i = pagina.indexOf(".botonera{");
+  const regla = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
+  vale(i > 0 && !regla.includes("opacity:0"),
+    "y el resto del tiempo se ven, tambien mirando el sobre sin abrir");
+}
+
+// --- el aire entre la cuenta atras y los botones ---
+// Lo de arriba (cuantos y reloj) son dos lineas de lo mismo; los botones son
+// otra cosa, y pegados al reloj parecian la cuarta linea del mismo parrafo.
+{
+  const i = pagina.indexOf(".botonera{");
+  const regla = pagina.slice(i, pagina.indexOf("}", i));
+  vale(regla.includes("margin-top:"), "los botones llevan su propio aire por arriba");
+}
+
+// --- que no quede un boton suelto abajo ---
+// Son seis: en cinco columnas reparten 5+1. La caja se para en 730, que da
+// cuatro como mucho, y solo se abre a 920 cuando caben los seis en una fila.
+vale(pagina.includes("width:min(100%,730px)") &&
+     pagina.includes("@media (min-width:940px){ .mandos{width:920px} }"),
+  "la caja salta de cuatro columnas a seis, sin pasar por cinco");
 // A 320 los botones salen de 143 y "VER COLECCION" pide 114 de texto: con 14
 // de relleno a cada lado partia en dos lineas y su fila crecia sola.
 vale(/\.btn\{[^}]*padding:12px clamp\(/.test(pagina),
