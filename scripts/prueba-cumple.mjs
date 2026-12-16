@@ -220,6 +220,16 @@ r = await uno("gente");
 vale(r.datos.gente.some((g) => g.nombre === "Beto"), "Ana ve a Beto en la lista");
 vale(!JSON.stringify(r.datos.gente).includes("@"), "la lista no enseña el correo de nadie");
 
+// Y que diga que tiene cada quien, no solo lo que le sobra. Son dos preguntas
+// distintas: las repetidas dicen que le puedes PEDIR, y esto dice si lo que le
+// vas a DAR le sirve. Sin ello se ofrecia a ciegas una carta que el otro ya
+// tenia, y lo unico que podia hacer el era rechazarla sin saber por que se la
+// mandaste.
+const beto = r.datos.gente.find((g) => g.nombre === "Beto");
+vale(Array.isArray(beto.tiene) && beto.tiene.includes("016"),
+  "la lista dice que Beto ya tiene la 016");
+vale(!beto.tiene.includes("031"), "y que la 031 le falta");
+
 r = await uno("trueque", { para: idDos, ofrece: "031", pide: "016" });
 vale(r.status === 200, "Ana propone una repetida por la que le falta");
 const oferta = r.datos.id;
@@ -436,6 +446,8 @@ vale(muyLargos.length === 0,
 // (no hay text-transform en ningun sitio) y los nombres de carta los sube
 // enMayusculas() en el JS, que ya tienen su propia prueba.
 const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+vale(/g\.tiene/.test(pagina) && /ya la tiene/.test(pagina) && /le falta/.test(pagina),
+  "al elegir que ofrecer, la invitacion mira lo que el otro ya tiene");
 const MAYUSCULA_ACENTUADA = /[\u00C0-\u00D0\u00D2-\u00DE]/; // sin \u00D1, que es la enE
 const soloTexto = (s) =>
   s.replace(/<script[\s\S]*?<\/script>/g, " ")

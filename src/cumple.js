@@ -646,17 +646,24 @@ async function gente(request, env) {
     .bind(usuario.id)
     .all();
 
-  // Que repetidas tiene cada quien, que es lo unico que vale la pena pedir.
-  const { results: sobras } = await env.CUMPLE_DB.prepare(
+  // Que tiene cada quien. De aqui salen dos cosas distintas: sus repetidas,
+  // que es lo unico que vale la pena pedirle, y el conjunto de lo que ya
+  // tiene, que es lo unico que dice si lo que le vas a ofrecer le sirve.
+  // Antes solo se mandaban las repetidas, asi que se podia ofrecer a ciegas
+  // una carta que el otro ya tenia y lo unico que podia hacer era rechazarla.
+  const { results: suyas } = await env.CUMPLE_DB.prepare(
     `SELECT usuario, num, COUNT(*) AS copias
        FROM cartas WHERE usuario <> ?
-      GROUP BY usuario, num HAVING COUNT(*) > 1`
+      GROUP BY usuario, num`
   )
     .bind(usuario.id)
     .all();
 
-  const porUsuario = {};
-  for (const f of sobras) (porUsuario[f.usuario] ||= {})[f.num] = f.copias;
+  const repes = {}, todas = {};
+  for (const f of suyas) {
+    (todas[f.usuario] ||= []).push(f.num);
+    if (f.copias > 1) (repes[f.usuario] ||= {})[f.num] = f.copias;
+  }
 
   return json({
     gente: results.map((u) => ({
@@ -664,7 +671,8 @@ async function gente(request, env) {
       nombre: u.nombre,
       copias: u.copias,
       distintas: u.distintas,
-      repetidas: porUsuario[u.id] || {},
+      repetidas: repes[u.id] || {},
+      tiene: todas[u.id] || [],
     })),
   });
 }
