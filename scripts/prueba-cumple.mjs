@@ -652,6 +652,37 @@ vale(/>RICKSTAR<br>TRADING CARD GAME</.test(pagina),
 vale(/>RICKSTAR<br>TRADING<br>CARD GAME</.test(pagina),
   "y el sobre en tres, que ahi solo hay 198px en un telefono de 320");
 vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
+
+// --- la portada ---
+// Las cinco estrellas arriba y las cinco abajo, con el dibujo de las cartas.
+{
+  const filas = pagina.match(/<svg class="entra-est"[\s\S]*?<\/svg>/g) || [];
+  vale(filas.length === 2, "el rotulo lleva dos filas de estrellas");
+  vale(filas.every((f) => (f.match(/href="#e5"/g) || []).length === 5),
+    "de cinco cada una, y con la misma estrella que las cartas");
+}
+vale(/entra-est[\s\S]{0,400}entra-marca[\s\S]{0,400}entra-est/.test(pagina),
+  "una encima del nombre y la otra debajo");
+
+// Cuando y donde, debajo del cumpleaños. La linea esta escrita a mano, asi que
+// lo que se vigila es que no se quede contradiciendo a DATOS.fiesta el dia que
+// Rick mueva la fecha: ahi es donde esto se rompe de verdad.
+{
+  const f = (pagina.match(/fiesta: "([^"]+)"/) || [])[1] || "";
+  const d = new Date(f);
+  const dia = String(d.getDate()).padStart(2, "0") + "/" +
+              String(d.getMonth() + 1).padStart(2, "0");
+  const h = d.getHours();
+  const hora = (h > 12 ? h - 12 : h) + ":" + String(d.getMinutes()).padStart(2, "0") +
+               (h >= 12 ? "PM" : "AM");
+  vale(pagina.includes(">" + dia + "<"),
+    "la fecha de la portada dice lo mismo que DATOS.fiesta (" + dia + ")");
+  vale(pagina.includes(">" + hora + "<"),
+    "y la hora tambien (" + hora + ")");
+  vale(pagina.includes(">Privado Country Club<"), "y dice donde es");
+}
+vale(/entra-tit[\s\S]{0,260}entra-cuando/.test(pagina),
+  "y todo eso va debajo del cumpleaños, no encima");
 // --- cuantas tienes de cada una ---
 // En la esquina de abajo a la derecha de cada carta de la coleccion.
 vale(/\.mini-x\{margin-left:auto/.test(pagina),

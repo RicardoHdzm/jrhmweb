@@ -406,7 +406,27 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    linea. */
 .entra-marca{font-size:clamp(11px,4.45vw,17px);color:var(--hot);letter-spacing:.06em;
   line-height:1.9;text-align:center;text-shadow:0 0 14px rgba(255,255,255,.45)}
+/* Las cinco estrellas arriba y abajo del rotulo. Son las mismas de las cartas,
+   el mismo dibujo del mismo sitio. Van en su propia caja y no como filas del
+   grid de al lado, que las separaria 18px: las dos lineas y el nombre tienen
+   que leerse como una sola pieza, que es lo que son. */
+.entra-rotulo{display:grid;gap:9px;justify-items:center}
+.entra-est{height:9px;width:auto;display:block;fill:var(--hot);
+  filter:drop-shadow(0 0 7px rgba(255,255,255,.45))}
 .entra-tit{font-size:8px;color:var(--dim);letter-spacing:.16em;line-height:2.4;text-align:center}
+/* El cumpleaños y el cuando-donde van juntos por el mismo motivo. */
+.entra-quien{display:grid;gap:5px}
+/* Son 37 caracteres, la linea mas larga de la portada. A 7px fijos median
+   273 de los 280 de la columna en un telefono de 320: entraba, pero con el
+   2.4% de holgura, y eso es un redondeo de distancia de partirse, igual que
+   avisa el comentario del rotulo de aqui arriba. Escalada deja ~9% abajo y
+   crece hasta 7.5px en pantalla ancha, sin pasar del titulo. */
+.entra-cuando{font-size:clamp(6.5px,2.05vw,7.5px);color:var(--dim);letter-spacing:.04em;
+  line-height:2.2;text-align:center}
+/* Y si aun asi no cupiera, que se parta entre datos y nunca por medio del
+   nombre del sitio. */
+.entra-cuando span{white-space:nowrap}
+.entra-cuando i{color:var(--dim2);font-style:normal;padding:0 1px}
 .entra-form{display:grid;gap:12px}
 /* Define display, asi que [hidden] hay que apagarlo a mano (ver linea 219). */
 .entra-form[hidden]{display:none}
@@ -557,8 +577,16 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 <!-- ---------- entrar ---------- -->
 <div class="entra" id="entra" hidden>
   <div class="entra-in">
-    <p class="entra-marca">RICKSTAR<br>TRADING CARD GAME</p>
-    <p class="entra-tit">MI CUMPLEAÑOS 31</p>
+    <div class="entra-rotulo">
+      <svg class="entra-est" viewBox="0 0 59 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#e5"/><use href="#e5" x="12.5"/><use href="#e5" x="25"/><use href="#e5" x="37.5"/><use href="#e5" x="50"/></svg>
+      <p class="entra-marca">RICKSTAR<br>TRADING CARD GAME</p>
+      <svg class="entra-est" viewBox="0 0 59 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#e5"/><use href="#e5" x="12.5"/><use href="#e5" x="25"/><use href="#e5" x="37.5"/><use href="#e5" x="50"/></svg>
+    </div>
+    <div class="entra-quien">
+      <p class="entra-tit">MI CUMPLEAÑOS 31</p>
+      <p class="entra-cuando"><span>23/12</span> <i>|</i> <span>Privado Country Club</span>
+        <i>|</i> <span>6:00PM</span></p>
+    </div>
     <form class="entra-form" id="entra-form" novalidate>
       <div class="campo">
         <label for="e-nombre">NOMBRE</label>
