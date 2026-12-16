@@ -91,13 +91,16 @@ const KIT_DESDE = Date.UTC(2026, 11, 16, 9, 0, 0);  // 16 dic, 02:00 en Culiacan
 // El sobre numero N que abre alguien gasta la ranura (alta + N - 1). O sea que
 // las ranuras se acumulan: quien duerme la de las 2am la tiene esperando al
 // despertar, y no gana el que madruga.
-function estadoSobres(alta, abiertos, ahora) {
+function estadoSobres(alta, abiertos, ahora, regalo = 0) {
   const actual = Math.min(ranuraDe(ahora), RANURA_TOPE);
   // El kit resta ranuras: adelanta a todo el mundo cinco posiciones, asi que
   // cuentan como ya ganadas. No toca la ranura con la que se guarda el sobre
   // (esa sigue siendo alta + abiertos), solo cuantos se pueden abrir ya.
   const kit = ahora >= KIT_DESDE ? KIT : 0;
-  const siguiente = alta + abiertos - kit;        // la ranura que gastaria ahora
+  // Los regalados se restan igual que el kit, y por la misma razon: la ranura
+  // con la que se GUARDA el sobre sigue siendo alta + abiertos, y esa no se
+  // puede mover hacia atras sin chocar con las que ya se gastaron.
+  const siguiente = alta + abiertos - kit - regalo;  // la ranura que gastaria ahora
   const listos = Math.max(0, actual - siguiente + 1);
   const quedan = Math.max(0, RANURA_TOPE - siguiente + 1);
   return {
@@ -225,7 +228,7 @@ async function quienEs(request, env) {
   const jeton = galleta(request, COOKIE);
   if (!jeton) return null;
   const fila = await env.CUMPLE_DB.prepare(
-    `SELECT u.id, u.correo, u.nombre, u.alta, u.asiste, u.acomp, s.expira
+    `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.asiste, u.acomp, s.expira
        FROM sesiones s JOIN usuarios u ON u.id = s.usuario
       WHERE s.huella = ?`
   )
@@ -462,7 +465,7 @@ async function yo(request, env) {
     .bind(usuario.id)
     .first();
   const coleccion = await coleccionDe(db, usuario.id);
-  const estado = estadoSobres(usuario.alta, abiertos.n, Date.now());
+  const estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), usuario.regalo || 0);
 
   // La ultima que saco, para poder enseñarsela al volver en vez de un sobre
   // apagado y una carta en blanco.
@@ -498,7 +501,7 @@ async function abreSobre(request, env) {
   const abiertos = await db.prepare('SELECT COUNT(*) AS n FROM sobres WHERE usuario = ?')
     .bind(usuario.id)
     .first();
-  const estado = estadoSobres(usuario.alta, abiertos.n, ahora);
+  const estado = estadoSobres(usuario.alta, abiertos.n, ahora, usuario.regalo || 0);
 
   if (estado.cerrado) return mal('Ya no quedan sobres: el set cerro el 24.', 409);
   if (estado.listos < 1) return mal('Todavia no toca. Espera al siguiente sobre.', 425);
@@ -521,7 +524,7 @@ async function abreSobre(request, env) {
     .run();
 
   const coleccion = await coleccionDe(db, usuario.id);
-  const despues = estadoSobres(usuario.alta, abiertos.n + 1, ahora);
+  const despues = estadoSobres(usuario.alta, abiertos.n + 1, ahora, usuario.regalo || 0);
 
   return json({
     carta,
@@ -907,7 +910,7 @@ async function adminGente(request, env) {
 
   const [filas, correos] = await db.batch([
     db.prepare(
-      `SELECT u.id, u.correo, u.nombre, u.alta, u.asiste, u.acomp, u.visto, u.creado,
+      `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.asiste, u.acomp, u.visto, u.creado,
               (SELECT COUNT(*) FROM sobres  s WHERE s.usuario = u.id) AS abiertos,
               (SELECT COUNT(DISTINCT c.num) FROM cartas c WHERE c.usuario = u.id) AS distintas,
               (SELECT COUNT(*) FROM ligas   l WHERE l.correo = u.correo) AS ligas
@@ -940,7 +943,7 @@ async function adminGente(request, env) {
       abiertos: u.abiertos,
       distintas: u.distintas,
       ligas: u.ligas,
-      ...estadoSobres(u.alta, u.abiertos, ahora),
+      ...estadoSobres(u.alta, u.abiertos, ahora, u.regalo || 0),
     })),
   });
 }
@@ -988,9 +991,13 @@ async function adminSobres(request, env) {
   const n = parseInt(cuerpo && cuerpo.sobres, 10);
   if (!Number.isInteger(n) || n < 1 || n > 20) return mal('Entre 1 y 20 sobres.');
 
-  // Mismo mecanismo que el kit: adelantar el alta. No hace falta columna nueva
-  // ni tocar la tabla de sobres, y el calendario sigue contando igual.
-  await env.CUMPLE_DB.prepare('UPDATE usuarios SET alta = alta - ? WHERE id = ?')
+  // Se suman a "regalo", nunca restando de "alta". Lo segundo fue lo que se
+  // hizo primero y dejo a un invitado sin poder abrir nada: la ranura con la
+  // que se guarda el sobre es alta + abiertos, asi que bajar alta la manda a un
+  // hueco ya gastado y el INSERT choca con la clave unica. Veia un sobre listo
+  // que daba error cada vez. "regalo" solo cuenta cuantos puede abrir ya, que
+  // es lo que hace el kit y por lo que el kit nunca rompio nada.
+  await env.CUMPLE_DB.prepare('UPDATE usuarios SET regalo = regalo + ? WHERE id = ?')
     .bind(n, u.id)
     .run();
   return json({ regalados: n });

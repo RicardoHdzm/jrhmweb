@@ -263,6 +263,49 @@ const beto2 = r.datos.gente.find((g) => g.nombre === "Beto");
 vale(beto2.yaTiene.includes("031"), "tras el cambio, avisa de que Beto ya tiene la 031");
 vale(beto2.tiene === undefined, "y sigue sin mandar su coleccion");
 
+console.log("\n--- sobres regalados ---");
+// Esto nacio de un fallo en produccion que dejo a un invitado sin poder abrir
+// nada. Regalar sobres se hizo primero restando de "alta", creyendo que era lo
+// mismo que hace el kit. No lo es: la ranura con la que se GUARDA cada sobre
+// es alta + abiertos, asi que bajar alta la empuja hacia atras, a un hueco que
+// ese invitado ya gasto, y el INSERT choca con UNIQUE(usuario, ranura). Veia un
+// sobre listo que al tocarlo daba error, cada vez, para siempre. No fallaba
+// nada en el servidor ni en el navegador: simplemente no se podia jugar.
+for (const t of TABLAS) sql(`DELETE FROM ${t}`);
+const mimado = await entra("regalo@ejemplo.test", "Mimado", 0);
+
+// Primero gasta todo lo que le toca, para tener ranuras ya ocupadas detras.
+let abrio = 0;
+while (abrio < 40 && (await mimado("sobre", {})).status === 200) abrio++;
+vale(abrio > 0, `gasta primero los suyos (${abrio})`);
+vale((await mimado("sobre", {})).status === 425, "y se queda sin ninguno listo");
+
+const comoEstaba = sql("SELECT ranura FROM sobres ORDER BY ranura").map((f) => f.ranura);
+
+// Ahora el regalo, igual que lo hace el panel.
+const REGALO = 3;
+sql(`UPDATE usuarios SET regalo = regalo + ${REGALO} WHERE correo = 'regalo@ejemplo.test'`);
+for (let i = 1; i <= REGALO; i++) {
+  const r = await mimado("sobre", {});
+  vale(r.status === 200, `el regalado ${i} se abre de verdad`);
+}
+vale((await mimado("sobre", {})).status === 425, "y despues vuelve a esperar turno");
+
+// Lo que de verdad fallaba: la ranura no puede volver sobre sus pasos.
+const ahora = sql("SELECT ranura FROM sobres ORDER BY ranura").map((f) => f.ranura);
+vale(ahora.length === comoEstaba.length + REGALO,
+  `quedan ${REGALO} sobres mas guardados (${comoEstaba.length} -> ${ahora.length})`);
+vale(new Set(ahora).size === ahora.length, "sin dos sobres en la misma ranura");
+vale(ahora.every((n, i) => i === 0 || n > ahora[i - 1]), "y las ranuras solo avanzan");
+vale(Math.min(...ahora.slice(comoEstaba.length)) > Math.max(...comoEstaba) - ahora.length,
+  "los regalados no se meten por detras de los ya gastados");
+
+// Y que no se vuelva a hacer de la otra forma.
+vale(!/UPDATE usuarios SET alta = alta - /.test(fuente),
+  "regalar sobres no toca el alta, que es lo que rompio al invitado");
+vale(/UPDATE usuarios SET regalo = regalo \+ /.test(fuente),
+  "sino que suma en una columna aparte, como el kit");
+
 console.log("\n--- salir ---");
 await uno("salir", {});
 vale((await uno("yo")).datos.dentro === false, "al salir se cierra la sesión");
@@ -524,6 +567,20 @@ vale(justo.exp === "MAX" && antes.exp !== "MAX",
   "la barra y el nivel cambian a la vez, no uno antes que el otro");
 vale(enElInstante(Date.parse(DATOS.fiesta)).nivel === DATOS.edad - 1,
   `durante la fiesta todavia es el ${DATOS.edad - 1}: sube a medianoche, en plena fiesta`);
+
+// El historial va detras de PROPONER, que es donde Rick lo quiere. El detalle
+// que no se ve: PROPONER tiene dos salidas tempranas, y mientras esos return
+// salian de pinta() entera obligaban a pintar el historial por delante. Si
+// alguien quita la funcion que los encierra, el historial desaparece para
+// quien no tenga repetidas, y no falla nada en ningun sitio: simplemente no
+// esta.
+const iProp = pagina.indexOf('sec("PROPONER")');
+const iHist = pagina.indexOf('sec("HISTORIAL")');
+vale(iProp > 0 && iHist > iProp, "el historial se pinta despues de proponer");
+const entreDos = pagina.slice(iProp, iHist);
+vale(/\breturn;/.test(entreDos), "proponer sigue teniendo salidas tempranas");
+vale(/\}\)\(\);/.test(entreDos),
+  "y van encerradas en su propia funcion, para que no se lleven el historial por delante");
 const MAYUSCULA_ACENTUADA = /[\u00C0-\u00D0\u00D2-\u00DE]/; // sin \u00D1, que es la enE
 const soloTexto = (s) =>
   s.replace(/<script[\s\S]*?<\/script>/g, " ")

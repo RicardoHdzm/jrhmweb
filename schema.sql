@@ -17,6 +17,13 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- aqui, no desde el principio del mundo: quien llega tarde no hereda
   -- cincuenta sobres acumulados.
   alta    INTEGER NOT NULL,
+  -- Sobres regalados a mano desde el panel. Va aparte y NO se descuenta de
+  -- "alta" por un motivo que costo caro: la ranura con la que se guarda cada
+  -- sobre es alta + abiertos, asi que bajar alta empuja esa ranura hacia atras,
+  -- a huecos que el invitado ya gasto, y choca con UNIQUE(usuario, ranura). El
+  -- invitado se queda viendo un sobre que al tocarlo da error para siempre.
+  -- El kit hace lo correcto: resta solo en la cuenta de cuantos se pueden abrir.
+  regalo  INTEGER NOT NULL DEFAULT 0,
   creado  INTEGER NOT NULL,
   visto   INTEGER,
   -- La confirmacion de asistencia vive en la cuenta: NULL es sin responder,
