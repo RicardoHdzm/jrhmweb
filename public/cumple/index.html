@@ -286,6 +286,27 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .xp i.on{background:linear-gradient(var(--hot) 0 55%,#a3a3a3 55%)}
 .xp i.punta{animation:late 1.1s ease-in-out infinite}
 @keyframes late{50%{opacity:.3}}
+/* Al girar la carta para ver el formulario se veia parpadear la barra de
+   experiencia por encima de el. La culpa es de esa punta que late: cambia la
+   opacidad, y una animacion de opacidad hace que el navegador suba ese trozo
+   a su propia capa. Una capa suelta ya no respeta el backface-visibility de
+   la cara que la contiene, asi que seguia pintandose con la carta del reves.
+   Pasa en el movil y no en el escritorio porque alli el compositor reparte
+   las capas de otra manera. Dentro de la cara de delante no hay nada mas que
+   se anime, y encaja con que lo unico que se viera fuera esta barra.
+   Se cierra por dos lados, y cada uno bastaria solo: la punta deja de latir
+   mientras la carta esta girada, con lo que no hay capa que se escape, y la
+   cara entera deja de pintarse pasada la mitad del giro, que es la red por
+   si algun dia se cuela ahi otra cosa animada.
+   La clase sin-frente la pone el guion, no una transicion: una transicion de
+   visibility con duracion cero no llega a cambiar el valor en este motor,
+   probado. Y puesta por el guion cubre tambien la vuelta, porque se queda
+   durante la primera mitad del camino de regreso, que es justo cuando la
+   cara de delante todavia esta del reves.
+   La cara de atras no lleva nada de esto porque no tiene nada animado
+   dentro. Si algun dia se le pone algo, le hace falta lo mismo. */
+.volteada .xp i.punta{animation:none}
+.sin-frente .frente{visibility:hidden}
 .pie .fila{display:flex;justify-content:space-between;gap:calc(1.3 * var(--u));
   font-size:calc(1.9 * var(--u));color:var(--dim)}
 .pie .fila b{color:var(--hot);font-weight:400}
@@ -1232,11 +1253,20 @@ function cierraSobre(){
   var girar = document.getElementById("girar");
   var cuerpo = document.body;
   var detras = false;
+  var aMedias = null;
   girar.addEventListener("click", function(){
     detras = !detras;
     blip("sel");
     cuerpo.classList.toggle("volteada", detras);
     girar.textContent = detras ? "VER LA CARTA" : "ASISTENCIA";
+    // La cara de delante deja de pintarse a mitad del giro, cuando la carta
+    // esta de canto y el cambio no se ve. Los 350 son la mitad de los .7s
+    // que dura la vuelta. detras se lee aqui dentro y no fuera para que dos
+    // toques seguidos dejen la clase segun como acabo, no segun como empezo.
+    clearTimeout(aMedias);
+    aMedias = setTimeout(function(){
+      cuerpo.classList.toggle("sin-frente", detras);
+    }, 350);
     if(detras) setTimeout(function(){
       var campo = document.getElementById("f-nombre");
       if(campo) campo.focus({ preventScroll: true });

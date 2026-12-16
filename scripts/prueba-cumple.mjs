@@ -811,6 +811,39 @@ vale(pagina.includes("width:min(100%,715px)") &&
   const reglaN = j >= 0 ? pagina.slice(j, pagina.indexOf("}", j)) : "";
   vale(j > 0 && reglaN.includes("flex:0 0 auto"), "y la cuenta de cartas no se corta nunca");
 }
+// --- la barra de experiencia no se asoma al girar la carta ---
+// Una animacion de opacidad sube su elemento a una capa propia, y una capa
+// propia deja de respetar el backface-visibility de la cara que la contiene:
+// en el movil la barra seguia pintandose con la carta del reves.
+vale(pagina.includes(".volteada .xp i.punta{animation:none}"),
+  "la punta de la barra deja de latir mientras la carta esta girada");
+vale(pagina.includes(".sin-frente .frente{visibility:hidden}"),
+  "y la cara de delante deja de pintarse del todo");
+{
+  const i = pagina.indexOf("clearTimeout(aMedias);");
+  const dentro = i >= 0 ? pagina.slice(i, i + 230) : "";
+  vale(i > 0 && dentro.includes('cuerpo.classList.toggle("sin-frente", detras);'),
+    "el guion la esconde a mitad del giro");
+  vale(dentro.includes("}, 350);"),
+    "a los 350, que es la mitad de los .7s de la vuelta");
+  // El clearTimeout es lo que hace que dos toques seguidos no dejen la clase
+  // puesta del reves.
+  vale(i > 0 && pagina.indexOf("var aMedias = null;") > 0,
+    "y dos toques seguidos no la dejan colgada");
+}
+// Alambre: si alguien añade una animacion nueva, que se pare aqui y mire si
+// cae dentro de una cara de la carta. Son las cuatro de siempre: el brillo y
+// el guiño del sobre, la punta de la barra y el aviso del boton.
+{
+  // Las apagadas no cuentan: "animation:none" es precisamente el arreglo.
+  const declaradas = (pagina.match(/animation:[a-z]/g) || []).length;
+  const apagadas = (pagina.match(/animation:none/g) || []).length;
+  const cuantas = declaradas - apagadas;
+  vale(cuantas === 4,
+    "hay " + cuantas + " animaciones en la pagina; si cambia el numero, mira " +
+    "si la nueva cae dentro de una cara de la carta y necesita lo de arriba");
+}
+
 
 // A 320 los botones salen de 143 y "VER COLECCION" pide 114 de texto: con 14
 // de relleno a cada lado partia en dos lineas y su fila crecia sola.
