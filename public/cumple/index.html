@@ -366,6 +366,14 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .mini-v{position:relative;aspect-ratio:1;overflow:hidden;background:#000;
   display:grid;place-items:center}
 .mini-v img{width:100%;height:100%;object-fit:cover;display:block}
+/* Las mismas lineas que la carta grande. Alli no estan escritas en ninguna
+   parte: se las echa .ruido por encima, la capa fija de toda la pagina. La
+   coleccion va en un z-index mas alto que esa capa, asi que pasaba por delante
+   y las miniaturas se quedaban limpias, sin parecerse a la carta que abren.
+   El patron es el mismo, copiado de .ruido, y va solo sobre la ventana porque
+   es la unica parte que tiene que parecer una pantalla. */
+.mini-v::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
 /* La bloqueada ni siquiera descarga la ilustracion: se queda el signo. */
 .mini-v .cerrada{font-size:15px;color:#2f2f2f}
 /* En una linea sola "No.100 HEROE DE LA GUITARRA" se cortaba a la mitad.

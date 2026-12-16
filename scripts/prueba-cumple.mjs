@@ -691,6 +691,32 @@ vale(/cu\.textContent = "x" \+ copias/.test(pagina),
   "y dice cuantas tienes, el x1 incluido");
 vale(/\.mini-c\.repe \.mini-x\{color:var\(--hot\)\}/.test(pagina),
   "las que repites cantan mas, que son las que puedes cambiar");
+
+// Las miniaturas llevan las mismas lineas que la carta grande. Alli no estan
+// escritas: se las echa .ruido por encima. La coleccion va en un z-index mas
+// alto que esa capa, asi que aqui hacen falta a mano, y tienen que ser el
+// mismo patron y no uno parecido.
+{
+  const rayas = "repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)";
+  vale((pagina.split(rayas).length - 1) === 2,
+    "el patron de lineas esta escrito en dos sitios: la capa de la pagina y la miniatura");
+  // Y cada uno en su regla. Se busca el selector y se mira si el patron cae
+  // dentro de sus llaves, que sale mas claro que armar una expresion regular
+  // con un gradiente entero dentro.
+  const enLaRegla = (sel) => {
+    const i = pagina.indexOf(sel);
+    return i >= 0 && pagina.slice(i, pagina.indexOf("}", i)).includes(rayas);
+  };
+  vale(enLaRegla(".ruido{"), "uno es la capa que cubre la pagina entera");
+  vale(enLaRegla(".mini-v::after{"),
+    "y el otro la ventana de la miniatura, con el mismo patron exacto");
+}
+vale(/\.mini-v::after\{[^}]*pointer-events:none/.test(pagina),
+  "y esa capa no se come el clic que abre la carta");
+// El motivo de que haga falta duplicarlo. Si alguien baja la coleccion por
+// debajo de la capa, las miniaturas saldrian con las lineas dos veces.
+vale(/\.col\{[^}]*z-index:50/.test(pagina) && /\.ruido\{[^}]*z-index:40/.test(pagina),
+  "la coleccion sigue por encima de la capa, que es justo por lo que hacen falta");
 // El nombre la soltó: en dos sitios a la vez sobraba.
 vale(!/\(copias > 1 \? "  x" \+ copias : ""\)/.test(pagina),
   "y el nombre de la carta ya no la repite");
