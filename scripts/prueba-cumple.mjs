@@ -138,8 +138,15 @@ r = await ana("sobre", {});
 vale(r.status === 425, "el quinto se rechaza con 425 (dio " + r.status + ")");
 
 r = await ana("yo");
-vale(Object.values(r.datos.coleccion).reduce((a, b) => a + b, 0) === 4 + KIT_HOY,
-  `tiene ${4 + KIT_HOY} copias`);
+// Nueve sobres son nueve cartas, se repartan como se repartan. Hay que
+// sumar las dos cuentas: desde que la coleccion lleva solo las normales,
+// mirar solo ahi daba ocho cada vez que una de las nueve salia dorada.
+// Con 1/147 por carta eso es un 6% de las corridas, que es justo el tipo
+// de fallo que luego nadie se cree.
+const normales = Object.values(r.datos.coleccion).reduce((a, b) => a + b, 0);
+const doradas = Object.values(r.datos.golds).reduce((a, b) => a + b, 0);
+vale(normales + doradas === 4 + KIT_HOY,
+  `tiene ${4 + KIT_HOY} copias (${normales} normales + ${doradas} gold)`);
 vale(r.datos.listos === 0, "y ningún sobre pendiente");
 vale(r.datos.ultima === sacadas[sacadas.length - 1], "recuerda la última que sacó");
 vale(typeof r.datos.proxima === "number" && r.datos.proxima > Date.now(), "sabe cuándo es el siguiente");
@@ -285,16 +292,26 @@ const comoEstaba = sql("SELECT ranura FROM sobres ORDER BY ranura").map((f) => f
 // Ahora el regalo, igual que lo hace el panel.
 const REGALO = 3;
 sql(`UPDATE usuarios SET regalo = regalo + ${REGALO} WHERE correo = 'regalo@ejemplo.test'`);
+let repartidos = 0;
 for (let i = 1; i <= REGALO; i++) {
   const r = await mimado("sobre", {});
   vale(r.status === 200, `el regalado ${i} se abre de verdad`);
+  if (r.status === 200) repartidos++;
 }
-vale((await mimado("sobre", {})).status === 425, "y despues vuelve a esperar turno");
+// Entre que empezo la prueba y llegamos aqui el reloj puede haber cruzado
+// una ranura y haberle tocado un sobre de los suyos, que no tiene nada que
+// ver con el regalo. Se vacia lo que haya antes de contar: si no, esto
+// falla cada vez que la prueba cae encima de un cambio de ranura, y ya
+// paso una vez (6 -> 10 donde se esperaba 6 -> 9). La prueba iba contra el
+// reloj sin saberlo.
+let ultimo;
+while ((ultimo = (await mimado("sobre", {})).status) === 200) repartidos++;
+vale(ultimo === 425, "y despues vuelve a esperar turno");
 
 // Lo que de verdad fallaba: la ranura no puede volver sobre sus pasos.
 const ahora = sql("SELECT ranura FROM sobres ORDER BY ranura").map((f) => f.ranura);
-vale(ahora.length === comoEstaba.length + REGALO,
-  `quedan ${REGALO} sobres mas guardados (${comoEstaba.length} -> ${ahora.length})`);
+vale(ahora.length === comoEstaba.length + repartidos,
+  `quedan ${repartidos} sobres mas guardados (${comoEstaba.length} -> ${ahora.length})`);
 vale(new Set(ahora).size === ahora.length, "sin dos sobres en la misma ranura");
 vale(ahora.every((n, i) => i === 0 || n > ahora[i - 1]), "y las ranuras solo avanzan");
 vale(Math.min(...ahora.slice(comoEstaba.length)) > Math.max(...comoEstaba) - ahora.length,
@@ -1817,6 +1834,10 @@ vale(!pagina.includes("gold-c{") && !pagina.includes('className = "gold-c"'),
   "no quedan las etiquetas de texto de antes");
 vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   "la pestaña gold usa la misma reticula que la de las cartas");
+  // Los dos pulsadores miden lo mismo, y tiene que seguir siendo asi cuando
+  // GOLD gana la cuenta al sacar la primera dorada.
+  vale(/\.col-tabs\{display:inline-grid[^}]*justify-self:start\}/s.test(pagina),
+    "CARTAS y GOLD miden lo mismo");
 // Diez estrellas no caben igual que cinco: a 8px ocupan 108 de los 126 de
 // hueco y el contador de copias quedaba pegado. Se encogen un punto.
 vale(pagina.includes(".mini-c.es-gold .mini-e svg{height:7px}"),

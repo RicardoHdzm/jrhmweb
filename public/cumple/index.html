@@ -516,7 +516,18 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 /* Las gold iban en un bloque encima de la rejilla y le quitaban sitio a las
    31, que es a lo que uno entra. Cada cosa en su pestaña: la rejilla vuelve
    a tener la pantalla entera. */
-.col-tabs{display:flex;gap:7px;flex-wrap:wrap}
+/* Los dos pulsadores miden lo mismo. Con flex cada uno medía lo que medía
+   su texto, y GOLD encima cambia de ancho al aparecer la cuenta (GOLD /
+   GOLD 3), asi que CARTAS se movia de sitio al sacar la primera dorada.
+   El inline-grid hace que la fila mida lo que pide el contenido, y el
+   1fr reparte ese ancho en dos columnas iguales: las dos acaban con el
+   ancho del texto mas largo. Sin numeros a mano, que el texto puede
+   cambiar. */
+/* El justify-self hace falta: esto vive dentro de un grid, y por defecto
+   sus hijos se estiran a todo el ancho. Sin el, los dos pulsadores salian
+   iguales pero de 377px cada uno, ocupando la fila entera. */
+.col-tabs{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:7px;
+  justify-self:start}
 .col-tab{font-family:var(--pix);font-size:7px;letter-spacing:.1em;line-height:1;
   padding:9px 11px;background:#0b0b0b;border:1px solid var(--line);color:var(--dim);
   cursor:pointer}
@@ -565,9 +576,13 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
   /* Y el dorado del marco se derrama hacia dentro en vez de cortarse en seco.
      Va en una capa por encima de la imagen y no como inset del propio marco:
      un inset lo tapa la img, que es contenido y se pinta despues. */
-  .mini-c.es-gold .mini-v::before{box-shadow:inset 0 0 14px rgba(240,191,63,.34)}
+  /* El halo lleva reparto (el cuarto valor): sin el, un inset de 14px se
+     queda en un filo fino y apenas se leia. Con reparto el dorado entra de
+     verdad hacia dentro y se apaga hacia el centro, que es lo que hace que
+     parezca luz del marco y no un borde mas grueso. */
+  .mini-c.es-gold .mini-v::before{box-shadow:inset 0 0 20px 5px rgba(240,191,63,.55)}
   .frente.es-gold .ventana::after{content:"";position:absolute;inset:0;
-    pointer-events:none;box-shadow:inset 0 0 20px rgba(240,191,63,.3)}
+    pointer-events:none;box-shadow:inset 0 0 32px 7px rgba(240,191,63,.5)}
 
 /* Las gold se pintan con la misma miniatura que las demas: esta pestaña no
    es otra coleccion, es la vitrina de las que te salieron doradas. Por eso
