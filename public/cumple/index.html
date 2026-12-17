@@ -1084,7 +1084,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <button class="col-tab activa" type="button" role="tab" aria-selected="true"
               data-pane="pane-cartas">CARTAS</button>
       <button class="col-tab" type="button" role="tab" aria-selected="false"
-              id="col-tab-gold" data-pane="pane-gold">GOLD</button>
+              id="col-tab-gold" data-pane="pane-gold">STRICKES</button>
     </div>
     <div class="col-pane" id="pane-cartas">
       <div class="col-rej" id="col-rej"></div>
@@ -1116,6 +1116,9 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <li id="regla-kit" hidden><b>El kit.</b> A una semana del evento todos
         recibieron cinco sobres de golpe, y quien entra ahora arranca con
         ellos.</li>
+      <li><b>Las STRICKES.</b> Una de cada ciento cuarenta y siete cartas sale
+        dorada. Vale cinco estrellas mas que la normal y vive en su propia
+        pestaña: no cuenta para las 31 y no se intercambia.</li>
       <li><b>El final.</b> El 23, dia del evento, caen cada dos horas. El
         ultimo, a las 22:00.</li>
     </ol>
@@ -1282,7 +1285,7 @@ function pintaCarta(a, copias, deColeccion, gold){
     // esta la tienes en gold. Lo que no dice es cuantas de tus copias lo
     // son, que la rejilla no mira copia por copia.
     cual.classList.toggle("es-gold", !!gold);
-    cual.textContent = gold ? ("GOLD" + (copias > 1 ? " x" + copias : ""))
+    cual.textContent = gold ? ("STRICKE" + (copias > 1 ? " x" + copias : ""))
       : deColeccion ? "x" + copias
       : copias > 1 ? "x" + copias : "NUEVA";
   }
@@ -1819,7 +1822,7 @@ var pedirGato = null;
     var nums = Object.keys(mis).sort();
     var cuantas = nums.reduce(function(s, n){ return s + mis[n]; }, 0);
     var pesGold = document.getElementById("col-tab-gold");
-    if(pesGold) pesGold.textContent = cuantas ? "GOLD " + cuantas : "GOLD";
+    if(pesGold) pesGold.textContent = cuantas ? "STRICKES " + cuantas : "STRICKES";
     caja.textContent = "";
     if(!nums.length){
       nota.textContent = "Todavia no cuentas con ninguna.";

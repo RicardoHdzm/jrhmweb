@@ -165,6 +165,12 @@ function sortea() {
 // sobres. A lo largo del evento se abren del orden de cinco mil en total
 // entre todos, asi que lo mas probable es que no aparezca ninguna. Es a
 // proposito: es la carta de la que se presume.
+// OJO AL NOMBRE: para el jugador estas cartas se llaman STRICKE (STRICKES
+// en plural). Dentro siguen siendo "gold" en todas partes: la columna de la
+// base, estas constantes, los campos de la API y las clases del CSS. No es
+// un descuido. Renombrar la columna de una base con la partida en marcha no
+// lo nota nadie y puede tirar el sitio, que ya paso una vez. Si se cambia el
+// nombre de cara al jugador otra vez, se cambia el texto y ya: aqui no.
 const GOLD = { 1: 100, 2: 150, 3: 200, 4: 250, 5: 300 };
 
 function esGold(rareza) {
@@ -882,7 +888,7 @@ async function creaTrueque(request, env) {
   )
     .bind(usuario.id, ofrece)
     .first();
-  if (mias.n < 2) return mal('Solo puedes ofrecer una repetida, y las gold no se cambian.');
+  if (mias.n < 2) return mal('Solo puedes ofrecer una repetida, y las STRICKE no se cambian.');
 
   const suyas = await db.prepare(
     'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = 0'

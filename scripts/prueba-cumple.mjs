@@ -411,7 +411,9 @@ vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
     (SELECT id FROM cartas WHERE usuario = ${yoId} AND num = '028' ORDER BY id LIMIT 1)`);
   t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
   vale(t.status === 400, "con una de las dos en gold ya no se puede ofrecer");
-  vale(/gold/i.test(t.datos.error || ""), "y el aviso dice por que");
+  // Con el nombre que lee el jugador, no con el interno: este mensaje se lo
+  // come alguien en la pantalla, asi que tiene que decir STRICKE.
+  vale(/stricke/i.test(t.datos.error || ""), "y el aviso lo dice con su nombre");
 
   // Y no se puede pedir lo que el otro solo tiene en gold.
   sql(`UPDATE cartas SET gold = 1 WHERE usuario = ${otroId} AND num = '029'`);
@@ -1834,6 +1836,32 @@ vale(!pagina.includes("gold-c{") && !pagina.includes('className = "gold-c"'),
   "no quedan las etiquetas de texto de antes");
 vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   "la pestaña gold usa la misma reticula que la de las cartas");
+
+// --- como se llaman de cara al jugador ---
+// Dentro son "gold" en todas partes y eso se queda asi a proposito; hay una
+// nota en src/cumple.js diciendo por que. Lo que el jugador lee es STRICKE,
+// y eso si se vigila: un renombrado a medias deja la pestaña diciendo una
+// cosa y el rotulo de la carta otra, y las dos se leen en la misma pantalla.
+{
+  vale(pagina.includes('data-pane="pane-gold">STRICKES</button>'),
+    "la pestaña se llama STRICKES");
+  vale(pagina.includes('"STRICKES " + cuantas : "STRICKES"'),
+    "y sigue llamandose asi con la cuenta al lado");
+  vale(pagina.includes('("STRICKE" + (copias > 1 ? " x" + copias : ""))'),
+    "el rotulo de la carta abierta dice STRICKE, en singular");
+  vale(/<li><b>Las STRICKES\.<\/b>/.test(pagina),
+    "y las reglas explican que son, que antes no las mencionaban");
+  vale(fuente.includes("las STRICKE no se cambian"),
+    "y el worker las llama igual cuando te niega el trueque");
+
+  // Que no quede ni un GOLD donde lo pueda leer alguien. Los comentarios no
+  // cuentan: ahi el nombre interno es el correcto.
+  const sueltos = pagina.split("\n")
+    .filter((l) => !/^\s*(\/\/|\/\*|\*)/.test(l))
+    .filter((l) => /"GOLD|>GOLD<|'GOLD/.test(l));
+  vale(sueltos.length === 0,
+    "y no queda ningun GOLD a la vista" + (sueltos.length ? ": " + sueltos[0].trim() : ""));
+}
   // Los dos pulsadores miden lo mismo, y tiene que seguir siendo asi cuando
   // GOLD gana la cuenta al sacar la primera dorada.
   vale(/\.col-tabs\{display:inline-grid[^}]*justify-self:start\}/s.test(pagina),
