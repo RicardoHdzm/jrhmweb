@@ -1838,6 +1838,45 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // GOLD gana la cuenta al sacar la primera dorada.
   vale(/\.col-tabs\{display:inline-grid[^}]*justify-self:start\}/s.test(pagina),
     "CARTAS y GOLD miden lo mismo");
+
+    // --- el icono de la pantalla de inicio y el boton de actualizar ---
+    {
+      vale(pagina.includes('<link rel="apple-touch-icon" href="/icono-180.png">'),
+        "declara el icono de la pantalla de inicio");
+      vale(pagina.includes('<link rel="manifest" href="/cumple/app.webmanifest">'),
+        "y el manifest");
+
+      let man = null;
+      try { man = JSON.parse(readFileSync(join(RAIZ, "public/cumple/app.webmanifest"), "utf8")); } catch {}
+      vale(man !== null, "el manifest es JSON valido");
+
+      // Que los ficheros esten de verdad y sean PNG: un icono declarado y que
+      // no existe no da error en ningun sitio, simplemente no sale, y eso no se
+      // ve hasta que alguien añade la pagina a su telefono.
+      const pngs = ["public/icono-180.png"].concat(man ? man.icons.map((i) => "public" + i.src) : []);
+      for (const f of pngs) {
+        let cabecera = null;
+        try { cabecera = readFileSync(join(RAIZ, f)).subarray(1, 4).toString(); } catch {}
+        vale(cabecera === "PNG", "existe y es PNG de verdad: " + f);
+      }
+
+      // Sin "display" esto sigue abriendose en el navegador. Pasarlo a
+      // standalone quita la barra, y con ella el boton de recargar: justo lo
+      // que el boton nuevo viene a suplir. Si algun dia se cambia, que sea a
+      // sabiendas y no de rebote.
+      vale(man !== null && !("display" in man), "el manifest no fuerza modo aplicacion");
+      vale(man !== null && man.scope === "/cumple/" && man.start_url === "/cumple/",
+        "y se queda dentro de /cumple/");
+    }
+    {
+      vale(pagina.includes('id="refresca"'), "hay un boton para forzar la actualizacion");
+      vale(pagina.includes('location.replace(location.pathname + "?r=" + Date.now());'),
+        "que recarga por una direccion nueva, no con location.reload()");
+      // Lo que de verdad importa: la direccion se deja limpia. Arrastrar el
+      // ?para= de una liga de trueque volveria a dispararlo al actualizar.
+      vale(!pagina.includes("location.replace(location.href"),
+        "y sin arrastrar el ?para= de una liga de trueque");
+    }
 // Diez estrellas no caben igual que cinco: a 8px ocupan 108 de los 126 de
 // hueco y el contador de copias quedaba pegado. Se encogen un punto.
 vale(pagina.includes(".mini-c.es-gold .mini-e svg{height:7px}"),

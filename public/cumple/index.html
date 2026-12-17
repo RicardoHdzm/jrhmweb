@@ -10,6 +10,17 @@
 <meta name="theme-color" content="#060606">
 <meta name="description" content="31 cartas, un sobre cada cuatro horas (cada dos el día de la fiesta) y trueques entre invitados, hasta el cumpleaños 31 de Rick el 24 de diciembre.">
 <link rel="icon" href="/favicon.gif" type="image/gif">
+<!-- El icono de cuando esto se añade a la pantalla de inicio, que es como lo
+     va a abrir medio mundo en la fiesta. El GIF de arriba no vale para eso:
+     apple-touch-icon solo entiende PNG, y sin el iOS se inventa el icono
+     recortando un trozo de la pagina. Los tres PNG salen del mismo
+     favicon.gif escalado a vecino mas cercano, que es lo que conserva los
+     bordes de pixel del logo en vez de emborronarlos. -->
+<link rel="apple-touch-icon" href="/icono-180.png">
+<!-- El manifest no lleva "display": asi sigue abriendose en el navegador y
+     no cambia el comportamiento de nadie. Pasarlo a standalone quitaria la
+     barra del navegador, y con ella el boton de recargar. -->
+<link rel="manifest" href="/cumple/app.webmanifest">
 
 <!-- Open Graph: lo que se ve al pegar el enlace en WhatsApp.
      og.png lo genera scripts/og-cumple.mjs leyendo el logo de favicon.gif; la
@@ -1046,6 +1057,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <button class="btn" id="ver-tru" type="button">INTERCAMBIAR</button>
       <button class="btn" id="ver-reglas" type="button">REGLAS</button>
       <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
+      <button class="btn" id="refresca" type="button">ACTUALIZAR</button>
       <button class="btn" id="salir" type="button">CERRAR SESION</button>
     </div>
   </div>
@@ -2733,6 +2745,19 @@ var arrancarMusica;
   // lo que no tiene vuelta atras. Al cerrar el cuadro el foco regresa al
   // boton, que si no se queda suelto en el cuerpo y quien navega con teclado
   // pierde el sitio.
+  // Recargar saltandose la cache. Desde la pantalla de inicio no hay barra
+  // del navegador, asi que no hay otra forma de insistir si algo se quedo
+  // viejo. Se va por una direccion nueva en vez de location.reload() porque
+  // recargar puede servir lo que ya estaba guardado.
+  //
+  // Y se deja la direccion limpia a proposito: si venias de una liga de
+  // trueque con ?para=, arrastrarla aqui volveria a disparar ese trueque.
+  var refresca = document.getElementById("refresca");
+  if(refresca) refresca.addEventListener("click", function(){
+    if(window.blip) blip("sel");
+    location.replace(location.pathname + "?r=" + Date.now());
+  });
+
   var salir = document.getElementById("salir");
   var seguro = document.getElementById("salir-seguro");
   var salirSi = document.getElementById("salir-si");
