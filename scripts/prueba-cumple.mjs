@@ -841,6 +841,38 @@ vale(pagina.includes(".volteada .xp i.punta{animation:none}"),
   "la punta de la barra deja de latir mientras la carta esta girada");
 vale(pagina.includes(".sin-frente .frente{visibility:hidden}"),
   "y la cara de delante deja de pintarse del todo");
+// --- el atributo hidden contra el display de autor ---
+// Esta trampa ya habia mordido antes (ver el comentario de .form en el css) y
+// volvio a morder con los platillos: el guion les ponia hidden y se seguian
+// viendo, porque el atributo solo vale un display:none de la hoja del
+// navegador y cualquier regla de autor con display le gana. No se caza
+// probando con el.hidden, que devuelve lo que le pusiste y no lo que se
+// pinta. Asi que se comprueba aqui: todo lo que nace con hidden y tiene una
+// clase que define display, necesita su regla [hidden].
+{
+  const conHidden = new Set();
+  for (const etiqueta of pagina.match(/<[a-z][^>]*\shidden[\s>]/g) || []) {
+    const cl = etiqueta.match(/class="([^"]+)"/);
+    if (cl) for (const c of cl[1].trim().split(/\s+/)) conHidden.add(c);
+  }
+  vale(conHidden.size >= 5, "hay " + conHidden.size + " clases que nacen escondidas");
+  const sinTapar = [];
+  for (const c of conHidden) {
+    // Solo importa si su propia regla define display; si no, el hidden del
+    // navegador vale y no hace falta nada.
+    const i = pagina.indexOf("." + c + "{");
+    if (i < 0) continue;
+    const regla = pagina.slice(i, pagina.indexOf("}", i));
+    if (!/display\s*:/.test(regla)) continue;
+    if (!pagina.includes("." + c + "[hidden]")) sinTapar.push(c);
+  }
+  vale(sinTapar.length === 0,
+    sinTapar.length
+      ? "estas clases definen display y nacen con hidden, pero no tienen su regla " +
+        "[hidden], asi que se van a ver igual: " + sinTapar.join(", ")
+      : "toda clase que define display y nace escondida apaga el display a mano");
+}
+
 {
   const i = pagina.indexOf("clearTimeout(aMedias);");
   const dentro = i >= 0 ? pagina.slice(i, i + 230) : "";

@@ -86,6 +86,11 @@ p{margin:0}
   padding-top:calc(44px + env(safe-area-inset-top));
   padding-bottom:28px;
   grid-template-rows:1fr auto;perspective:1100px;position:relative}
+/* Lo mismo que .campo, y este llevaba aqui desde el principio: la escena
+   nace con hidden y se seguia pintando entera detras de la pantalla de
+   entrada, sobre y botones incluidos. Se notaba en que la entrada tenia
+   scroll sin hacer falta: 803 de alto contra una ventana de 768. */
+.escena[hidden]{display:none}
 .defs{position:absolute;width:0;height:0;overflow:hidden}
 .ruido{position:fixed;inset:0;pointer-events:none;z-index:40;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
@@ -322,6 +327,13 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    mano: la regla de autor le gana a la del navegador. */
 .form[hidden],.reto[hidden],.hecho[hidden]{display:none}
 .campo{display:grid;gap:6px;min-width:0}
+/* Y .campo igual, que se me paso al poner los platillos: los dos campos de
+   comida se enseñaban siempre, hasta a quien acababa de decir que no podra
+   venir. El guion si les ponia el hidden, pero el atributo solo vale
+   display:none de la hoja del navegador y esta regla de aqui arriba le gana.
+   No se ve probando con el.hidden, que devuelve lo que le pusiste y no lo
+   que se pinta: hay que mirar el display de verdad. */
+.campo[hidden]{display:none}
 .campo label{font-size:calc(1.9 * var(--u));color:var(--dim);letter-spacing:.12em}
 .campo input,.campo select{width:100%;background:#000;border:1px solid var(--line);
   color:var(--ink);font-family:var(--pix);font-size:calc(2.3 * var(--u));
