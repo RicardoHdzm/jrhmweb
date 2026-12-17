@@ -926,6 +926,44 @@ vale(pagina.includes(".volteada .xp i.punta{animation:none}"),
   "la punta de la barra deja de latir mientras la carta esta girada");
 vale(pagina.includes(".sin-frente .frente{visibility:hidden}"),
   "y la cara de delante deja de pintarse del todo");
+// La quinta animacion es el barrido de las cartas foil, y cae dentro de la
+// cara de delante: exactamente el caso del que avisa la cuenta de arriba. Por
+// eso lleva su apagado, igual que la punta de la barra.
+// No vale con que el apagado este escrito: tiene que poder ganarle a la
+// regla que lo enciende. La primera version decia ".volteada .foil-luz" y no
+// apagaba nada, porque la de encender lleva dos clases. La guarda daba verde
+// mirando el texto, que es justo lo que no hay que hacer.
+{
+  const enciende = ".frente.es-foil .foil-luz{opacity:1;animation:reflejo";
+  const apaga = ".volteada .frente.es-foil .foil-luz{animation:none}";
+  vale(pagina.includes(apaga),
+    "el barrido de la foil se apaga mientras la carta esta girada");
+  // Y que lo sea de verdad: se saca de la pagina el selector que apaga, no
+  // se compara una constante contra otra. Contar clases es tosco, pero coge
+  // el error que de verdad paso.
+  const clases = (s) => (s.match(/\./g) || []).length;
+  const m = pagina.match(/([^{}\n]*)\.foil-luz\{animation:none\}/);
+  vale(pagina.includes(enciende) && m && clases(m[1] + ".foil-luz") > clases(enciende),
+    "y el apagado de la pagina es mas especifico que el encendido: " +
+    (m ? m[1].trim() + ".foil-luz" : "no hay apagado"));
+}
+vale(pagina.includes(".frente.es-foil .foil-luz{opacity:1;animation:reflejo"),
+  "y solo corre en la carta que es foil");
+// En la rejilla el brillo va quieto: treinta y una miniaturas animadas a la
+// vez en un movil es justo lo que no queremos.
+{
+  const i = pagina.indexOf(".mini-c.es-foil .mini-v::before");
+  const bloque = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
+  vale(i >= 0 && !bloque.includes("animation"),
+    "el brillo de las miniaturas es un degradado fijo, sin animacion");
+}
+// El .foil de antes era el brillo del sobre y no tenia nada que ver con las
+// cartas foil. Con las dos cosas a la vez el nombre era una trampa.
+vale(!pagina.includes('class="foil"') && !pagina.includes("@keyframes foil{"),
+  "no queda nada llamandose foil que no sea una carta foil");
+vale(pagina.includes('class="reflejo"') && pagina.includes("@keyframes reflejo{"),
+  "el brillo del sobre se llama reflejo, y las cartas foil reusan ese mismo");
+
 // --- el atributo hidden contra el display de autor ---
 // Mordio tres veces (.campo, .escena, .cartas-lista) y cada vez se tapaba esa
 // clase y la siguiente volvia a caer, asi que ahora hay una regla global. Lo
@@ -967,7 +1005,7 @@ for (const [donde, texto] of [["la invitacion", pagina], ["el panel", panel]]) {
   const declaradas = (pagina.match(/animation:[a-z]/g) || []).length;
   const apagadas = (pagina.match(/animation:none/g) || []).length;
   const cuantas = declaradas - apagadas;
-  vale(cuantas === 4,
+  vale(cuantas === 5,
     "hay " + cuantas + " animaciones en la pagina; si cambia el numero, mira " +
     "si la nueva cae dentro de una cara de la carta y necesita lo de arriba");
 }

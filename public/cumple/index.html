@@ -67,6 +67,9 @@
   --bg:#060606;
   --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
   --hot:#ffffff;
+  /* El dorado de las foil. Solo vive dentro de una carta foil: ahi sustituye
+     a --hot y con eso se vuelve dorado todo lo que ya pintaba con ella. */
+  --oro:#f0bf3f;
   /* Los dos unicos colores de la invitacion, y solo en el historial de
      trueques: verde si se hizo, rojo si no. El rojo es el mismo del panel. */
   --bien:#6ee7a0; --mal:#e06c6c;
@@ -159,10 +162,13 @@ p{margin:0}
   background-image:
     repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 6px,transparent 6px 14px),
     radial-gradient(circle at 30% 20%,rgba(255,255,255,.1),transparent 60%)}
-.foil{position:absolute;inset:0;mix-blend-mode:screen;opacity:.55;
+/* El barrido del sobre. Se llamaba .foil, pero ahora hay cartas foil de
+   verdad y el nombre tenia que ser para ellas. Es el mismo efecto, asi que
+   las cartas foil reusan este @keyframes en vez de tener otro igual. */
+.reflejo{position:absolute;inset:0;mix-blend-mode:screen;opacity:.55;
   background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.5) 46%,transparent 60%);
-  background-size:260% 100%;animation:foil 3.4s linear infinite}
-@keyframes foil{to{background-position:-260% 0}}
+  background-size:260% 100%;animation:reflejo 3.4s linear infinite}
+@keyframes reflejo{to{background-position:-260% 0}}
 /* El rotulo del sobre va apilado en tres, no en dos como el de la portada:
    aqui solo hay 198px utiles en un telefono de 320, y "TRADING CARD GAME"
    entero caeria a 10px, mas chico que el "Serie 31" de debajo. Partido asi la
@@ -231,6 +237,36 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
   border:2px solid var(--hot);box-shadow:0 0 0 4px #000,0 0 38px rgba(255,255,255,.14);
   padding:calc(2.4 * var(--u));display:flex;flex-direction:column;gap:calc(1.9 * var(--u))}
 .dorso{transform:rotateY(180deg);overflow-y:auto;padding:calc(3.5 * var(--u));gap:0}
+/* La carta foil: el mismo barrido del sobre, un poco mas lento porque aqui
+   se mira la carta y no se pasa de largo. En la paleta no hay color con el
+   que distinguirlas (--hot es blanco puro, igual que todo lo demas), asi que
+   lo que las separa es el movimiento.
+   Va por encima de la ilustracion y del rotulo, y no come clics. */
+.foil-luz{position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;
+  mix-blend-mode:screen;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,226,145,.55) 45%,transparent 62%);
+  background-size:260% 100%}
+/* Lo blanco de la carta pasa a dorado. Casi todo sale solo: la carta pinta
+   el marco, el rotulo, las estrellas, el codigo de barras y la barra con
+   var(--hot), asi que redefinirla aqui dentro los cambia todos a la vez.
+   A mano hay que repasar nada mas los blancos que estaban escritos a pelo y
+   no siguen a la variable: el halo del marco y la sombra del rotulo.
+   Solo la cara de delante. El dorso es el formulario, es igual en todas las
+   cartas y no es parte de la ilustracion. */
+.frente.es-foil{--hot:var(--oro);
+  box-shadow:0 0 0 4px #000,0 0 38px rgba(240,191,63,.24)}
+.frente.es-foil .quien{text-shadow:0 0 10px rgba(240,191,63,.55)}
+.frente.es-foil .foil-luz{opacity:1;animation:reflejo 3.9s linear infinite}
+/* Lo mismo que le pasaba a la punta de la barra: una animacion sube su
+   elemento a una capa propia, y una capa propia deja de respetar el
+   backface-visibility de la cara que la contiene, asi que al girar la carta
+   el barrido se seguia viendo por detras. Se apaga mientras esta girada.
+   Ojo al selector: tiene que repetir .frente.es-foil. Escrito como
+   ".volteada .foil-luz" no apagaba nada, porque la regla que lo enciende
+   lleva dos clases y gana por especificidad. Se veia bien igualmente, pero
+   solo porque .sin-frente esconde la cara entera, que es la segunda linea de
+   defensa y no esta: la animacion seguia corriendo. */
+.volteada .frente.es-foil .foil-luz{animation:none}
 .brillo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;
   transition:opacity .3s ease;
   background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.3),transparent 62%)}
@@ -458,9 +494,23 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 /* Las foil. La rejilla normal ya las cuenta como carta, asi que esto no es
    otra coleccion: es la vitrina de las que te salieron brillantes. */
 .foil-rej{display:flex;flex-wrap:wrap;gap:7px}
+/* Aqui el brillo va QUIETO, no animado como en la carta grande. En la
+   rejilla puede haber treinta y una miniaturas a la vez y animarlas todas en
+   un movil no sale gratis; la carta grande es una sola y es el momento que
+   vale la pena. Un degradado fijo en diagonal se lee igual de bien parado. */
+.mini-c.es-foil .mini-v::before{content:"";position:absolute;inset:0;z-index:2;
+  pointer-events:none;mix-blend-mode:screen;
+  background:linear-gradient(115deg,transparent 26%,rgba(255,226,145,.38) 44%,
+    transparent 58%)}
+/* El mismo truco que en la carta: con --hot en dorado, el marco, el nombre y
+   las estrellas de la miniatura se van detras sin tocar ninguna de sus reglas. */
+.mini-c.es-foil{--hot:var(--oro);border-color:var(--hot);
+  box-shadow:0 0 16px rgba(240,191,63,.26),inset 0 0 22px rgba(240,191,63,.08)}
+
 .foil-c{font-size:calc(1.9 * var(--u));letter-spacing:.06em;line-height:2;
-  padding:6px 8px;border:1px solid var(--hot);color:var(--hot);
-  background:linear-gradient(110deg,#1a1410,#241a10 40%,#15181f 70%,#101418)}
+  padding:6px 8px;border:1px solid var(--oro);color:var(--oro);position:relative;
+  overflow:hidden;
+  background:linear-gradient(115deg,#0d0d0d 22%,#2e2718 44%,#0d0d0d 62%)}
 .foil-vacio{font-size:calc(1.8 * var(--u));color:var(--dim2);line-height:2.2;margin:0}
 
 .col-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
@@ -759,7 +809,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <span class="tira"><span class="agujero"></span></span>
       <span class="dientes"></span>
       <span class="cuerpo">
-        <span class="foil"></span>
+        <span class="reflejo"></span>
         <span class="esquinas"></span>
         <span class="sello">
           <svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#e5"/></svg>
@@ -780,7 +830,8 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <div class="flip" id="flip">
 
         <!-- ---------- frente ---------- -->
-        <div class="cara frente">
+        <div class="cara frente" id="frente">
+          <span class="foil-luz"></span>
           <div class="jefe">
             <div class="jefe-fila">
               <span class="quien" id="quien">RICK</span>
@@ -1110,11 +1161,20 @@ function pintaCarta(a, copias, deColeccion, foil){
   var num = document.getElementById("num");
   if(num) num.textContent = a.num;
   ponTitulo(document.getElementById("quien"), enMayusculas(a.nombre));
+  // El barrido dice "esta la tienes en foil". Al abrir el sobre es la copia
+  // que acaba de salir; desde la coleccion es que tienes alguna foil de esa
+  // carta, que es lo unico que se puede saber ahi: la rejilla no mira copia
+  // por copia. El rotulo sigue contando copias, el barrido no cuenta nada.
+  var frente = document.getElementById("frente");
+  if(frente) frente.classList.toggle("es-foil", !!foil);
+
   var cual = document.getElementById("cual");
   if(cual){
-    // Si salio foil se canta aqui y en el momento. Solo al abrir el sobre:
-    // desde la coleccion no se sabe cual de tus copias estas mirando, asi
-    // que decir FOIL ahi seria mentir la mitad de las veces.
+    // Si es foil se canta aqui. Al abrir el sobre es la copia que acaba de
+    // salir; desde la coleccion es que tienes alguna foil de esa carta. En
+    // los dos casos la etiqueta dice lo mismo porque significa lo mismo:
+    // esta la tienes en foil. Lo que no dice es cuantas de tus copias lo
+    // son, que la rejilla no mira copia por copia.
     cual.classList.toggle("es-foil", !!foil);
     cual.textContent = foil ? ("FOIL" + (copias > 1 ? " x" + copias : ""))
       : deColeccion ? "x" + copias
@@ -1703,7 +1763,8 @@ var pedirGato = null;
       // La que tienes es un boton que la abre entera; la que no, un hueco.
       var caja = document.createElement(copias ? "button" : "div");
       caja.className = "mini-c " + (copias ? "tengo" : "falta") +
-        (copias > 1 ? " repe" : "");
+        (copias > 1 ? " repe" : "") +
+        ((SESION.foils || {})[a.num] ? " es-foil" : "");
       if(copias){
         caja.type = "button";
         caja.addEventListener("click", function(){ abreDeColeccion(a, copias); });
@@ -1749,7 +1810,7 @@ var pedirGato = null;
   function abreDeColeccion(a, copias){
     blip("moneda");
     capa.hidden = true;
-    pintaCarta(a, copias, true);
+    pintaCarta(a, copias, true, !!(SESION.foils || {})[a.num]);
     document.body.classList.add("abriendo", "abierto");
   }
 
