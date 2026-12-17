@@ -527,8 +527,8 @@ async function salir(request, env) {
 }
 
 // Cuantas copias gold tiene de cada carta. Va aparte de la coleccion y no
-// mezclado dentro: la rejilla de las 31 y la barra cuentan la carta tengas la
-// version que tengas, y el apartado de golds cuenta solo las brillantes.
+// mezclado dentro: son dos cuentas que no se suman. La rejilla de las 31 y
+// los contadores miran solo las normales, y esta pestaña solo las doradas.
 async function goldsDe(db, usuario) {
   const { results } = await db.prepare(
     'SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? AND gold = 1 GROUP BY num'
@@ -540,9 +540,23 @@ async function goldsDe(db, usuario) {
   return mapa;
 }
 
+// Tu coleccion son tus cartas normales, y solo esas. Las gold van aparte, en
+// goldsDe(), y se enseñan en su pestaña.
+//
+// El gold = 0 de la consulta es una decision de Rick, no un descuido: la
+// rejilla de las 31 enseña las normales, asi que una carta que solo tengas
+// dorada sale bloqueada ahi y no suma al 31/31. Tiene precio y se acepto
+// sabiendolo: alguien con suerte puede tener una carta y verla como que le
+// falta. Lo que NO toca es el nivel, que va por tiempo hasta el cumple.
+//
+// De aqui cuelga mas de lo que parece: la rejilla, el contador de la
+// cabecera, el de la coleccion y las repetidas que puedes ofrecer en un
+// trueque. Las cuatro quedan de acuerdo porque todas salen de esta funcion.
+// La misma consulta del panel de admin NO lleva el filtro, y es a proposito:
+// desde ahi se borran cartas, y tambien las doradas.
 async function coleccionDe(db, usuario) {
   const { results } = await db.prepare(
-    'SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? GROUP BY num'
+    'SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? AND gold = 0 GROUP BY num'
   )
     .bind(usuario)
     .all();
@@ -603,15 +617,23 @@ async function yo(request, env) {
 
   // La ultima que saco, para poder enseñarsela al volver en vez de un sobre
   // apagado y una carta en blanco.
+  //
+  // Sale de cartas y no de sobres porque hace falta saber si fue dorada, y
+  // sobres guarda que carta toco pero no en que version. Sin esto una gold
+  // se enseñaba aqui como normal, y desde que la coleccion cuenta solo
+  // normales ademas saldria con una cuenta de copias que no es la suya.
+  // El origen deja fuera las que llegaron por trueque: esas no son la
+  // ultima que te salio.
   const ultima = await db.prepare(
-    'SELECT carta FROM sobres WHERE usuario = ? ORDER BY ranura DESC LIMIT 1'
+    "SELECT num, gold FROM cartas WHERE usuario = ? AND origen = 'sobre' ORDER BY id DESC LIMIT 1"
   )
     .bind(usuario.id)
     .first();
 
   return json({
     dentro: true,
-    ultima: ultima ? ultima.carta : null,
+    ultima: ultima ? ultima.num : null,
+    ultimaGold: ultima ? ultima.gold === 1 : false,
     // null mientras no haya respondido; si respondio, lo que dijo.
     rsvp: usuario.asiste === null || usuario.asiste === undefined
       ? null
@@ -678,8 +700,12 @@ async function abreSobre(request, env) {
     // Para que la pagina pueda cantarlo en el momento. Sin esto te enterarias
     // de que te toco uno solo si despues abres la coleccion.
     gold: gold === 1,
-    copias: coleccion[carta.num] || 1,
-    nueva: (coleccion[carta.num] || 1) === 1,
+    // Si la que salio es gold se cuenta contra tus golds y no contra tus
+      // normales: son dos cuentas separadas y mezclarlas diria tonterias,
+      // del estilo de cantar "NUEVA" por una dorada repetida solo porque no
+      // tienes la normal.
+      copias: (gold ? golds : coleccion)[carta.num] || 1,
+    nueva: ((gold ? golds : coleccion)[carta.num] || 1) === 1,
     coleccion,
     golds,
     distintas: Object.keys(coleccion).length,

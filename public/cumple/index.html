@@ -527,9 +527,6 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 #col-tab-gold:hover{color:var(--oro)}
 #col-tab-gold.activa{color:#000;background:var(--oro);border-color:var(--oro)}
 .col-pane{display:grid;gap:14px}
-/* Las gold. La rejilla normal ya las cuenta como carta, asi que esto no es
-   otra coleccion: es la vitrina de las que te salieron brillantes. */
-.gold-rej{display:flex;flex-wrap:wrap;gap:7px}
 /* Aqui el brillo va QUIETO, no animado como en la carta grande. En la
    rejilla puede haber treinta y una miniaturas a la vez y animarlas todas en
    un movil no sale gratis; la carta grande es una sola y es el momento que
@@ -543,15 +540,38 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .mini-c.es-gold{--hot:var(--oro);border-color:var(--hot);
   box-shadow:0 0 16px rgba(240,191,63,.26),inset 0 0 22px rgba(240,191,63,.08)}
 
-/* Dos lineas: el nombre arriba y las estrellas debajo. Diez estrellas al
-   lado del nombre no caben en un movil estrecho, y partirlas asi deja la
-   cajita igual de ancha que antes. */
-.gold-c{font-size:calc(1.9 * var(--u));letter-spacing:.06em;line-height:2;
-  padding:6px 8px;border:1px solid var(--oro);color:var(--oro);position:relative;
-  overflow:hidden;display:grid;gap:3px;justify-items:start;
-  background:linear-gradient(115deg,#0d0d0d 22%,#2e2718 44%,#0d0d0d 62%)}
-.gold-e{display:flex;align-items:center}
-.gold-e svg{height:6px;width:auto;display:block;fill:var(--oro)}
+  /* ---- la ilustracion de una gold ----
+     Lo que NO se hace aqui, y es deliberado: tintar la ilustracion. Nada de
+     sepia ni de rotar el tono. Son 31 retratos distintos y el color es lo que
+     los distingue de un vistazo; dorarlos los vuelve 31 variaciones del mismo
+     marron. El efecto va sobre el cristal, no sobre la cara. */
+
+  /* Las lineas de barrido pasan de negras a un dorado oscuro. Es el mismo
+     truco que ya usa la carta al simular una pantalla: no cambia la foto,
+     cambia el monitor por el que la ves. Solo vale para las miniaturas: en la
+     carta grande las lineas no son suyas, vienen de .ruido, que es una capa
+     fija de toda la pagina, y meterle unas segundas lineas al 3px batiria
+     contra ellas al desplazar. */
+  .mini-c.es-gold .mini-v::after{
+    background:repeating-linear-gradient(0deg,rgba(84,57,5,.36) 0 1px,transparent 1px 3px)}
+
+  /* Un punto de saturacion y contraste, sin tocar el tono: la ilustracion se
+     ve mas jugosa sin mentir en los colores. Subirlo mas quema los pixeles
+     claros, que en pixel art se nota enseguida. Y aqui no cuesta nada: desde
+     que CARTAS no pinta doradas, esto solo corre dentro de la pestaña GOLD. */
+  .mini-c.es-gold .mini-v img,.frente.es-gold .ventana img{
+    filter:saturate(1.12) contrast(1.06)}
+
+  /* Y el dorado del marco se derrama hacia dentro en vez de cortarse en seco.
+     Va en una capa por encima de la imagen y no como inset del propio marco:
+     un inset lo tapa la img, que es contenido y se pinta despues. */
+  .mini-c.es-gold .mini-v::before{box-shadow:inset 0 0 14px rgba(240,191,63,.34)}
+  .frente.es-gold .ventana::after{content:"";position:absolute;inset:0;
+    pointer-events:none;box-shadow:inset 0 0 20px rgba(240,191,63,.3)}
+
+/* Las gold se pintan con la misma miniatura que las demas: esta pestaña no
+   es otra coleccion, es la vitrina de las que te salieron doradas. Por eso
+   reusa .col-rej y .mini-c, y aqui solo queda el aviso de debajo. */
 .gold-vacio{font-size:calc(1.8 * var(--u));color:var(--dim2);line-height:2.2;margin:0}
 
 .col-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
@@ -598,6 +618,13 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 /* De dos en adelante son las que puedes cambiar, asi que esas resaltan. */
 .mini-c.repe .mini-x{color:var(--hot)}
 .mini-e svg{height:8px;width:auto;display:block;fill:var(--dim2)}
+/* Una gold enseña hasta diez estrellas, el doble que una normal. A 8px esas
+   diez miden 108px y la celda da 126 de hueco: cabian, pero el contador de
+   copias quedaba pegado a la ultima estrella. Un punto menos de alto las
+   deja en 94 y vuelve a haber aire. El minimo de la celda es 140px, asi que
+   esto no depende del ancho de la pantalla. */
+.mini-c.es-gold .mini-e svg{height:7px}
+.mini-c.es-gold .mini-x{margin-left:6px}
 .mini-c.tengo .mini-e svg{fill:var(--hot)}
 
 /* ---------------- entrar ---------------- */
@@ -1028,7 +1055,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <p class="col-pie">No podras ver las demas cartas hasta que te toquen. Abre otro sobre.</p>
     </div>
     <div class="col-pane" id="pane-gold" hidden>
-      <div class="gold-rej" id="gold-rej"></div>
+      <div class="col-rej" id="gold-rej"></div>
       <p class="gold-vacio" id="gold-nota"></p>
     </div>
   </div>
@@ -1763,25 +1790,64 @@ var pedirGato = null;
       return;
     }
     nota.textContent = "No se intercambian.";
-    nums.forEach(function(n){
-      var a = PORNUM[n];
-      var e = document.createElement("span");
-      e.className = "gold-c";
-      var linea = document.createElement("span");
-      // El nombre sale del catalogo, pero va con textContent igual que todo.
-      linea.textContent = "No." + n + " " + (a ? a.nombre.toUpperCase() : "") +
-        (mis[n] > 1 ? "  x" + mis[n] : "");
-      e.appendChild(linea);
-      if(a){
-        var est = document.createElement("span");
-        est.className = "gold-e";
-        // Aqui si va innerHTML, pero lo que entra es un entero del catalogo
-        // sumado a cinco, nada que haya escrito nadie.
-        est.innerHTML = dibujaEstrellas(a.rareza + 5);
-        e.appendChild(est);
-      }
-      caja.appendChild(e);
-    });
+    // Mismo orden que la otra rejilla: de la mas comun a la mas rara.
+    nums.map(function(n){ return PORNUM[n]; })
+      .filter(Boolean)
+      .sort(function(x, y){
+        return x.rareza - y.rareza || (x.num < y.num ? -1 : x.num > y.num ? 1 : 0);
+      })
+      .forEach(function(a){
+        // Con las estrellas subidas, que es el sitio donde se enseñan.
+        caja.appendChild(miniatura(a, mis[a.num], true));
+      });
+  }
+
+  // Una miniatura de la rejilla. La usan las dos pestañas: las gold se ven
+  // con su ilustracion igual que las demas y no como una etiqueta de texto.
+  // Lo unico que cambia entre las dos es si las estrellas van subidas.
+  function miniatura(a, copias, oro){
+    // La que tienes es un boton que la abre entera; la que no, un hueco.
+    var caja = document.createElement(copias ? "button" : "div");
+    caja.className = "mini-c " + (copias ? "tengo" : "falta") +
+      (copias > 1 ? " repe" : "") + (oro ? " es-gold" : "");
+    if(copias){
+      caja.type = "button";
+      caja.addEventListener("click", function(){ abreDeColeccion(a, copias, oro); });
+    }
+
+    var vent = document.createElement("div");
+    vent.className = "mini-v";
+    if(copias){
+      var img = document.createElement("img");
+      img.src = a.img;
+      img.alt = a.alt;
+      img.loading = "lazy";
+      vent.appendChild(img);
+    } else {
+      var q = document.createElement("span");
+      q.className = "cerrada";
+      q.textContent = "?";
+      vent.appendChild(q);
+    }
+
+    var nom = document.createElement("p");
+    nom.className = "mini-n";
+    nom.textContent = "No." + a.num + " " + enMayusculas(a.nombre);
+
+    var est = document.createElement("div");
+    est.className = "mini-e";
+    // innerHTML, pero lo que entra es un entero del catalogo: nada escrito
+    // por nadie.
+    est.innerHTML = dibujaEstrellas(oro ? a.rareza + 5 : a.rareza);
+    if(copias){
+      var cu = document.createElement("span");
+      cu.className = "mini-x";
+      cu.textContent = "x" + copias;
+      est.appendChild(cu);
+    }
+
+    caja.appendChild(vent); caja.appendChild(nom); caja.appendChild(est);
+    return caja;
   }
 
   function pinta(){
@@ -1798,58 +1864,25 @@ var pedirGato = null;
       return x.rareza - y.rareza || (x.num < y.num ? -1 : x.num > y.num ? 1 : 0);
     });
     enOrden.forEach(function(a){
-      var copias = tengo[a.num] || 0;
-      // La que tienes es un boton que la abre entera; la que no, un hueco.
-      var caja = document.createElement(copias ? "button" : "div");
-      caja.className = "mini-c " + (copias ? "tengo" : "falta") +
-        (copias > 1 ? " repe" : "") +
-        ((SESION.golds || {})[a.num] ? " es-gold" : "");
-      if(copias){
-        caja.type = "button";
-        caja.addEventListener("click", function(){ abreDeColeccion(a, copias); });
-      }
-
-      var vent = document.createElement("div");
-      vent.className = "mini-v";
-      if(copias){
-        var img = document.createElement("img");
-        img.src = a.img;
-        img.alt = a.alt;
-        img.loading = "lazy";
-        vent.appendChild(img);
-      } else {
-        var q = document.createElement("span");
-        q.className = "cerrada";
-        q.textContent = "?";
-        vent.appendChild(q);
-      }
-
-      var nom = document.createElement("p");
-      nom.className = "mini-n";
-      nom.textContent = "No." + a.num + " " + enMayusculas(a.nombre);
-
-      var est = document.createElement("div");
-      est.className = "mini-e";
-      est.innerHTML = dibujaEstrellas(a.rareza);
-      if(copias){
-        var cu = document.createElement("span");
-        cu.className = "mini-x";
-        cu.textContent = "x" + copias;
-        est.appendChild(cu);
-      }
-
-      caja.appendChild(vent); caja.appendChild(nom); caja.appendChild(est);
-      rejilla.appendChild(caja);
+      // CARTAS es el catalogo de las normales y nada mas. SESION.coleccion ya
+      // llega del servidor contando solo las de gold = 0, asi que una carta que
+      // solo tengas dorada cae aqui como hueco, igual que una que no tengas. El
+      // false es lo que la deja sin marca dorada y sin estrellas subidas: eso
+      // se ve en su pestaña.
+      rejilla.appendChild(
+        miniatura(a, tengo[a.num] || 0, false));
     });
     cuenta.textContent = Object.keys(tengo).length + " / " + ARTES.length;
   }
 
   // Abrir una de la coleccion la deja igual que recien salida del sobre: la
   // misma cara, y con eso el boton de descargar ya sabe cual es.
-  function abreDeColeccion(a, copias){
+  function abreDeColeccion(a, copias, oro){
     blip("moneda");
     capa.hidden = true;
-    pintaCarta(a, copias, true, !!(SESION.golds || {})[a.num]);
+    // El oro lo dice la rejilla de la que vienes, no lo que tengas: desde
+    // CARTAS se abre la normal aunque ademas tengas la dorada.
+    pintaCarta(a, copias, true, !!oro);
     document.body.classList.add("abriendo", "abierto");
   }
 
@@ -2098,6 +2131,7 @@ function guardaSesion(d){
   if(d && typeof d.total === "number") SESION.total = d.total;
   if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
   if(d && "ultima" in d) SESION.ultima = d.ultima;
+  if(d && "ultimaGold" in d) SESION.ultimaGold = d.ultimaGold;
   if(d && "rsvp" in d) SESION.rsvp = d.rsvp;
 }
 
@@ -2238,7 +2272,11 @@ function aplicaEstado(d){
   // vez de un sobre apagado con una carta en blanco detras. Sin animacion de
   // rasgado: esa es para cuando lo abres tu.
   if(!CARTA && SESION.listos === 0 && SESION.ultima && PORNUM[SESION.ultima]){
-    pintaCarta(PORNUM[SESION.ultima], (SESION.coleccion || {})[SESION.ultima] || 1);
+    // Si la ultima fue dorada, sus copias se cuentan contra las golds: la
+    // coleccion ya no la lleva.
+    var oroU = !!SESION.ultimaGold;
+    var cuantasU = ((oroU ? SESION.golds : SESION.coleccion) || {})[SESION.ultima] || 1;
+    pintaCarta(PORNUM[SESION.ultima], cuantasU, false, oroU);
     document.body.classList.add("abriendo", "abierto");
   } else if(!CARTA){
     cierraSobre();
@@ -2460,13 +2498,11 @@ function aplicaEstado(d){
     (function(){
       var nueva = sec("PROPONER");
       var mias = SESION.coleccion || {};
-      var misGolds = SESION.golds || {};
-      // Una gold no es una repetida que puedas dar. Quien tiene la normal y
-      // la gold de la misma carta tiene dos copias y ninguna que ofrecer, y
-      // si aqui saliera, el servidor la rechazaria despues: mejor no
-      // ofrecerla.
+      // Una gold no es una repetida que puedas dar, y aqui ya no hay que
+      // restarlas: SESION.coleccion son solo las normales. Antes se restaban a
+      // mano, y dejarlo asi las habria restado dos veces.
       var repetidasMias = Object.keys(mias).filter(function(n){
-        return mias[n] - (misGolds[n] || 0) > 1;
+        return mias[n] > 1;
       });
       if(!repetidasMias.length){
         vacio(nueva, "Cuando te salga una repetida, aqui la cambias.");

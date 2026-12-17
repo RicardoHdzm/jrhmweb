@@ -420,8 +420,8 @@ vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
 
   // Y la coleccion las cuenta como carta: tener solo la gold no deja un hueco.
   const suyo = await lia("yo");
-  vale(suyo.datos.coleccion["028"] === 2 && suyo.datos.golds["028"] === 2,
-    "la coleccion la cuenta igual, y el apartado de gold la cuenta aparte");
+  vale(suyo.datos.coleccion["028"] === undefined && suyo.datos.golds["028"] === 2,
+    "con las dos copias en gold, la coleccion no la cuenta y el apartado si");
 
   sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('028', '029')`);
   sql(`DELETE FROM trueques WHERE ofrece = '028' OR pide = '029'`);
@@ -1331,8 +1331,10 @@ vale(/\.mini-c\.repe \.mini-x\{color:var\(--hot\)\}/.test(pagina),
     return i >= 0 && pagina.slice(i, pagina.indexOf("}", i)).includes(rayas);
   };
   vale(enLaRegla(".ruido{"), "uno es la capa que cubre la pagina entera");
-  vale(enLaRegla(".mini-v::after{"),
+  vale(enLaRegla("\n.mini-v::after{"),
     "y el otro la ventana de la miniatura, con el mismo patron exacto");
+    // La de una gold es aparte y NO lleva el mismo patron: ahi las lineas van
+    // doradas. Si alguna vez vuelven a ser negras, lo dice la guarda de arriba.
 }
 vale(/\.mini-v::after\{[^}]*pointer-events:none/.test(pagina),
   "y esa capa no se come el clic que abre la carta");
@@ -1718,6 +1720,15 @@ vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
   }
   vale(fuente.includes("WHERE usuario = ? AND gold = 1 GROUP BY num"),
     "y las gold se cuentan aparte para el apartado de la coleccion");
+    // La coleccion son solo las normales. Es lo que decidio Rick: una carta
+    // que solo tengas dorada sale bloqueada en CARTAS y no suma al 31/31.
+    vale(fuente.includes("WHERE usuario = ? AND gold = 0 GROUP BY num"),
+      "la coleccion cuenta solo las normales");
+    // Y la misma consulta del panel de admin NO lleva el filtro, que desde ahi
+    // se borran cartas y tambien hay que poder borrar las doradas. Si algun dia
+    // alguien "arregla" esto poniendole el filtro, que se entere aqui.
+    vale(fuente.includes("'SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? GROUP BY num'"),
+      "pero la del panel de admin las sigue viendo todas");
   vale(fuente.includes("const normales = f.copias - (f.golds || 0);"),
     "lo que otro puede darte descuenta sus gold");
 }
@@ -1758,8 +1769,8 @@ vale(!pagina.includes("pane-tabla") && !pagina.includes("tabla-lista") &&
   "del top 5 no queda nada en la pagina");
 vale(!/\btabla\(/.test(fuente) && !fuente.includes("ruta === 'tabla'"),
   "ni en el worker");
-vale(pagina.includes("return mias[n] - (misGolds[n] || 0) > 1;"),
-  "el intercambio no ofrece como repetida lo que es gold");
+vale(pagina.includes("return mias[n] > 1;"),
+  "el intercambio solo ofrece repetidas, y la coleccion ya llega sin gold");
 vale(pagina.includes('cual.classList.toggle("es-gold", !!gold);'),
   "y al abrir el sobre se canta que salio gold");
 // --- que no quede nada blanco dentro de una carta gold ---
@@ -1781,8 +1792,57 @@ vale(pagina.includes("--line:rgba(240,191,63,.32);"),
 // --- las gold suben cinco escalones de estrellas ---
 vale(pagina.includes("var cuantas = gold ? a.rareza + 5 : a.rareza;"),
   "la carta gold se enseña con cinco estrellas mas: la de 1 con 6, la de 5 con 10");
-vale(pagina.includes("est.innerHTML = dibujaEstrellas(a.rareza + 5);"),
-  "y las cajitas del apartado tambien");
+// Las dos rejillas comparten el mismo pintor de miniaturas, asi que las
+// gold se ven con su ilustracion igual que las demas y no como una etiqueta
+// de texto. Lo unico que las distingue es el cuarto argumento, que decide si
+// las estrellas van subidas.
+vale(pagina.includes("est.innerHTML = dibujaEstrellas(oro ? a.rareza + 5 : a.rareza);"),
+  "el pintor de miniaturas sube las estrellas solo cuando se le pide");
+vale(pagina.includes("caja.appendChild(miniatura(a, mis[a.num], true));"),
+  "la pestaña gold pinta cartas con ilustracion, y con las estrellas subidas");
+vale(pagina.includes("miniatura(a, tengo[a.num] || 0, false));"),
+  "CARTAS usa el mismo pintor, sin marca dorada y sin subir estrellas");
+  // CARTAS no puede llevar nada dorado: ese era el encargo.
+  vale(!pagina.includes("miniatura(a, tengo[a.num] || 0, true"),
+    "y no hay forma de que CARTAS pinte una dorada");
+  // Y abrir una carta tiene que mirar de que rejilla vienes, no lo que tengas:
+  // con la normal y la dorada de la misma, desde CARTAS se abre la normal.
+  vale(pagina.includes("pintaCarta(a, copias, true, !!oro);"),
+    "abrir una carta mira la rejilla de la que vienes");
+  // La resta a mano de las gold tenia que irse con el cambio: ahora la
+  // coleccion ya llega sin ellas y restarlas otra vez las quitaria dos veces.
+  vale(!pagina.includes("misGolds"), "la pagina ya no resta las gold a mano");
+// Y que no vuelvan las cajitas de texto que habia antes.
+vale(!pagina.includes("gold-c{") && !pagina.includes('className = "gold-c"'),
+  "no quedan las etiquetas de texto de antes");
+vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
+  "la pestaña gold usa la misma reticula que la de las cartas");
+// Diez estrellas no caben igual que cinco: a 8px ocupan 108 de los 126 de
+// hueco y el contador de copias quedaba pegado. Se encogen un punto.
+vale(pagina.includes(".mini-c.es-gold .mini-e svg{height:7px}"),
+  "las estrellas de las gold se encogen para que quepan las diez");
+
+  // La ilustracion de una gold: lineas doradas, un punto de saturacion y un
+  // halo hacia dentro. Lo importante de este bloque es la ultima guarda.
+  {
+    const lineas = pagina.match(/\.mini-c\.es-gold \.mini-v::after\{[^}]*\}/s);
+    vale(!!lineas && !/rgba\(0, ?0, ?0/.test(lineas[0]),
+      "las lineas de barrido de una gold ya no son negras");
+    vale(pagina.includes("filter:saturate(1.12) contrast(1.06)}"),
+      "la ilustracion sube un punto de saturacion y contraste");
+    vale(pagina.includes(".mini-c.es-gold .mini-v::before{box-shadow:inset") &&
+      pagina.includes(".frente.es-gold .ventana::after{"),
+      "y el dorado del marco se derrama hacia dentro, en las dos rejillas");
+    // Esta es la que de verdad importa, y es una decision de diseño, no un
+    // detalle: la ilustracion NO se tiñe. Son 31 retratos y el color es lo
+    // que los distingue; dorarlos los vuelve 31 variaciones del mismo marron.
+    // Si algun dia alguien mete un sepia o un hue-rotate "para que luzcan",
+    // que se entere aqui y no en la fiesta.
+    const reglasOro = pagina.match(/[^{}\n]*es-gold[^{]*\{[^}]*\}/g) || [];
+    const tiñe = reglasOro.filter((x) => /sepia|hue-rotate|grayscale|invert/i.test(x));
+    vale(tiñe.length === 0,
+      "y la ilustracion no se tiñe: el efecto va sobre el cristal, no sobre la cara");
+  }
 // La rejilla NO las sube, y es a proposito por dos razones: es el catalogo de
 // las 31 ordenado por rareza, y diez estrellas de 8px miden 108px en una
 // celda que en un movil tiene unos 90. Si algun dia se quieren ahi, hay que
@@ -1798,6 +1858,9 @@ vale(pagina.includes("est.innerHTML = dibujaEstrellas(a.rareza + 5);"),
   const cuerpo = i >= 0 && fin > i ? pagina.slice(i, fin) : "";
   vale(cuerpo.length > 0 && !/rareza\s*\+\s*5/.test(cuerpo),
     "la rejilla de las 31 se queda con la rareza de siempre");
+  // El motivo es el orden, no el sitio: la rejilla es el catalogo y esta
+  // ordenada por la rareza de verdad. (Caben de sobra: la celda mide 140px
+  // como minimo y diez estrellas de 8px ocupan 108.)
 }
 // El sorteo tiene que mirar la rareza de la carta que acaba de salir.
 vale(fuente.includes("const gold = esGold(carta.rareza);"),
