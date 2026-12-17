@@ -1,0 +1,11 @@
+-- Los trueques de STRICKES. Se aplica ANTES de desplegar el worker nuevo: en
+-- cuanto alguien propone un trueque, el worker nuevo escribe esta columna, y
+-- sin ella falla. Al reves no pasa nada, que el worker viejo no la mira.
+--
+-- Un trueque es entero de normales o entero de STRICKES, nunca mezclado: de
+-- ahi que sea una sola bandera para las dos cartas y no una por lado. Esa es
+-- justo la regla que se queria, y asi no hay forma de expresar lo contrario.
+--
+-- El DEFAULT 0 deja todos los trueques que ya existen como lo que son, de
+-- cartas normales.
+ALTER TABLE trueques ADD COLUMN gold INTEGER NOT NULL DEFAULT 0;

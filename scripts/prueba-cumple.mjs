@@ -501,6 +501,72 @@ vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
     `y la base queda igual que con una sola (${nn} normal + ${nd} dorada)`);
 }
 
+// --- las STRICKES se cambian, pero solo por otra STRICKE ---
+// La trampa de este bloque es a proposito: los dos acaban teniendo la misma
+// carta en las dos versiones. Ahi es donde un trueque puede llevarse la copia
+// que no era, y eso no se nota mirando la pantalla, solo la base.
+{
+  const yoId = sql(`SELECT id FROM usuarios WHERE correo = 'lia@ejemplo.test'`)[0].id;
+  const otroId = sql(`SELECT id FROM usuarios WHERE correo = 'max@ejemplo.test'`)[0].id;
+  sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('011','017','023')`);
+  sql(`DELETE FROM trueques WHERE ofrece IN ('011','017','023') OR pide IN ('011','017','023')`);
+  const t = Date.now();
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES
+       (${yoId}, '011', 'sobre', ${t}, 1),
+       (${yoId}, '023', 'sobre', ${t}, 1),
+       (${yoId}, '017', 'sobre', ${t}, 0),
+       (${yoId}, '017', 'sobre', ${t}, 0),
+       (${otroId}, '017', 'sobre', ${t}, 1),
+       (${otroId}, '011', 'sobre', ${t}, 0),
+       (${otroId}, '011', 'sobre', ${t}, 0),
+       (${otroId}, '023', 'sobre', ${t}, 0)`);
+
+  const cuenta = (u, num, gold) => sql(`SELECT COUNT(*) AS n FROM cartas
+    WHERE usuario = ${u} AND num = '${num}' AND gold = ${gold}`)[0].n;
+
+  // Pedirle en dorada algo que solo tiene normal.
+  let r = await lia("trueque", { para: otroId, ofrece: "023", pide: "011", gold: true });
+  vale(r.status === 400, "no se pide en STRICKE lo que el otro solo tiene normal");
+  vale(/STRICKE/.test(r.datos.error || ""), "y el aviso lo dice");
+
+  // Ofrecer como normal una que solo tienes dorada.
+  r = await lia("trueque", { para: otroId, ofrece: "011", pide: "023", gold: false });
+  vale(r.status === 400, "ni se ofrece como normal una que solo tienes dorada");
+
+  // Y lo que si vale: dorada por dorada.
+  r = await lia("trueque", { para: otroId, ofrece: "011", pide: "017", gold: true });
+  vale(r.status === 200, "una STRICKE por otra STRICKE si");
+  const idOro = r.status === 200 ? r.datos.id : 0;
+  vale(sql(`SELECT gold FROM trueques WHERE id = ${idOro}`)[0].gold === 1,
+    "y el trueque se guarda marcado como de STRICKES");
+
+  vale((await max("responder", { id: idOro, acepta: true })).status === 200,
+    "el otro lo acepta");
+  vale(cuenta(yoId, "017", 1) === 1 && cuenta(otroId, "011", 1) === 1,
+    "las dos doradas cambiaron de dueño");
+  // Lo que NO se tenia que mover: sus normales de esos mismos numeros.
+  vale(cuenta(otroId, "011", 0) === 2 && cuenta(yoId, "017", 0) === 2,
+    "y las normales de esos mismos numeros se quedaron donde estaban");
+
+  // Ahora los dos tienen la 011 y la 017 en las dos versiones. Un trueque de
+  // normales entre ellos tiene que llevarse las normales y no tocar las
+  // doradas. Este es el fallo que mas duele y el que no se ve en pantalla.
+  r = await max("trueque", { para: yoId, ofrece: "011", pide: "017", gold: false });
+  vale(r.status === 200, "y un trueque de normales de esas mismas cartas tambien vale");
+  const idNor = r.status === 200 ? r.datos.id : 0;
+  vale(sql(`SELECT gold FROM trueques WHERE id = ${idNor}`)[0].gold === 0,
+    "guardado como de normales");
+  vale((await lia("responder", { id: idNor, acepta: true })).status === 200, "se acepta");
+
+  vale(cuenta(otroId, "011", 1) === 1 && cuenta(yoId, "017", 1) === 1,
+    "las doradas siguen intactas despues del trueque de normales");
+  vale(cuenta(otroId, "011", 0) === 1 && cuenta(yoId, "017", 0) === 1,
+    "y lo que se movio fue una normal de cada lado");
+
+  sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('011','017','023')`);
+  sql(`DELETE FROM trueques WHERE ofrece IN ('011','017','023') OR pide IN ('011','017','023')`);
+}
+
 
 
 r = await lia("rsvp", { quitar: true });
@@ -814,16 +880,16 @@ vale(/\}\)\(\);/.test(entreDos),
 {
   const sueltos = pagina.match(/fuerte\(nombreDe\(/g) || [];
   const donde = pagina.indexOf("fuerte(nombreDe(");
-  const ini = pagina.indexOf("function cartaConEstrellas(num){");
-  const fin = pagina.indexOf("function estrellasEnTexto(num){");
+  const ini = pagina.indexOf("function cartaConEstrellas(num, oro){");
+  const fin = pagina.indexOf("function estrellasEnTexto(num, oro){");
   vale(sueltos.length === 1 && ini > 0 && donde > ini && donde < fin,
     "ningun nombre de carta se escribe ya sin sus estrellas");
 }
 vale((pagina.match(/cartaConEstrellas\(/g) || []).length >= 9,
   "las llevan las que te proponen, las que propones tu y las dos del historial");
 // En los desplegables no cabe un dibujo, solo texto.
-vale(/o\.textContent = nombreDe\(n\) \+ estrellasEnTexto\(n\)/.test(pagina),
-  "y en los desplegables tambien, ahi escritas");
+vale(/o\.textContent = nombreDe\(n\) \+ estrellasEnTexto\(n, modoGold\)/.test(pagina),
+  "y en los desplegables tambien, ahi escritas y con la version que toca");
 vale(/"  \[" \+ new Array\(n \+ 1\)\.join\("\*"\) \+ "\]"/.test(pagina),
   "entre corchetes, que sueltas parecian una llamada a pie de pagina");
 vale(/\.tru-carta\{white-space:nowrap\}/.test(pagina),
@@ -1810,20 +1876,37 @@ vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
     " sobres, contando que primero hay que sacar la de cinco");
 
 }
-// Las cuatro puertas por las que una gold podria colarse a un trueque. Las
-// dos primeras al proponer y las dos ultimas al aceptar: faltando cualquiera
-// de ellas la carta se escapa, y las de aceptar son las que mas importan
-// porque ahi ya se mueve de dueño.
+// Las cuatro puertas por las que una carta podria colarse a un trueque en la
+// version que no es. Las dos primeras al proponer y las dos ultimas al
+// aceptar; las de aceptar son las que mas importan, porque ahi ya se mueve
+// de dueño.
+//
+// Antes estas cuatro decian gold = 0 y las doradas no se cambiaban. Ahora
+// llevan la version como parametro y esa version sale del propio trueque,
+// que guarda una sola bandera para las dos cartas: un trueque es entero de
+// normales o entero de STRICKES, y uno mezclado no se puede ni escribir.
 {
   const puertas = [
-    ["SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = 0", 2],
-    ["AND num = ? AND gold = 0 ORDER BY id LIMIT 1", 2],
+    ["SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = ?", 2],
+    ["AND num = ? AND gold = ? ORDER BY id LIMIT 1", 2],
   ];
   for (const [texto, cuantas] of puertas) {
     const n = fuente.split(texto).length - 1;
-    vale(n === cuantas, "hay " + n + " de " + cuantas + " consultas de trueque con gold = 0: " +
+    vale(n === cuantas, "hay " + n + " de " + cuantas + " consultas de trueque que miran la version: " +
       texto.slice(0, 40) + "...");
   }
+  // Y que ninguna se quede con el literal de antes: seria una puerta abierta
+  // a mover una dorada dentro de un trueque de normales.
+  vale(!fuente.includes("AND num = ? AND gold = 0 ORDER BY id LIMIT 1"),
+    "y ninguna se quedo con el gold = 0 de antes");
+  // La version la pone el trueque guardado, no quien contesta.
+  vale(fuente.includes(".bind(t.de, t.ofrece, t.gold)") &&
+    fuente.includes(".bind(t.para, t.pide, t.gold)"),
+    "al aceptar, la version sale del trueque y no de la peticion");
+  // Y la barrida de las que se caen va acotada a la misma version: mover una
+  // normal no tiene por que tumbar una oferta por la dorada de ese numero.
+  vale(fuente.includes("WHERE estado = 'abierto' AND id <> ? AND gold = ?"),
+    "y la barrida no tumba ofertas de la otra version");
   vale(fuente.includes("WHERE usuario = ? AND gold = 1 GROUP BY num"),
     "y las gold se cuentan aparte para el apartado de la coleccion");
     // La coleccion son solo las normales. Es lo que decidio Rick: una carta
@@ -1835,14 +1918,20 @@ vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
     // alguien "arregla" esto poniendole el filtro, que se entere aqui.
     vale(fuente.includes("'SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? GROUP BY num'"),
       "pero la del panel de admin las sigue viendo todas");
-  vale(fuente.includes("const normales = f.copias - (f.golds || 0);"),
-    "lo que otro puede darte descuenta sus gold");
+  // Sus normales y sus doradas van por separado y no sumadas: se cambian las
+  // dos, pero cada una solo con las de su clase, asi que no pueden salir en
+  // la misma lista.
+  vale(fuente.includes("const normales = f.copias - golds;") &&
+    fuente.includes("if (golds > 0) (suGold[f.usuario] ||= {})[f.num] = golds;"),
+    "lo que otro puede darte lleva las dos cuentas por separado");
 }
 vale(fuente.includes("INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES (?, ?, ?, ?, ?)"),
   "el sobre guarda si la carta salio gold");
 {
   const mig = readdirSync(join(RAIZ, "migraciones")).filter((f) => f.includes("gold"));
-  vale(mig.length === 1, "la columna gold tiene su migracion");
+  // Dos: la que metio la columna en las cartas, y la que la metio en los
+  // trueques cuando las STRICKES empezaron a cambiarse.
+  vale(mig.length === 2, "las dos columnas gold tienen su migracion (" + mig.join(", ") + ")");
   const texto = readFileSync(join(RAIZ, "migraciones", mig[0]), "utf8");
   vale(texto.includes("ALTER TABLE cartas ADD COLUMN gold INTEGER NOT NULL DEFAULT 0"),
     "que la añade con DEFAULT 0, que es lo que son las que ya existen");
@@ -1875,8 +1964,8 @@ vale(!pagina.includes("pane-tabla") && !pagina.includes("tabla-lista") &&
   "del top 5 no queda nada en la pagina");
 vale(!/\btabla\(/.test(fuente) && !fuente.includes("ruta === 'tabla'"),
   "ni en el worker");
-vale(pagina.includes("return mias[n] > 1;"),
-  "el intercambio solo ofrece repetidas, y la coleccion ya llega sin gold");
+vale(pagina.includes("return mias[n] >= minimo; });"),
+  "el intercambio pide el minimo de copias que toque segun la version");
 vale(pagina.includes('cual.classList.toggle("es-gold", !!gold);'),
   "y al abrir el sobre se canta que salio gold");
 // --- que no quede nada blanco dentro de una carta gold ---
@@ -1915,9 +2004,13 @@ vale(pagina.includes("miniatura(a, tengo[a.num] || 0, false));"),
   // con la normal y la dorada de la misma, desde CARTAS se abre la normal.
   vale(pagina.includes("pintaCarta(a, copias, true, !!oro);"),
     "abrir una carta mira la rejilla de la que vienes");
-  // La resta a mano de las gold tenia que irse con el cambio: ahora la
-  // coleccion ya llega sin ellas y restarlas otra vez las quitaria dos veces.
-  vale(!pagina.includes("misGolds"), "la pagina ya no resta las gold a mano");
+  // Lo que no puede volver es la resta a mano: la coleccion ya llega sin
+  // doradas, y restarlas otra vez las quitaria dos veces. misGolds si existe,
+  // pero como la lista de lo que puedes cambiar en STRICKES, no como resta.
+  vale(!/mias\[n\]\s*-\s*\(?misGolds/.test(pagina) && !pagina.includes("- (misGolds[n] || 0)"),
+    "la pagina no resta las gold a mano");
+  vale(pagina.includes("var misGolds = SESION.golds || {};"),
+    "y usa las doradas como lo que son, la lista de lo que puedes cambiar");
 // Y que no vuelvan las cajitas de texto que habia antes.
 vale(!pagina.includes("gold-c{") && !pagina.includes('className = "gold-c"'),
   "no quedan las etiquetas de texto de antes");
@@ -1938,7 +2031,7 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "el rotulo de la carta abierta dice STRICKE, en singular");
   vale(/<li><b>Las STRICKES\.<\/b>/.test(pagina),
     "y las reglas explican que son, que antes no las mencionaban");
-  vale(fuente.includes("las STRICKE no se cambian"),
+  vale(fuente.includes("una STRICKE solo por otra STRICKE"),
     "y el worker las llama igual cuando te niega el trueque");
 
   // Que no quede ni un GOLD donde lo pueda leer alguien. Los comentarios no
@@ -1972,6 +2065,57 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(enPagina !== null && enWorker !== null && enPagina[1] === enWorker[1],
     "y la pagina pide las mismas copias que el servidor (" +
       (enPagina ? enPagina[1] : "?") + " / " + (enWorker ? enWorker[1] : "?") + ")");
+}
+
+// --- el trueque de STRICKES, en la pagina ---
+{
+  vale(/\[\["", "CARTAS NORMALES"\], \["g", "STRICKES"\]\]/.test(pagina),
+    "se elige primero que version cambias");
+  vale(pagina.includes("pide: selPide.value, gold: modoGold }"),
+    "y eso es lo que se le manda al servidor");
+  // Las listas de las dos versiones nunca estan vivas a la vez: el cuerpo se
+  // redibuja entero al cambiar. Si se mantuvieran las dos, lo facil seria
+  // acabar ofreciendo una dorada de una lista por una normal de la otra.
+  vale(pagina.includes("var suyasDe = function(g){ return (modoGold ? g.strickes : g.repetidas) || {}; };"),
+    "y cada version mira su propia lista");
+  vale(pagina.includes("((modoGold ? g.yaTieneGold : g.yaTiene) || [])"),
+    "incluido el aviso de si ya la tiene");
+  // De una normal hacen falta dos y de una dorada basta una: dar tu unica
+  // normal te deja un hueco en las 31, pero en un cambio de dorada por dorada
+  // das una y recibes otra.
+  vale(pagina.includes("var minimo = modoGold ? 1 : 2;"),
+    "de una normal hacen falta dos copias, de una STRICKE basta con una");
+  vale(fuente.includes("const minimo = gold ? 1 : 2;"),
+    "y el servidor pide lo mismo");
+
+  // Las estrellas suben cinco tambien aqui: sin esto el historial contaria un
+  // cambio de dos doradas de seis como si fueran dos de una estrella.
+  vale(pagina.includes("if(n && oro) n += 5;") && pagina.includes("    if(oro) n += 5;"),
+    "las STRICKES se enseñan con sus estrellas tambien en el intercambio");
+  vale(pagina.includes("var oro = !!t.gold;"), "y el historial sabe de que version fue cada trueque");
+
+  // Y los textos que decian lo contrario.
+  vale(!pagina.includes("No se intercambian.") &&
+    pagina.includes('nota.textContent = "Solo se cambian por otra STRICKE.";'),
+    "la pestaña ya no dice que no se intercambian");
+  vale(/solo se cambia por otra STRICKE\.<\/li>/.test(pagina),
+    "y las reglas tampoco");
+}
+
+// --- la columna que lo guarda ---
+{
+  let mig = "";
+  try { mig = readFileSync(join(RAIZ, "migraciones/2026-12-17-trueque-gold.sql"), "utf8"); } catch {}
+  vale(/ALTER TABLE trueques ADD COLUMN gold INTEGER NOT NULL DEFAULT 0/.test(mig),
+    "existe la migracion que añade la version al trueque");
+  let esq = "";
+  try { esq = readFileSync(join(RAIZ, "schema.sql"), "utf8"); } catch {}
+  vale(/gold\s+INTEGER NOT NULL DEFAULT 0/.test(esq),
+    "y el esquema la lleva, para una base nueva");
+  // Un trueque guarda UNA bandera para las dos cartas. Es lo que hace
+  // imposible uno mezclado: no hay donde escribirlo.
+  vale(fuente.includes("INSERT INTO trueques (de, para, ofrece, pide, estado, creado, gold)"),
+    "y el trueque se guarda con ella");
 }
 
   // Los dos pulsadores miden lo mismo, y tiene que seguir siendo asi cuando

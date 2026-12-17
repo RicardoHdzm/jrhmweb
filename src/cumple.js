@@ -903,6 +903,17 @@ async function gente(request, env) {
     .all();
   const puedoDar = new Set(miasRepe.map((f) => f.num));
 
+  // Y mis STRICKES, que desde ahora tambien se cambian, pero solo entre
+  // ellas. Aqui no hay HAVING COUNT(*) > 1 y no es un olvido: con una basta,
+  // porque en un cambio de dorada por dorada das una y recibes otra y no te
+  // quedas con menos.
+  const { results: miasGold } = await env.CUMPLE_DB.prepare(
+    `SELECT num FROM cartas WHERE usuario = ? AND gold = 1 GROUP BY num`
+  )
+    .bind(usuario.id)
+    .all();
+  const puedoDarGold = new Set(miasGold.map((f) => f.num));
+
   // Las copias y, aparte, cuantas de ellas son gold. Hacen falta las dos
   // cuentas porque sirven a dos preguntas distintas: para lo que me puede
   // dar cuentan solo las normales, pero para saber si ya tiene una carta
@@ -915,11 +926,17 @@ async function gente(request, env) {
     .bind(usuario.id)
     .all();
 
-  const repes = {}, yaTienen = {};
+  const repes = {}, yaTienen = {}, suGold = {}, yaTienenGold = {};
   for (const f of suyas) {
-    // Sus repetidas, sin contar las gold: esas no las puede dar.
-    const normales = f.copias - (f.golds || 0);
+    const golds = f.golds || 0;
+    // Sus repetidas normales. Las doradas van por su lado y no sumadas aqui:
+    // se cambian, pero solo entre ellas, asi que no pueden salir en la misma
+    // lista o se acabaria ofreciendo una dorada por una normal.
+    const normales = f.copias - golds;
     if (normales > 1) (repes[f.usuario] ||= {})[f.num] = normales;
+    // De una STRICKE suya basta con que tenga una, por lo mismo de arriba.
+    if (golds > 0) (suGold[f.usuario] ||= {})[f.num] = golds;
+    if (puedoDarGold.has(f.num) && golds > 0) (yaTienenGold[f.usuario] ||= []).push(f.num);
     // Y de lo que yo podria darle, que tiene ya. Nada mas sale de aqui: de una
     // carta que yo no tengo repetida, el de enfrente no dice ni que si ni que
     // no.
@@ -934,6 +951,9 @@ async function gente(request, env) {
       distintas: u.distintas,
       repetidas: repes[u.id] || {},
       yaTiene: yaTienen[u.id] || [],
+      // Las dos mismas preguntas, pero de doradas.
+      strickes: suGold[u.id] || {},
+      yaTieneGold: yaTienenGold[u.id] || [],
     })),
   });
 }
@@ -952,6 +972,11 @@ async function creaTrueque(request, env) {
   const para = parseInt(cuerpo.para, 10);
   const ofrece = String(cuerpo.ofrece || '');
   const pide = String(cuerpo.pide || '');
+  // Un trueque es entero de normales o entero de STRICKES. Una sola bandera
+  // para las dos cartas y no una por lado: asi no hay forma de expresar
+  // "mi dorada por tu normal", que es justo lo que no se quiere. La regla no
+  // se comprueba, es que no cabe.
+  const gold = cuerpo.gold === true ? 1 : 0;
 
   if (!Number.isInteger(para) || para === usuario.id) return mal('Elige a quien le propones.');
   if (!POR_NUM.has(ofrece) || !POR_NUM.has(pide)) return mal('Esa carta no existe.');
@@ -961,27 +986,39 @@ async function creaTrueque(request, env) {
   const otro = await db.prepare('SELECT id, nombre FROM usuarios WHERE id = ?').bind(para).first();
   if (!otro) return mal('Ese invitado no existe.');
 
-  // Solo se ofrecen repetidas: regalar la unica que tienes es un accidente
-  // esperando a pasar.
+  // Cuantas hacen falta para poder darla, y no es el mismo numero en los dos
+  // casos.
   //
-  // Y las gold no entran, ni por un lado ni por el otro. Por eso cuentan solo
-  // las normales: quien tiene una normal y una gold no tiene una repetida que
-  // pueda dar, y a quien solo tiene la gold de una carta no se le puede pedir
-  // esa carta. Si se contaran todas, la oferta se aceptaria aqui y reventaria
-  // mas tarde, al ir a mover una copia que no existe.
+  // De una carta normal hay que tener dos: regalar la unica que tienes te
+  // deja un hueco en las 31, y eso es un accidente esperando a pasar.
+  //
+  // De una STRICKE basta con una, y no es una excepcion por comodidad: un
+  // cambio de dorada por dorada no te deja con menos doradas, das una y
+  // recibes otra. Pedir que ademas la tengas repetida seria pedir dos copias
+  // de una carta que sale una vez cada ciento cuarenta y siete sobres, y la
+  // funcion no la usaria nadie nunca.
+  const minimo = gold ? 1 : 2;
   const mias = await db.prepare(
-    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = 0'
+    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = ?'
   )
-    .bind(usuario.id, ofrece)
+    .bind(usuario.id, ofrece, gold)
     .first();
-  if (mias.n < 2) return mal('Solo puedes ofrecer una repetida, y las STRICKE no se cambian.');
+  if (mias.n < minimo) {
+    return mal(gold ? 'No tienes esa STRICKE.'
+      : 'Solo puedes ofrecer una repetida, y una STRICKE solo por otra STRICKE.');
+  }
 
+  // Y el otro tiene que tenerla en la misma version. El gold = ? es lo que
+  // impide que una oferta se acepte aqui y reviente despues al ir a mover una
+  // copia que no existe en esa version.
   const suyas = await db.prepare(
-    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = 0'
+    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = ?'
   )
-    .bind(para, pide)
+    .bind(para, pide, gold)
     .first();
-  if (suyas.n < 1) return mal('Esa persona no tiene esa carta.');
+  if (suyas.n < 1) {
+    return mal(gold ? 'Esa persona no tiene esa STRICKE.' : 'Esa persona no tiene esa carta.');
+  }
 
   const abiertos = await db.prepare(
     "SELECT COUNT(*) AS n FROM trueques WHERE de = ? AND estado = 'abierto'"
@@ -991,10 +1028,10 @@ async function creaTrueque(request, env) {
   if (abiertos.n >= 10) return mal('Tienes demasiadas ofertas sin responder.');
 
   const r = await db.prepare(
-    `INSERT INTO trueques (de, para, ofrece, pide, estado, creado)
-     VALUES (?, ?, ?, ?, 'abierto', ?) RETURNING id`
+    `INSERT INTO trueques (de, para, ofrece, pide, estado, creado, gold)
+     VALUES (?, ?, ?, ?, 'abierto', ?, ?) RETURNING id`
   )
-    .bind(usuario.id, para, ofrece, pide, Date.now())
+    .bind(usuario.id, para, ofrece, pide, Date.now(), gold)
     .first();
 
   return json({ id: r.id, hecho: true });
@@ -1012,7 +1049,7 @@ async function misTrueques(request, env) {
   // peor caso era el 'caducado': la oferta se cae sola cuando una de las dos
   // cartas se va en otro trueque, sin que nadie la rechace, y se esfumaba.
   const db = env.CUMPLE_DB;
-  const campos = `t.id, t.de, t.para, t.ofrece, t.pide, t.estado, t.creado, t.resuelto,
+  const campos = `t.id, t.de, t.para, t.ofrece, t.pide, t.estado, t.creado, t.resuelto, t.gold,
                   ud.nombre AS de_nombre, up.nombre AS para_nombre`;
   const de = (donde, orden, tope) =>
     db.prepare(
@@ -1079,18 +1116,19 @@ async function respondeTrueque(request, env) {
 
   // Entre que se propuso y que se acepto, cualquiera de los dos pudo cambiar
   // esa carta con alguien mas. Se vuelve a comprobar aqui.
-  // El gold = 0 tiene que estar tambien aqui, no solo al proponer: entre una
-  // cosa y la otra la copia normal pudo irse en otro trueque y quedar solo la
-  // gold, y sin esto el ORDER BY id la agarraria y la mandaria fuera.
+  // La version va en la consulta, no solo al proponer: entre una cosa y la
+  // otra la copia pudo irse en otro trueque y quedar solo la de la otra
+  // version, y sin esto el ORDER BY id agarraria esa y la mandaria fuera. Un
+  // trueque de normales moviendo una STRICKE es el peor fallo posible aqui.
   const suya = await db.prepare(
-    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND gold = 0 ORDER BY id LIMIT 1'
+    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND gold = ? ORDER BY id LIMIT 1'
   )
-    .bind(t.de, t.ofrece)
+    .bind(t.de, t.ofrece, t.gold)
     .first();
   const mia = await db.prepare(
-    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND gold = 0 ORDER BY id LIMIT 1'
+    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND gold = ? ORDER BY id LIMIT 1'
   )
-    .bind(t.para, t.pide)
+    .bind(t.para, t.pide, t.gold)
     .first();
 
   if (!suya || !mia) {
@@ -1112,13 +1150,17 @@ async function respondeTrueque(request, env) {
   ]);
 
   // Cualquier otra oferta que dependiera de esas dos copias ya no se sostiene.
+  //
+  // El gold = ? acota la barrida a la misma version: mover una carta normal no
+  // tiene por que tumbar una oferta por la dorada de ese mismo numero, que son
+  // copias distintas y la dorada sigue donde estaba.
   await db.prepare(
     `UPDATE trueques SET estado = 'caducado', resuelto = ?
-      WHERE estado = 'abierto' AND id <> ?
+      WHERE estado = 'abierto' AND id <> ? AND gold = ?
         AND ((de = ? AND ofrece = ?) OR (de = ? AND ofrece = ?)
           OR (para = ? AND pide = ?) OR (para = ? AND pide = ?))`
   )
-    .bind(ahora, id, t.de, t.ofrece, t.para, t.pide, t.de, t.ofrece, t.para, t.pide)
+    .bind(ahora, id, t.gold, t.de, t.ofrece, t.para, t.pide, t.de, t.ofrece, t.para, t.pide)
     .run();
 
   return json({ estado: 'hecho' });

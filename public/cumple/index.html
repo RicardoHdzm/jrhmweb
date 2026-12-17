@@ -1136,7 +1136,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
         ellos.</li>
       <li><b>Las STRICKES.</b> Una de cada ciento cuarenta y siete cartas sale
         dorada. Vale cinco estrellas mas que la normal y vive en su propia
-        pestaña: no cuenta para las 31 y no se intercambia.</li>
+        pestaña: no cuenta para las 31, y solo se cambia por otra STRICKE.</li>
       <li><b>La forja.</b> Once copias de una misma carta se funden en una
         STRICKE: te quedas con la tuya y las otras diez se doran.</li>
       <li><b>El final.</b> El 23, dia del evento, caen cada dos horas. El
@@ -1879,7 +1879,7 @@ var pedirGato = null;
       nota.textContent = "Todavia no cuentas con ninguna.";
       return;
     }
-    nota.textContent = "No se intercambian.";
+    nota.textContent = "Solo se cambian por otra STRICKE.";
     // Mismo orden que la otra rejilla: de la mas comun a la mas rara.
     nums.map(function(n){ return PORNUM[n]; })
       .filter(Boolean)
@@ -2484,11 +2484,11 @@ function aplicaEstado(d){
   // El nombre de una carta con sus estrellas, en una sola pieza que no se
   // parte. Es lo que se usa en todo el panel: el nombre a secas ya no se
   // escribe en ningun sitio, y hay una prueba que lo vigila.
-  function cartaConEstrellas(num){
+  function cartaConEstrellas(num, oro){
     var s = document.createElement("span");
     s.className = "tru-carta";
     s.appendChild(fuerte(nombreDe(num)));
-    var e = estrellasDe(num);
+    var e = estrellasDe(num, oro);
     if(e.className) s.appendChild(e);
     return s;
   }
@@ -2496,9 +2496,10 @@ function aplicaEstado(d){
   // escriben con asteriscos. No con el simbolo de estrella: Press Start 2P no
   // lo trae, el navegador lo pintaria con otra tipografia, y dentro de una
   // lista desplegable eso se nota mas todavia que en una linea suelta.
-  function estrellasEnTexto(num){
+  function estrellasEnTexto(num, oro){
     var c = PORNUM[num];
     var n = Math.max(0, Math.min(5, parseInt(c && c.rareza, 10) || 0));
+    if(n && oro) n += 5;
     // Entre corchetes porque sueltos no se leian como rareza: pegados al "x2"
     // de al lado, un asterisco solo parecia una llamada a pie de pagina.
     return n ? "  [" + new Array(n + 1).join("*") + "]" : "";
@@ -2508,11 +2509,15 @@ function aplicaEstado(d){
   // antes de tocar innerHTML igualmente: en este panel todo lo demas se
   // escribe con textContent porque los nombres los ponen los invitados, y no
   // quiero dejar aqui la excepcion que alguien copie sin mirar de donde venia.
-  function estrellasDe(num){
+  function estrellasDe(num, oro){
     var c = PORNUM[num];
     var n = Math.max(0, Math.min(5, parseInt(c && c.rareza, 10) || 0));
     var s = document.createElement("span");
     if(!n) return s;
+    // Una STRICKE vale cinco escalones mas, igual que en la carta y en su
+    // pestaña. Sin esto el historial diria que cambiaste una de una estrella
+    // por otra de una estrella, cuando lo que cambiaste fueron dos doradas.
+    if(oro) n += 5;
     s.className = "tru-est";
     s.innerHTML = dibujaEstrellas(n);
     s.setAttribute("aria-label", n + (n === 1 ? " estrella" : " estrellas"));
@@ -2536,14 +2541,17 @@ function aplicaEstado(d){
     var otro = t.mia ? t.para_nombre : t.de_nombre;
     var miCarta = t.mia ? t.ofrece : t.pide;
     var suCarta = t.mia ? t.pide : t.ofrece;
+    // Las dos cartas de un trueque son siempre de la misma version, asi que
+    // una sola bandera sirve para las dos.
+    var oro = !!t.gold;
     if(t.estado === "hecho"){
-      return ["Cambiaste tu ", cartaConEstrellas(miCarta), " por la ",
-              cartaConEstrellas(suCarta), " de ", fuerte(otro)];
+      return ["Cambiaste tu ", cartaConEstrellas(miCarta, oro), " por la ",
+              cartaConEstrellas(suCarta, oro), " de ", fuerte(otro)];
     }
     if(t.estado === "rechazado"){
       return t.mia
-        ? [fuerte(otro), " no quiso tu ", cartaConEstrellas(miCarta)]
-        : ["No quisiste la ", cartaConEstrellas(suCarta), " de ", fuerte(otro)];
+        ? [fuerte(otro), " no quiso tu ", cartaConEstrellas(miCarta, oro)]
+        : ["No quisiste la ", cartaConEstrellas(suCarta, oro), " de ", fuerte(otro)];
     }
     if(t.estado === "cancelado"){
       return t.mia
@@ -2622,8 +2630,8 @@ function aplicaEstado(d){
     if(!mios.recibidos.length) vacio(rec, "Nada por ahora.");
     mios.recibidos.forEach(function(t){
       rec.appendChild(fila(
-        [fuerte(t.de_nombre), " te da ", cartaConEstrellas(t.ofrece),
-         " por tu ", cartaConEstrellas(t.pide)],
+        [fuerte(t.de_nombre), " te da ", cartaConEstrellas(t.ofrece, !!t.gold),
+         " por tu ", cartaConEstrellas(t.pide, !!t.gold)],
         [boton2("ACEPTAR", function(){ responde(t.id, true); }),
          boton2("NO", function(){ responde(t.id, false); })]
       ));
@@ -2633,8 +2641,8 @@ function aplicaEstado(d){
     if(!mios.enviados.length) vacio(env, "Ninguna.");
     mios.enviados.forEach(function(t){
       env.appendChild(fila(
-        ["Le ofreces a ", fuerte(t.para_nombre), " tu ", cartaConEstrellas(t.ofrece),
-         " por su ", cartaConEstrellas(t.pide)],
+        ["Le ofreces a ", fuerte(t.para_nombre), " tu ", cartaConEstrellas(t.ofrece, !!t.gold),
+         " por su ", cartaConEstrellas(t.pide, !!t.gold)],
         [boton2("CANCELAR", function(){ responde(t.id, false); })]
       ));
     });
@@ -2651,118 +2659,161 @@ function aplicaEstado(d){
     // repasar los que ya se cerraron.
     (function(){
       var nueva = sec("PROPONER");
-      var mias = SESION.coleccion || {};
-      // Una gold no es una repetida que puedas dar, y aqui ya no hay que
-      // restarlas: SESION.coleccion son solo las normales. Antes se restaban a
-      // mano, y dejarlo asi las habria restado dos veces.
-      var repetidasMias = Object.keys(mias).filter(function(n){
-        return mias[n] > 1;
-      });
-      if(!repetidasMias.length){
-        vacio(nueva, "Cuando te salga una repetida, aqui la cambias.");
-        return;
-      }
 
-      var caja = document.createElement("div");
-      caja.className = "tru-nueva";
+      // Las dos versiones no se mezclan: una normal se cambia por una normal y
+      // una STRICKE solo por otra STRICKE. En vez de mezclar las listas y luego
+      // explicar por que algo no vale, se elige primero que estas cambiando y
+      // la pantalla entera habla de eso. El servidor lo exige igual, con una
+      // sola bandera para las dos cartas.
+      var misGolds = SESION.golds || {};
+      var modoGold = false;
 
-      var selQuien = document.createElement("select");
-      var conAlgo = lista.gente.filter(function(g){
-        // Solo tiene sentido pedirle a quien le sobra algo que a ti te falta.
-        return Object.keys(g.repetidas).some(function(n){ return !mias[n]; });
-      });
-      if(!conAlgo.length){
-        vacio(nueva, "Nadie tiene todavia una repetida que a ti te falte.");
-        return;
-      }
-      conAlgo.forEach(function(g){
-        var o = document.createElement("option");
-        o.value = g.id;
-        o.textContent = g.nombre;
-        selQuien.appendChild(o);
-      });
-
-      var selPide = document.createElement("select");
-      var selDoy = document.createElement("select");
-      var pista = document.createElement("p");
-      pista.className = "tru-vacio";
-
-      function aQuien(){
-        return conAlgo.filter(function(x){ return String(x.id) === selQuien.value; })[0];
-      }
-
-      function llenaPide(){
-        selPide.textContent = "";
-        var g = aQuien();
-        if(!g) return;
-        Object.keys(g.repetidas).filter(function(n){ return !mias[n]; }).forEach(function(n){
+      var selTipo = null;
+      if(Object.keys(misGolds).length){
+        selTipo = document.createElement("select");
+        [["", "CARTAS NORMALES"], ["g", "STRICKES"]].forEach(function(par){
           var o = document.createElement("option");
-          o.value = n;
-          o.textContent = nombreDe(n) + estrellasEnTexto(n);
-          selPide.appendChild(o);
+          o.value = par[0];
+          o.textContent = par[1];
+          selTipo.appendChild(o);
+        });
+        selTipo.addEventListener("change", function(){
+          modoGold = selTipo.value === "g";
+          dibuja();
         });
       }
 
-      // Lo que le das depende de a quien se lo das, y antes no: salian todas tus
-      // repetidas en el mismo saco, sin decir cual le sirve. Se podia ofrecer una
-      // carta que el otro ya tenia, y lo unico que podia hacer el era rechazarla
-      // sin saber por que se la mandaste. Ahora van primero las que le faltan, y
-      // las demas lo dicen.
-      function llenaDoy(){
-        selDoy.textContent = "";
-        var g = aQuien();
-        if(!g) return;
-        var suyas = {};
-        // Solo trae las que yo podria darle, no su coleccion: de lo demas el
-        // servidor no dice nada.
-        (g.yaTiene || []).forEach(function(n){ suyas[n] = true; });
-        var leFaltan = repetidasMias.filter(function(n){ return !suyas[n]; });
-        var yaTiene = repetidasMias.filter(function(n){ return suyas[n]; });
-        leFaltan.concat(yaTiene).forEach(function(n){
-          var o = document.createElement("option");
-          o.value = n;
-          o.textContent = nombreDe(n) + estrellasEnTexto(n) + " x" + mias[n] +
-            (suyas[n] ? "  \u2014 ya la tiene" : "  \u2014 le falta");
-          selDoy.appendChild(o);
-        });
-        pista.textContent = leFaltan.length ? "" :
-          "Ojo: ninguna de tus repetidas le falta. Puedes mandarselo igual, pero no le sirve de nada.";
-      }
-
-      selQuien.addEventListener("change", function(){ llenaPide(); llenaDoy(); });
-      llenaPide();
-      llenaDoy();
-
-      var etiqueta = function(t, el){
+      function etiqueta(t, el){
         var w = document.createElement("div");
         var l = document.createElement("label");
         l.textContent = t;
         w.appendChild(l); w.appendChild(el);
         return w;
-      };
-      caja.appendChild(etiqueta("A QUIEN", selQuien));
-      caja.appendChild(etiqueta("LE PIDES", selPide));
-      caja.appendChild(etiqueta("LE DAS", selDoy));
-      caja.appendChild(pista);
+      }
 
-      var mandar = document.createElement("button");
-      mandar.className = "btn lleno";
-      mandar.type = "button";
-      mandar.textContent = "PROPONER";
-      mandar.addEventListener("click", async function(){
-        if(!selPide.value) return;
-        blip("sel");
-        dilo("...");
-        var r = await fetch("/api/cumple/trueque", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ para: Number(selQuien.value), ofrece: selDoy.value, pide: selPide.value })
+      // El cuerpo se redibuja entero al cambiar de version: son dos juegos de
+      // listas distintos y tenerlos vivos a la vez solo daria ocasiones de
+      // cruzarlos.
+      var hueco = document.createElement("div");
+      nueva.appendChild(hueco);
+
+      function dibuja(){
+        hueco.textContent = "";
+        if(selTipo) hueco.appendChild(etiqueta("QUE CAMBIAS", selTipo));
+
+        var mias = modoGold ? misGolds : (SESION.coleccion || {});
+        // De una normal hacen falta dos: dar la unica que tienes te deja un
+        // hueco en las 31. De una STRICKE basta con una, que das una y recibes
+        // otra y no te quedas con menos.
+        var minimo = modoGold ? 1 : 2;
+        var puedoDar = Object.keys(mias).filter(function(n){ return mias[n] >= minimo; });
+        if(!puedoDar.length){
+          vacio(hueco, modoGold ? "Cuando te salga una STRICKE, aqui la cambias."
+            : "Cuando te salga una repetida, aqui la cambias.");
+          return;
+        }
+
+        var suyasDe = function(g){ return (modoGold ? g.strickes : g.repetidas) || {}; };
+        var conAlgo = lista.gente.filter(function(g){
+          // Solo tiene sentido pedirle a quien le sobra algo que a ti te falta.
+          return Object.keys(suyasDe(g)).some(function(n){ return !mias[n]; });
         });
-        var d = await r.json();
-        dilo(r.ok ? "Mandada. Te avisamos cuando responda." : (d.error || "No se pudo."));
-        if(r.ok) pinta();
-      });
-      caja.appendChild(mandar);
-      nueva.appendChild(caja);
+        if(!conAlgo.length){
+          vacio(hueco, modoGold ? "Nadie tiene todavia una STRICKE que a ti te falte."
+            : "Nadie tiene todavia una repetida que a ti te falte.");
+          return;
+        }
+
+        var caja = document.createElement("div");
+        caja.className = "tru-nueva";
+
+        var selQuien = document.createElement("select");
+        conAlgo.forEach(function(g){
+          var o = document.createElement("option");
+          o.value = g.id;
+          o.textContent = g.nombre;
+          selQuien.appendChild(o);
+        });
+
+        var selPide = document.createElement("select");
+        var selDoy = document.createElement("select");
+        var pista = document.createElement("p");
+        pista.className = "tru-vacio";
+
+        function aQuien(){
+          return conAlgo.filter(function(x){ return String(x.id) === selQuien.value; })[0];
+        }
+
+        function llenaPide(){
+          selPide.textContent = "";
+          var g = aQuien();
+          if(!g) return;
+          Object.keys(suyasDe(g)).filter(function(n){ return !mias[n]; }).forEach(function(n){
+            var o = document.createElement("option");
+            o.value = n;
+            o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold);
+            selPide.appendChild(o);
+          });
+        }
+
+        // Lo que le das depende de a quien se lo das, y antes no: salian todas
+        // tus repetidas en el mismo saco, sin decir cual le sirve. Se podia
+        // ofrecer una carta que el otro ya tenia, y lo unico que podia hacer el
+        // era rechazarla sin saber por que se la mandaste. Ahora van primero
+        // las que le faltan, y las demas lo dicen.
+        function llenaDoy(){
+          selDoy.textContent = "";
+          var g = aQuien();
+          if(!g) return;
+          var suyas = {};
+          // Solo lo que yo podria darle, no su coleccion: de lo demas el
+          // servidor no dice nada.
+          ((modoGold ? g.yaTieneGold : g.yaTiene) || []).forEach(function(n){ suyas[n] = true; });
+          var leFaltan = puedoDar.filter(function(n){ return !suyas[n]; });
+          var yaTiene = puedoDar.filter(function(n){ return suyas[n]; });
+          leFaltan.concat(yaTiene).forEach(function(n){
+            var o = document.createElement("option");
+            o.value = n;
+            o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold) + " x" + mias[n] +
+              (suyas[n] ? "  \u2014 ya la tiene" : "  \u2014 le falta");
+            selDoy.appendChild(o);
+          });
+          pista.textContent = leFaltan.length ? "" : (modoGold
+            ? "Ojo: ya tiene todas las STRICKES que puedes darle."
+            : "Ojo: ninguna de tus repetidas le falta. Puedes mandarselo igual, pero no le sirve de nada.");
+        }
+
+        selQuien.addEventListener("change", function(){ llenaPide(); llenaDoy(); });
+        llenaPide();
+        llenaDoy();
+
+        caja.appendChild(etiqueta("A QUIEN", selQuien));
+        caja.appendChild(etiqueta("LE PIDES", selPide));
+        caja.appendChild(etiqueta("LE DAS", selDoy));
+        caja.appendChild(pista);
+
+        var mandar = document.createElement("button");
+        mandar.className = "btn lleno";
+        mandar.type = "button";
+        mandar.textContent = "PROPONER";
+        mandar.addEventListener("click", async function(){
+          if(!selPide.value) return;
+          blip("sel");
+          dilo("...");
+          var r = await fetch("/api/cumple/trueque", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ para: Number(selQuien.value), ofrece: selDoy.value,
+              pide: selPide.value, gold: modoGold })
+          });
+          var d = await r.json();
+          dilo(r.ok ? "Mandada. Te avisamos cuando responda." : (d.error || "No se pudo."));
+          if(r.ok) pinta();
+        });
+        caja.appendChild(mandar);
+        hueco.appendChild(caja);
+      }
+
+      dibuja();
     })();
 
     // --- lo que ya se cerro ---

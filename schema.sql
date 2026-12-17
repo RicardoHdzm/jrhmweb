@@ -99,6 +99,8 @@ CREATE TABLE IF NOT EXISTS trueques (
   ofrece   TEXT    NOT NULL,
   pide     TEXT    NOT NULL,
   estado   TEXT    NOT NULL,   -- 'abierto' | 'hecho' | 'rechazado' | 'cancelado' | 'caducado'
+  -- Un trueque es entero de normales o entero de STRICKES, nunca mezclado.
+  gold     INTEGER NOT NULL DEFAULT 0,
   creado   INTEGER NOT NULL,
   resuelto INTEGER
 );
