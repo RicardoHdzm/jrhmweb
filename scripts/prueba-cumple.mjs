@@ -364,6 +364,111 @@ r = await sinSesion("asistentes");
 vale(r.status === 404, "la lista publica de quien viene ya no responde");
 
 vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
+// --- la tabla ---
+r = await sinSesion("tabla");
+vale(r.status === 401, "la tabla pide sesion: son nombres de invitados");
+r = await lia("tabla");
+vale(r.status === 200 && Array.isArray(r.datos.top), "con sesion si sale");
+vale(r.datos.top.length <= 5, "nunca manda mas de cinco nombres (mando " + r.datos.top.length + ")");
+// Lo que no sale es la lista entera: el servidor la usa para el puesto y la
+// tira. Si saliera, cualquier invitado tendria la lista de los demas.
+vale(r.datos.cuantos >= r.datos.top.length && !r.datos.lista && !r.datos.todos,
+  "y la lista completa se queda en el servidor");
+vale(typeof r.datos.yo.puesto === "number" && r.datos.yo.puesto >= 1,
+  "dice en que puesto vas aunque no estes entre los cinco");
+{
+  const d = r.datos.top.map((u) => u.distintas);
+  vale(d.every((n, i) => i === 0 || d[i - 1] >= n), "y van de mas cartas a menos");
+  vale(r.datos.top.every((u, i) => u.puesto === i + 1), "con su numero de puesto");
+}
+
+// --- las foil no se cambian ---
+// Se siembra la situacion en vez de esperar a que salga sola: antes esto
+// dependia de que a Lia le tocara una repetida en la tanda, y las tandas en
+// que no le tocaba se saltaban la prueba sin decir nada. Justo la prueba que
+// mas importa de las dos cosas nuevas.
+{
+  const yoId = sql(`SELECT id FROM usuarios WHERE correo = 'lia@ejemplo.test'`)[0].id;
+  const otroId = sql(`SELECT id FROM usuarios WHERE correo = 'max@ejemplo.test'`)[0].id;
+  sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('028', '029')`);
+  // Lia: dos normales de la 028. Max: una de la 029, para que haya que pedir.
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, foil) VALUES
+    (${yoId}, '028', 'sobre', 1, 0), (${yoId}, '028', 'sobre', 2, 0),
+    (${otroId}, '029', 'sobre', 3, 0)`);
+
+  let t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
+  vale(t.status === 200, "con dos copias normales la oferta entra");
+  if (t.status === 200) await lia("responder", { id: t.datos.id, acepta: false });
+
+  // Una de las dos pasa a foil: le quedan dos copias, pero solo una que pueda dar.
+  sql(`UPDATE cartas SET foil = 1 WHERE id =
+    (SELECT id FROM cartas WHERE usuario = ${yoId} AND num = '028' ORDER BY id LIMIT 1)`);
+  t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
+  vale(t.status === 400, "con una de las dos en foil ya no se puede ofrecer");
+  vale(/foil/i.test(t.datos.error || ""), "y el aviso dice por que");
+
+  // Y no se puede pedir lo que el otro solo tiene en foil.
+  sql(`UPDATE cartas SET foil = 1 WHERE usuario = ${otroId} AND num = '029'`);
+  t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
+  vale(t.status === 400, "ni pedir lo que el otro solo tiene en foil");
+
+  // Lo que mas duele si se escapa: que al aceptar se mueva una foil. Se deja
+  // una oferta buena en el aire y luego se le quita por debajo la copia
+  // normal, que es lo que pasaria si en medio se la cambiara a otro.
+  sql(`UPDATE cartas SET foil = 0 WHERE usuario = ${yoId} AND num = '028'`);
+  sql(`UPDATE cartas SET foil = 0 WHERE usuario = ${otroId} AND num = '029'`);
+  t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
+  const abierta = t.status === 200 ? t.datos.id : 0;
+  sql(`UPDATE cartas SET foil = 1 WHERE usuario = ${yoId} AND num = '028'`);
+  const acepta = await max("responder", { id: abierta, acepta: true });
+  // 409 y no 400: el servidor lo trata como lo que es, una oferta que se
+  // quedo vieja, y de paso la marca caducada.
+  vale(abierta && acepta.status === 409,
+    "al aceptar, si lo unico que queda es foil, no se manda: se cae la oferta");
+  const siguen = sql(`SELECT COUNT(*) AS n FROM cartas
+    WHERE usuario = ${yoId} AND num = '028' AND foil = 1`)[0].n;
+  vale(siguen === 2, "y las dos foil se quedan con su dueño (" + siguen + ")");
+
+  // Y la coleccion las cuenta como carta: tener solo la foil no deja un hueco.
+  const suyo = await lia("yo");
+  vale(suyo.datos.coleccion["028"] === 2 && suyo.datos.foils["028"] === 2,
+    "la coleccion la cuenta igual, y el apartado de foil la cuenta aparte");
+
+  sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('028', '029')`);
+  sql(`DELETE FROM trueques WHERE ofrece = '028' OR pide = '029'`);
+}
+
+// --- la tabla, con gente de sobra para que el tope signifique algo ---
+{
+  sql(`DELETE FROM usuarios WHERE correo LIKE 'tope%@ejemplo.test'`);
+  for (let i = 1; i <= 7; i++) {
+    sql(`INSERT INTO usuarios (correo, nombre, alta, regalo, creado, visto)
+      VALUES ('tope${i}@ejemplo.test', 'Relleno ${i}', 1, 0, 1, 1)`);
+    const id = sql(`SELECT id FROM usuarios WHERE correo = 'tope${i}@ejemplo.test'`)[0].id;
+    // A cada uno una cantidad distinta de cartas distintas, de 7 a 1.
+    for (let c = 1; c <= 8 - i; c++) {
+      sql(`INSERT INTO cartas (usuario, num, origen, obtenida, foil)
+        VALUES (${id}, '0${c}0', 'sobre', ${1000 + i * 10 + c}, 0)`);
+    }
+  }
+  const r2 = await lia("tabla");
+  vale(r2.datos.top.length === 5,
+    "con nueve jugadores con cartas la tabla manda cinco y no mas (mando " +
+    r2.datos.top.length + ")");
+  const d = r2.datos.top.map((u) => u.distintas);
+  vale(d.every((n, i) => i === 0 || d[i - 1] >= n),
+    "ordenada de mas cartas a menos: " + d.join(" "));
+  vale(r2.datos.cuantos > 5, "y dice cuantos juegan en total (" + r2.datos.cuantos + ")");
+  // Nadie de fuera del top debe venir en la respuesta, ni de refilon.
+  const texto = JSON.stringify(r2.datos);
+  const colados = [1, 2, 3, 4, 5, 6, 7]
+    .map((i) => "Relleno " + i)
+    .filter((n) => texto.includes(n));
+  vale(colados.length <= 5,
+    "y no se cuela ningun nombre de fuera de los cinco (salieron " + colados.length + ")");
+  sql(`DELETE FROM usuarios WHERE correo LIKE 'tope%@ejemplo.test'`);
+}
+
 
 r = await lia("rsvp", { quitar: true });
 vale(r.status === 200 && r.datos.rsvp === null, "Lia se desconfirma");
@@ -1529,6 +1634,74 @@ vale(Math.abs(saleRareza(5) * 2 - 0.0521) < 0.002,
 vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
   Math.abs(saleRareza(i + 1) * 100 - antes) < 1.3),
   "y las demas rarezas se quedaron donde estaban");
+// --- el foil, por dentro ---
+{
+  // Se saca la funcion del worker y se tira muchas veces, que es la unica
+  // forma de saber si el porcentaje es el que dice ser. El margen es ancho a
+  // proposito: con 60000 tiradas el ruido es de centesimas, pero esto no es
+  // un test de estadistica, es una alarma por si alguien escribe 0.1 donde
+  // iba 0.01.
+  const i = fuente.indexOf("const FOIL =");
+  const trozo = fuente.slice(i, fuente.indexOf("\n}", fuente.indexOf("function esFoil")) + 2);
+  const { FOIL, esFoil } = new Function(
+    "crypto", trozo + "\nreturn { FOIL, esFoil };")(globalThis.crypto);
+  vale(FOIL === 0.01, "el foil sale el 1% de las veces (es " + FOIL * 100 + "%)");
+  // Mas raro que una de cinco estrellas, que es el 2.67%: si algun dia deja
+  // de serlo, el foil deja de ser lo mas dificil del juego.
+  const cincoEstrellas = saleRareza(5);
+  vale(FOIL < cincoEstrellas,
+    "y es mas raro que una de cinco estrellas (" + (cincoEstrellas * 100).toFixed(2) + "%)");
+
+  let salieron = 0;
+  for (let n = 0; n < 60000; n++) salieron += esFoil();
+  const tasa = salieron / 60000;
+  vale(tasa > 0.006 && tasa < 0.016,
+    "tirando 60000 veces salio el " + (tasa * 100).toFixed(2) + "%, cerca del 1%");
+  vale(salieron > 0, "y de verdad sale alguna, no es siempre cero");
+}
+// Las cuatro puertas por las que una foil podria colarse a un trueque. Las
+// dos primeras al proponer y las dos ultimas al aceptar: faltando cualquiera
+// de ellas la carta se escapa, y las de aceptar son las que mas importan
+// porque ahi ya se mueve de dueño.
+{
+  const puertas = [
+    ["SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND foil = 0", 2],
+    ["AND num = ? AND foil = 0 ORDER BY id LIMIT 1", 2],
+  ];
+  for (const [texto, cuantas] of puertas) {
+    const n = fuente.split(texto).length - 1;
+    vale(n === cuantas, "hay " + n + " de " + cuantas + " consultas de trueque con foil = 0: " +
+      texto.slice(0, 40) + "...");
+  }
+  vale(fuente.includes("WHERE usuario = ? AND foil = 1 GROUP BY num"),
+    "y las foil se cuentan aparte para el apartado de la coleccion");
+  vale(fuente.includes("const normales = f.copias - (f.foils || 0);"),
+    "lo que otro puede darte descuenta sus foil");
+}
+vale(fuente.includes("INSERT INTO cartas (usuario, num, origen, obtenida, foil) VALUES (?, ?, ?, ?, ?)"),
+  "el sobre guarda si la carta salio foil");
+{
+  const mig = readdirSync(join(RAIZ, "migraciones")).filter((f) => f.includes("foil"));
+  vale(mig.length === 1, "la columna foil tiene su migracion");
+  const texto = readFileSync(join(RAIZ, "migraciones", mig[0]), "utf8");
+  vale(texto.includes("ALTER TABLE cartas ADD COLUMN foil INTEGER NOT NULL DEFAULT 0"),
+    "que la añade con DEFAULT 0, que es lo que son las que ya existen");
+  vale(texto.includes("ANTES de desplegar el worker nuevo"),
+    "y dice que va antes del despliegue, que es el orden que no se puede equivocar");
+  const esquema = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+  vale(esquema.includes("foil     INTEGER NOT NULL DEFAULT 0"),
+    "y una base nueva ya nace con ella");
+}
+// --- la pagina ---
+vale(pagina.includes('id="col-foil"') && pagina.includes('id="foil-rej"'),
+  "la coleccion tiene su apartado de foil");
+vale(pagina.includes('id="col-tabla"') && pagina.includes("/api/cumple/tabla"),
+  "y la tabla, que se pide al abrirla");
+vale(pagina.includes("return mias[n] - (misFoils[n] || 0) > 1;"),
+  "el intercambio no ofrece como repetida lo que es foil");
+vale(pagina.includes('cual.classList.toggle("es-foil", !!foil);'),
+  "y al abrir el sobre se canta que salio foil");
+
 vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
 
 // La numeración va corrida del 001 al 031 y de menos estrellas a más, con RICK
