@@ -1871,11 +1871,12 @@ var pedirGato = null;
 /* ===== la sesion =====
    SESION es lo que dice el servidor, no lo que cree la pagina. Cada respuesta
    que lo trae lo reemplaza entero. */
-var SESION = { dentro: false, coleccion: {}, listos: 0, proxima: null, total: 31 };
+var SESION = { dentro: false, coleccion: {}, listos: 0, lleno: false, proxima: null, total: 31 };
 
 function guardaSesion(d){
   if(d && d.coleccion) SESION.coleccion = d.coleccion;
   if(d && typeof d.listos === "number") SESION.listos = d.listos;
+  if(d && "lleno" in d) SESION.lleno = d.lleno;
   if(d && "proxima" in d) SESION.proxima = d.proxima;
   if(d && typeof d.cerrado === "boolean") SESION.cerrado = d.cerrado;
   if(d && typeof d.kit === "number") SESION.kit = d.kit;
@@ -1941,7 +1942,13 @@ function pintaSobre(){
   if(SESION.listos > 0){
     sobre.disabled = false;
     pide.textContent = "TOCA PARA ABRIR";
-    cuantos.textContent = SESION.listos > 1 ? "TIENES " + SESION.listos + " SOBRES" : "";
+    // Al tope hay que decirlo. Si no, lo unico que se ve es que la cuenta
+    // atras desaparecio y el numero deja de subir, y eso parece averia; es
+    // ademas el momento en que se empiezan a perder, asi que es cuando mas
+    // falta hace que se entienda.
+    cuantos.textContent = SESION.lleno
+      ? "TIENES " + SESION.listos + " SOBRES, EL TOPE"
+      : (SESION.listos > 1 ? "TIENES " + SESION.listos + " SOBRES" : "");
     // Con una carta ya en pantalla, el sobre esta escondido: hace falta un
     // boton para volver a el.
     if(CARTA){

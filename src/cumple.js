@@ -91,6 +91,13 @@ const KIT_DESDE = Date.UTC(2026, 11, 16, 9, 0, 0);  // 16 dic, 02:00 en Culiacan
 // El sobre numero N que abre alguien gasta la ranura (alta + N - 1). O sea que
 // las ranuras se acumulan: quien duerme la de las 2am la tiene esperando al
 // despertar, y no gana el que madruga.
+// Cuantos sobres se pueden tener esperando a la vez. Pasado ese numero se
+// dejan de acumular: lo que caiga de mas se pierde. Es "usalo o lo pierdes",
+// y lo que evita es que alguien desaparezca tres dias y vuelva con una pila
+// que abre de corrido, que es justo lo que el goteo cada cuatro horas
+// pretendia evitar.
+const TOPE_SOBRES = 15;
+
 function estadoSobres(alta, abiertos, ahora, regalo = 0) {
   const actual = Math.min(ranuraDe(ahora), RANURA_TOPE);
   // El kit resta ranuras: adelanta a todo el mundo cinco posiciones, asi que
@@ -101,10 +108,17 @@ function estadoSobres(alta, abiertos, ahora, regalo = 0) {
   // con la que se GUARDA el sobre sigue siendo alta + abiertos, y esa no se
   // puede mover hacia atras sin chocar con las que ya se gastaron.
   const siguiente = alta + abiertos - kit - regalo;  // la ranura que gastaria ahora
-  const listos = Math.max(0, actual - siguiente + 1);
+  const bruto = Math.max(0, actual - siguiente + 1);
+  const listos = Math.min(TOPE_SOBRES, bruto);
+  // Lo que sobra del tope. Quien lo lee se encarga de asentarlo; aqui no se
+  // toca la base, que esta funcion la llaman hasta el panel y la lista del
+  // admin, y esos no tienen por que escribir.
+  const perdidos = bruto - listos;
   const quedan = Math.max(0, RANURA_TOPE - siguiente + 1);
   return {
     listos,
+    perdidos,
+    lleno: listos >= TOPE_SOBRES,
     quedan,
     // Para que la pagina pueda contar la regla del kit solo cuando ya aplica.
     kit,
@@ -501,6 +515,28 @@ async function coleccionDe(db, usuario) {
   return mapa;
 }
 
+// Deja en la base lo que el tope ya decidio. Sube el alta, que es la ranura
+// desde la que cuenta esta persona, tantas posiciones como sobres se le
+// pasaron.
+//
+// Subirla es seguro y bajarla no: la ranura con la que se GUARDA un sobre es
+// alta + abiertos, y esa solo puede ir hacia delante. Al subir el alta, las
+// ranuras que quedan por el camino simplemente no se usan nunca, y no chocan
+// con la clave unica (usuario, ranura). Bajarla metia el siguiente sobre en
+// una ranura ya gastada y dejaba al invitado sin poder abrir nada; ya paso
+// una vez. Por eso aqui solo se suma, y nunca se resta.
+//
+// El "AND alta = ?" es el seguro: si dos peticiones de la misma persona
+// llegan a la vez, solo una de las dos encuentra el alta que leyo y la otra
+// no toca nada, en vez de descontar el mismo sobrante dos veces.
+async function asientaTope(db, usuario, perdidos) {
+  if (!perdidos) return;
+  await db.prepare('UPDATE usuarios SET alta = ? WHERE id = ? AND alta = ?')
+    .bind(usuario.alta + perdidos, usuario.id, usuario.alta)
+    .run();
+  usuario.alta += perdidos;
+}
+
 async function yo(request, env) {
   const usuario = await quienEs(request, env);
   if (!usuario) return json({ dentro: false });
@@ -518,7 +554,15 @@ async function yo(request, env) {
     .bind(usuario.id)
     .first();
   const coleccion = await coleccionDe(db, usuario.id);
-  const estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), usuario.regalo || 0);
+  let estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), usuario.regalo || 0);
+  // Aqui es donde el tope muerde: en cuanto el sitio mira a esta persona, lo
+  // que se le paso de 15 ya no existe. Se hace en la lectura y no al abrir
+  // porque si no, quien no entra en tres dias seguiria acumulando por detras
+  // y el tope solo seria un numero pintado en la pantalla.
+  if (estado.perdidos) {
+    await asientaTope(db, usuario, estado.perdidos);
+    estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), usuario.regalo || 0);
+  }
 
   // La ultima que saco, para poder enseñarsela al volver en vez de un sobre
   // apagado y una carta en blanco.

@@ -102,7 +102,7 @@ const hasta = fuente.indexOf("\n}", fuente.indexOf("function estadoSobres")) + 2
 vale(desde >= 0 && hasta > 2, "se pudo recortar el calculo de sobres del worker");
 const reloj = new Function(
   fuente.slice(desde, hasta) +
-  "\nreturn { estadoSobres, ranuraDe, RANURA_TOPE, KIT, KIT_DESDE };")();
+  "\nreturn { estadoSobres, ranuraDe, RANURA_TOPE, KIT, KIT_DESDE, TOPE_SOBRES };")();
 const KIT_HOY = reloj.estadoSobres(0, 0, Date.now()).kit;
 
 console.log("\n--- limpieza ---");
@@ -950,6 +950,58 @@ vale(pagina.includes('decir("Ya hay menu. Elige de comer y vuelve a enviar.");')
 // --- y Rick puede leer el pedido ---
 vale(fuente.includes("menu: PLATILLOS,"), "el panel recibe el menu del worker");
 vale(fuente.includes("plato: u.platillo || null,"), "y lo que pidio cada quien");
+// --- el tope de sobres acumulados ---
+// Se prueba con la funcion de verdad recortada del worker, no buscando
+// numeros en el texto: lo que importa es lo que calcula.
+{
+  const T = reloj.TOPE_SOBRES;
+  vale(T === 15, "el tope son 15 sobres (es " + T + ")");
+
+  const ahora = Date.now();
+  const actual = Math.min(reloj.ranuraDe(ahora), reloj.RANURA_TOPE);
+  const kit = KIT_HOY;
+
+  // Alguien que no entra desde el primer dia: le tocarian muchisimos.
+  const pila = reloj.estadoSobres(0, 0, ahora);
+  const bruto = actual + kit + 1;
+  vale(bruto > T, "sin tope tendria " + bruto + ", que pasa de 15");
+  vale(pila.listos === T, "con tope se queda en " + pila.listos);
+  vale(pila.lleno === true, "y se sabe que esta al tope, para poder decirselo");
+  vale(pila.perdidos === bruto - T,
+    "y dice cuantos sobran, que es lo que el worker tiene que asentar");
+
+  // Quien va al dia no nota nada.
+  const pocos = reloj.estadoSobres(actual - 2, 0, ahora, 0);
+  vale(pocos.listos === 3 + kit, "quien va al dia sigue igual (" + pocos.listos + ")");
+  vale(pocos.perdidos === 0 && pocos.lleno === false, "y no pierde nada");
+
+  // Justo en el filo: 15 clavados no es pasarse.
+  const filo = reloj.estadoSobres(actual - (T - 1) + kit, 0, ahora, 0);
+  vale(filo.listos === T && filo.perdidos === 0,
+    "con 15 justos no se pierde ninguno (listos " + filo.listos + ", perdidos " + filo.perdidos + ")");
+
+  // Y el que no tiene ninguno sigue sin tener ninguno.
+  const seco = reloj.estadoSobres(actual + 50, 0, ahora, 0);
+  vale(seco.listos === 0 && seco.perdidos === 0, "y a quien no le toca no se le inventa nada");
+}
+// Asentar el tope sube el alta, y eso es lo unico que puede hacer. Bajarla
+// mete el siguiente sobre en una ranura ya gastada y deja al invitado sin
+// poder abrir nada; ya paso una vez en produccion.
+{
+  const i = fuente.indexOf("async function asientaTope");
+  const cuerpo = i >= 0 ? fuente.slice(i, fuente.indexOf("\n}", i)) : "";
+  vale(i > 0, "existe el asiento del tope");
+  vale(cuerpo.includes("usuario.alta + perdidos"), "y solo suma al alta");
+  vale(!/alta\s*-\s*/.test(cuerpo), "nunca resta");
+  vale(cuerpo.includes("WHERE id = ? AND alta = ?"),
+    "y comprueba el alta que leyo, para que dos peticiones a la vez no descuenten dos veces");
+  vale(cuerpo.includes("if (!perdidos) return;"), "sin sobrante no escribe nada");
+}
+vale(fuente.includes("await asientaTope(db, usuario, estado.perdidos);"),
+  "el tope se asienta en cuanto el sitio mira al invitado, no solo al abrir");
+vale(pagina.includes('" SOBRES, EL TOPE"'),
+  "y la pagina le dice que esta al tope, que si no parece que la cuenta atras se averio");
+
 // --- avisar en lote a quien no ha elegido ---
 // Es lo mas delicado del panel: manda correos de verdad a gente de verdad y
 // no hay forma de recogerlos. Lo que se vigila aqui son las tres cautelas.
@@ -1222,10 +1274,22 @@ vale(reloj.estadoSobres(0, 0, yaConKit).kit === reloj.KIT, "desde su dia el kit 
 // que la diferencia no se mezcle con las ranuras que pasan entre dos relojes.
 const abiertos = 10;
 const actualKit = Math.min(reloj.ranuraDe(yaConKit), reloj.RANURA_TOPE);
-const sinKit = Math.max(0, actualKit - abiertos + 1);
-const conKit = reloj.estadoSobres(0, abiertos, yaConKit).listos;
+// El alta se elige para que la pila quede pequeña. Antes se comparaban dos
+// pilas enormes partiendo de alta 0, y desde que hay tope eso no dice nada:
+// las dos se recortarian a 15 y la diferencia saldria cero.
+const altaKit = actualKit - abiertos - 2;
+const sinKit = Math.max(0, actualKit - (altaKit + abiertos) + 1);
+const conKit = reloj.estadoSobres(altaKit, abiertos, yaConKit).listos;
 vale(conKit === sinKit + reloj.KIT,
   `desde su dia hay exactamente cinco sobres mas (${sinKit} -> ${conKit})`);
+
+// Y el reverso, que conviene tenerlo escrito porque no es obvio: a quien ya
+// esta al tope, el kit y los sobres de regalo no le suman nada. Es lo que
+// significa que el maximo sea 15 de verdad y no un numero pintado. Si algun
+// dia se quiere que los regalos entren por encima del tope, hay que cambiar
+// esto a proposito.
+vale(reloj.estadoSobres(0, 0, yaConKit, 20).listos === reloj.TOPE_SOBRES,
+  "ni con veinte sobres de regalo se pasa de 15");
 
 // Y que el kit no regale ranuras infinitas: el total tambien sube cinco y no mas.
 const quedanConKit = reloj.estadoSobres(0, 0, yaConKit).quedan;
