@@ -2194,7 +2194,8 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // que ya pintaba de blanco pasa a pintar de rosa.
   vale(pagina.includes(".sobre.es-regalo{--hot:#f9ccff}"),
     "el sobre de regalo cambia --hot por el rosa");
-  vale(pagina.includes('sobre.classList.toggle("es-regalo", (SESION.regalo || 0) > 0);'),
+  vale(pagina.includes('var esRegalo = (SESION.regalo || 0) > 0;') &&
+    pagina.includes('sobre.classList.toggle("es-regalo", esRegalo);'),
     "y se pone solo mientras le queden de regalo por abrir");
   vale(pagina.includes('if(d && typeof d.regalo === "number") SESION.regalo = d.regalo;'),
     "esa cuenta llega del servidor, que es quien manda");
@@ -2212,6 +2213,29 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // pasada. Se dan por gastados y solo cuenta lo que se regale desde ahora.
   vale(/UPDATE usuarios SET regalo_abierto = regalo/.test(mig),
     "y da por gastados los que ya estaban regalados");
+
+  // Y que lo diga con letras, no solo con el color: el rosa solo lo entiende
+  // quien ya vio un sobre normal, y a muchos el primero que les llega es el
+  // regalado.
+  vale(pagina.includes('queEs.textContent = esRegalo ? "Sobre de regalo" : "Incluye 1 Carta";'),
+    "el sobre de regalo lo dice ademas de verse distinto");
+}
+
+// --- las ventanas solo se cierran con su boton ---
+{
+  // Tocar fuera cerraba las cuatro (coleccion, reglas, intercambiar y la capa
+  // de compartir), y en el telefono eso es un accidente constante: el panel
+  // ocupa casi toda la pantalla, el dedo roza el borde y pierdes donde
+  // estabas. Lo que se guarda aqui es que no vuelva a colarse un listener de
+  // click sobre la capa.
+  vale(!/capa\.addEventListener\("click"/.test(pagina),
+    "ninguna ventana se cierra tocando fuera");
+  const avisos = (pagina.match(/Tocar fuera no cierra: solo el boton/g) || []).length;
+  vale(avisos === 4, "y las cuatro lo dicen donde estaba el cierre (" + avisos + ")");
+  // Escape si sigue valiendo: no se pulsa sin querer, y en el telefono ni
+  // existe, que es donde estaba el problema.
+  const escapes = (pagina.match(/ev\.key === "Escape"\) capa\.hidden = true/g) || []).length;
+  vale(escapes === 4, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
 
   // La misma lista contesta las dos preguntas: quien tiene la que buscas, y
   // si al que elegiste le falta la que le vas a dar.

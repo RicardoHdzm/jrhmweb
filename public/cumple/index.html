@@ -507,6 +507,16 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .btn:disabled{opacity:.5;cursor:default}
 
 /* ---------------- la coleccion ---------------- */
+/* Estas ventanas (coleccion, reglas, intercambiar, compartir) solo se
+   cierran con su boton CERRAR. Antes se cerraban tambien tocando fuera, y
+   en el telefono eso es un accidente constante: el panel ocupa casi toda
+   la pantalla, el dedo roza el borde y pierdes donde estabas, a media
+   propuesta de trueque o a medio leer las reglas. Cerrar es una decision
+   y tiene su boton.
+
+   La tecla Escape sigue cerrando, que esa no se pulsa sin querer y en el
+   telefono no existe. Si alguna vez vuelve a aparecer un listener de click
+   sobre la capa, es esto lo que se esta deshaciendo. */
 .col{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.93);overflow:auto;
   padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
           max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
@@ -2095,7 +2105,7 @@ var pedirGato = null;
     capa.hidden = false;
   });
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
-  capa.addEventListener("click", function(ev){ if(ev.target === capa) capa.hidden = true; });
+  // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
@@ -2107,7 +2117,7 @@ var pedirGato = null;
   var cerrar = document.getElementById("reglas-cerrar");
   boton.addEventListener("click", function(){ blip("sel"); capa.hidden = false; });
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
-  capa.addEventListener("click", function(ev){ if(ev.target === capa) capa.hidden = true; });
+  // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
@@ -2312,7 +2322,7 @@ var pedirGato = null;
   });
 
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
-  capa.addEventListener("click", function(ev){ if(ev.target === capa) capa.hidden = true; });
+  // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
@@ -2391,7 +2401,15 @@ function pintaSobre(){
   prox.textContent = "";
   // Rosa mientras le queden sobres de regalo por abrir. El servidor manda:
   // aqui solo se mira si queda alguno.
-  sobre.classList.toggle("es-regalo", (SESION.regalo || 0) > 0);
+  var esRegalo = (SESION.regalo || 0) > 0;
+  sobre.classList.toggle("es-regalo", esRegalo);
+  // Y que lo diga, no solo que se vea distinto: el color solo lo entiende
+  // quien ya ha visto un sobre normal, y a muchos el primero que les llega
+  // es el regalado. Va en la caja destacada, que es lo que primero se mira.
+  // Lo que decia ahi ("Incluye 1 Carta") vale para todos los sobres y no se
+  // pierde nada.
+  var queEs = sobre.querySelector(".cuantas");
+  if(queEs) queEs.textContent = esRegalo ? "Sobre de regalo" : "Incluye 1 Carta";
 
   if(SESION.listos > 0){
     sobre.disabled = false;
@@ -2988,7 +3006,7 @@ function aplicaEstado(d){
     pinta();
   });
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
-  capa.addEventListener("click", function(ev){ if(ev.target === capa) capa.hidden = true; });
+  // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
