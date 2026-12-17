@@ -899,7 +899,8 @@ for (const [donde, texto] of [["la invitacion", pagina], ["el panel", panel]]) {
     const m = linea.match(/^\s*([a-z0-9]+):\s*'(.+)',\s*$/);
     if (m) delWorker.push([m[1], m[2]]);
   }
-  vale(delWorker.length === 3, "el menu del worker tiene tres opciones");
+  vale(delWorker.length === 4,
+    "el menu del worker tiene cuatro opciones (tiene " + delWorker.length + ")");
   for (const [clave, texto] of delWorker) {
     const linea = '<option value="' + clave + '">' + texto + '</option>';
     const n = pagina.split(linea).length - 1;
@@ -907,6 +908,30 @@ for (const [donde, texto] of [["la invitacion", pagina], ["el panel", panel]]) {
   }
   // "Sin Platillo" tiene que ser una opcion de verdad: no es lo mismo que no
   // haber elegido, y para el pedido esa diferencia cuenta.
+  // Y que no haya ninguna de mas. Esta guarda falta hacia poco y se colo una
+  // opcion copiada a mano que decia "Boneless BBQ/Buffalo $140" pero llevaba
+  // value="costilla": quien la eligiera quedaba apuntado comiendo otra cosa.
+  // Las guardas de arriba no la vieron porque solo miran que lo del worker
+  // este en el formulario, no que el formulario no tenga nada mas.
+  for (const id of ["f-plato", "f-plato2"]) {
+    const i = pagina.indexOf('<select id="' + id + '"');
+    const trozo = i >= 0 ? pagina.slice(i, pagina.indexOf("</select>", i)) : "";
+    const ops = [...trozo.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)]
+      .map((m) => [m[1], m[2]]);
+    vale(i > 0 && ops.length === delWorker.length + 1,
+      id + " tiene el menu entero y nada mas (" + ops.length + " opciones para " +
+      delWorker.length + " platillos y el 'Elige...')");
+    vale(ops[0][0] === "", "y empieza por el hueco sin elegir");
+    const sobran = ops.slice(1).filter(([k, texto]) => {
+      const suyo = delWorker.find(([c]) => c === k);
+      return !suyo || suyo[1] !== texto;
+    });
+    vale(sobran.length === 0,
+      sobran.length
+        ? "en " + id + " hay opciones que no son del menu del worker, o con otro texto: " +
+          sobran.map(([k, v]) => k + ' = "' + v + '"').join(", ")
+        : "y cada opcion de " + id + " es la del worker, con su texto");
+  }
   vale(delWorker.some(([k]) => k === "nada"), "no querer platillo es una opcion y no un hueco");
 }
 
@@ -1391,11 +1416,13 @@ const correoDelMenu = await new Promise((listo) => {
     "el asunto dice a que viene");
   // Los tres platillos, con su precio, en texto y en html: quien lo lea en un
   // cliente que no pinta html tiene que poder elegir igual.
-  for (const p of Object.values({
-    angus: "Hamburguesa Angus con Papas $150",
-    costilla: "Sandwich de Costilla BBQ $140",
-    nada: "Sin Platillo",
-  })) {
+  // Los platillos se leen del worker, no de una copia escrita aqui. Habia
+  // una copia y se quedo con tres cuando el menu paso a cuatro: la guarda
+  // seguia en verde sin mirar el platillo nuevo, que es justo la deriva que
+  // las demas guardas evitan.
+  const delMenu = (sacaPlatillos().match(/'(.+)'/g) || []).map((s) => s.slice(1, -1));
+  vale(delMenu.length >= 3, "el correo compara los " + delMenu.length + " platillos del worker");
+  for (const p of delMenu) {
     vale(correoDelMenu.text.includes(p) && correoDelMenu.html.includes(p),
       "el correo lista " + p + ", en texto y en html");
   }

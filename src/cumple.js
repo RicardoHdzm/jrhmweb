@@ -1254,6 +1254,7 @@ const LOTE_LIGAS = 20;
 const PLATILLOS = {
   angus: 'Hamburguesa Angus con Papas $150',
   costilla: 'Sandwich de Costilla BBQ $140',
+  boneless: 'Boneless BBQ/Buffalo $160',
   nada: 'Sin Platillo',
 };
 
