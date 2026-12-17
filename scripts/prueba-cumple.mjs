@@ -1860,11 +1860,24 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
         vale(cabecera === "PNG", "existe y es PNG de verdad: " + f);
       }
 
-      // Sin "display" esto sigue abriendose en el navegador. Pasarlo a
-      // standalone quita la barra, y con ella el boton de recargar: justo lo
-      // que el boton nuevo viene a suplir. Si algun dia se cambia, que sea a
-      // sabiendas y no de rebote.
-      vale(man !== null && !("display" in man), "el manifest no fuerza modo aplicacion");
+      // Modo aplicacion: al tocar el icono abre sin barra del navegador. Eso
+      // quita tambien su boton de recargar, y por eso el boton ACTUALIZAR de la
+      // botonera deja de ser una comodidad y pasa a ser la unica salida si algo
+      // se queda viejo. Las dos cosas van juntas: si alguien quita el boton,
+      // esta guarda no se entera, pero la de mas abajo si.
+      vale(man !== null && man.display === "standalone", "abre en modo aplicacion");
+      vale(pagina.includes('<meta name="apple-mobile-web-app-capable" content="yes">') &&
+        pagina.includes('<meta name="mobile-web-app-capable" content="yes">'),
+        "y tambien en iOS, que para esto no mira el manifest");
+      // iOS tampoco usa el short_name: se lo pone por su cuenta con esta meta.
+      // Si cambia uno y no el otro, el icono sale con un nombre en el iPhone y
+      // con otro en Android, y eso no lo ve nadie hasta tenerlo delante.
+      {
+        const m = pagina.match(/<meta name="apple-mobile-web-app-title" content="([^"]*)">/);
+        vale(m !== null && man !== null && m[1] === man.short_name,
+          "el nombre bajo el icono es el mismo en iOS y en el manifest (" +
+            (m ? m[1] : "falta") + ")");
+      }
       vale(man !== null && man.scope === "/cumple/" && man.start_url === "/cumple/",
         "y se queda dentro de /cumple/");
     }

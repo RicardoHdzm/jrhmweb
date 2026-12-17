@@ -17,9 +17,18 @@
      favicon.gif escalado a vecino mas cercano, que es lo que conserva los
      bordes de pixel del logo en vez de emborronarlos. -->
 <link rel="apple-touch-icon" href="/icono-180.png">
-<!-- El manifest no lleva "display": asi sigue abriendose en el navegador y
-     no cambia el comportamiento de nadie. Pasarlo a standalone quitaria la
-     barra del navegador, y con ella el boton de recargar. -->
+<!-- El manifest va en standalone: al tocar el icono abre sin barra del
+     navegador, como una app. Eso quita tambien el boton de recargar del
+     navegador, y por eso existe el boton ACTUALIZAR de la botonera: si
+     algun dia se quita uno, hay que mirar el otro.
+
+     iOS no lee el manifest para decidir esto, asi que necesita su propia
+     meta; la de abajo sin el prefijo apple- es la que miran los demas. Y
+     el titulo va aparte porque iOS tampoco usa el short_name. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="RICKSTAR TCG">
 <link rel="manifest" href="/cumple/app.webmanifest">
 
 <!-- Open Graph: lo que se ve al pegar el enlace en WhatsApp.
