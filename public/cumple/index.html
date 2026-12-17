@@ -67,7 +67,7 @@
   --bg:#060606;
   --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
   --hot:#ffffff;
-  /* El dorado de las foil. Solo vive dentro de una carta foil: ahi sustituye
+  /* El dorado de las gold. Solo vive dentro de una carta gold: ahi sustituye
      a --hot y con eso se vuelve dorado todo lo que ya pintaba con ella. */
   --oro:#f0bf3f;
   /* Los dos unicos colores de la invitacion, y solo en el historial de
@@ -162,9 +162,9 @@ p{margin:0}
   background-image:
     repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 6px,transparent 6px 14px),
     radial-gradient(circle at 30% 20%,rgba(255,255,255,.1),transparent 60%)}
-/* El barrido del sobre. Se llamaba .foil, pero ahora hay cartas foil de
+/* El barrido del sobre. Se llamaba .gold, pero ahora hay cartas gold de
    verdad y el nombre tenia que ser para ellas. Es el mismo efecto, asi que
-   las cartas foil reusan este @keyframes en vez de tener otro igual. */
+   las cartas gold reusan este @keyframes en vez de tener otro igual. */
 .reflejo{position:absolute;inset:0;mix-blend-mode:screen;opacity:.55;
   background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.5) 46%,transparent 60%);
   background-size:260% 100%;animation:reflejo 3.4s linear infinite}
@@ -237,12 +237,12 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
   border:2px solid var(--hot);box-shadow:0 0 0 4px #000,0 0 38px rgba(255,255,255,.14);
   padding:calc(2.4 * var(--u));display:flex;flex-direction:column;gap:calc(1.9 * var(--u))}
 .dorso{transform:rotateY(180deg);overflow-y:auto;padding:calc(3.5 * var(--u));gap:0}
-/* La carta foil: el mismo barrido del sobre, un poco mas lento porque aqui
+/* La carta gold: el mismo barrido del sobre, un poco mas lento porque aqui
    se mira la carta y no se pasa de largo. En la paleta no hay color con el
    que distinguirlas (--hot es blanco puro, igual que todo lo demas), asi que
    lo que las separa es el movimiento.
    Va por encima de la ilustracion y del rotulo, y no come clics. */
-.foil-luz{position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;
+.gold-luz{position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;
   mix-blend-mode:screen;
   background:linear-gradient(115deg,transparent 30%,rgba(255,226,145,.55) 45%,transparent 62%);
   background-size:260% 100%}
@@ -253,20 +253,20 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    no siguen a la variable: el halo del marco y la sombra del rotulo.
    Solo la cara de delante. El dorso es el formulario, es igual en todas las
    cartas y no es parte de la ilustracion. */
-.frente.es-foil{--hot:var(--oro);
+.frente.es-gold{--hot:var(--oro);
   box-shadow:0 0 0 4px #000,0 0 38px rgba(240,191,63,.24)}
-.frente.es-foil .quien{text-shadow:0 0 10px rgba(240,191,63,.55)}
-.frente.es-foil .foil-luz{opacity:1;animation:reflejo 3.9s linear infinite}
+.frente.es-gold .quien{text-shadow:0 0 10px rgba(240,191,63,.55)}
+.frente.es-gold .gold-luz{opacity:1;animation:reflejo 3.9s linear infinite}
 /* Lo mismo que le pasaba a la punta de la barra: una animacion sube su
    elemento a una capa propia, y una capa propia deja de respetar el
    backface-visibility de la cara que la contiene, asi que al girar la carta
    el barrido se seguia viendo por detras. Se apaga mientras esta girada.
-   Ojo al selector: tiene que repetir .frente.es-foil. Escrito como
-   ".volteada .foil-luz" no apagaba nada, porque la regla que lo enciende
+   Ojo al selector: tiene que repetir .frente.es-gold. Escrito como
+   ".volteada .gold-luz" no apagaba nada, porque la regla que lo enciende
    lleva dos clases y gana por especificidad. Se veia bien igualmente, pero
    solo porque .sin-frente esconde la cara entera, que es la segunda linea de
    defensa y no esta: la animacion seguia corriendo. */
-.volteada .frente.es-foil .foil-luz{animation:none}
+.volteada .frente.es-gold .gold-luz{animation:none}
 .brillo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;
   transition:opacity .3s ease;
   background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.3),transparent 62%)}
@@ -473,10 +473,10 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    ser el que se pidio, pero el foco arranca en el otro. */
 .pregunta-bot{display:flex;gap:10px;flex-wrap:wrap}
 .pregunta-bot .btn{flex:1 1 auto}
-/* La tabla y las foil comparten pinta: dos bloques pequeños dentro de la
+/* La tabla y las gold comparten pinta: dos bloques pequeños dentro de la
    coleccion, cada uno con su titulillo. */
 /* La etiqueta de la carta recien abierta cuando salio brillante. */
-#cual.es-foil{color:var(--hot)}
+#cual.es-gold{color:var(--hot)}
 
 .col-bloque{display:grid;gap:7px;border:1px solid var(--line);padding:12px 13px}
 .col-bloque h3{margin:0;font-size:calc(1.9 * var(--u));color:var(--dim);
@@ -491,27 +491,32 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .tabla-f.yo .tabla-n,.tabla-f.yo .tabla-p{color:var(--hot)}
 .tabla-pie{font-size:calc(1.8 * var(--u));color:var(--dim2);line-height:2.2;margin:0}
 
-/* Las foil. La rejilla normal ya las cuenta como carta, asi que esto no es
+/* Las gold. La rejilla normal ya las cuenta como carta, asi que esto no es
    otra coleccion: es la vitrina de las que te salieron brillantes. */
-.foil-rej{display:flex;flex-wrap:wrap;gap:7px}
+.gold-rej{display:flex;flex-wrap:wrap;gap:7px}
 /* Aqui el brillo va QUIETO, no animado como en la carta grande. En la
    rejilla puede haber treinta y una miniaturas a la vez y animarlas todas en
    un movil no sale gratis; la carta grande es una sola y es el momento que
    vale la pena. Un degradado fijo en diagonal se lee igual de bien parado. */
-.mini-c.es-foil .mini-v::before{content:"";position:absolute;inset:0;z-index:2;
+.mini-c.es-gold .mini-v::before{content:"";position:absolute;inset:0;z-index:2;
   pointer-events:none;mix-blend-mode:screen;
   background:linear-gradient(115deg,transparent 26%,rgba(255,226,145,.38) 44%,
     transparent 58%)}
 /* El mismo truco que en la carta: con --hot en dorado, el marco, el nombre y
    las estrellas de la miniatura se van detras sin tocar ninguna de sus reglas. */
-.mini-c.es-foil{--hot:var(--oro);border-color:var(--hot);
+.mini-c.es-gold{--hot:var(--oro);border-color:var(--hot);
   box-shadow:0 0 16px rgba(240,191,63,.26),inset 0 0 22px rgba(240,191,63,.08)}
 
-.foil-c{font-size:calc(1.9 * var(--u));letter-spacing:.06em;line-height:2;
+/* Dos lineas: el nombre arriba y las estrellas debajo. Diez estrellas al
+   lado del nombre no caben en un movil estrecho, y partirlas asi deja la
+   cajita igual de ancha que antes. */
+.gold-c{font-size:calc(1.9 * var(--u));letter-spacing:.06em;line-height:2;
   padding:6px 8px;border:1px solid var(--oro);color:var(--oro);position:relative;
-  overflow:hidden;
+  overflow:hidden;display:grid;gap:3px;justify-items:start;
   background:linear-gradient(115deg,#0d0d0d 22%,#2e2718 44%,#0d0d0d 62%)}
-.foil-vacio{font-size:calc(1.8 * var(--u));color:var(--dim2);line-height:2.2;margin:0}
+.gold-e{display:flex;align-items:center}
+.gold-e svg{height:6px;width:auto;display:block;fill:var(--oro)}
+.gold-vacio{font-size:calc(1.8 * var(--u));color:var(--dim2);line-height:2.2;margin:0}
 
 .col-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 /* Las reglas. Interlineado ancho porque esta fuente de pixeles cansa en
@@ -831,7 +836,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
         <!-- ---------- frente ---------- -->
         <div class="cara frente" id="frente">
-          <span class="foil-luz"></span>
+          <span class="gold-luz"></span>
           <div class="jefe">
             <div class="jefe-fila">
               <span class="quien" id="quien">RICK</span>
@@ -976,10 +981,10 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <p class="col-num" id="col-num"></p>
       <button class="btn" id="col-cerrar" type="button">CERRAR</button>
     </div>
-    <div class="col-bloque" id="col-foil" hidden>
-      <h3>FOIL</h3>
-      <div class="foil-rej" id="foil-rej"></div>
-      <p class="foil-vacio" id="foil-nota"></p>
+    <div class="col-bloque" id="col-gold" hidden>
+      <h3>GOLD</h3>
+      <div class="gold-rej" id="gold-rej"></div>
+      <p class="gold-vacio" id="gold-nota"></p>
     </div>
     <div class="col-rej" id="col-rej"></div>
     <p class="col-pie">No podras ver las demas cartas hasta que te toquen. Abre otro sobre.</p>
@@ -1154,36 +1159,39 @@ function ponTitulo(el, nombre){
 // deColeccion cambia la esquina: recien salida del sobre interesa si es
 // NUEVA, pero una que abres de tu coleccion ya la tienes, y decirle NUEVA
 // seria mentira. Ahi lo util es cuantas llevas.
-function pintaCarta(a, copias, deColeccion, foil){
+function pintaCarta(a, copias, deColeccion, gold){
   CARTA = a;
   var img = document.getElementById("arte");
   if(img){ img.src = a.img; img.alt = a.alt; }
   var num = document.getElementById("num");
   if(num) num.textContent = a.num;
   ponTitulo(document.getElementById("quien"), enMayusculas(a.nombre));
-  // El barrido dice "esta la tienes en foil". Al abrir el sobre es la copia
-  // que acaba de salir; desde la coleccion es que tienes alguna foil de esa
+  // El barrido dice "esta la tienes en gold". Al abrir el sobre es la copia
+  // que acaba de salir; desde la coleccion es que tienes alguna gold de esa
   // carta, que es lo unico que se puede saber ahi: la rejilla no mira copia
   // por copia. El rotulo sigue contando copias, el barrido no cuenta nada.
   var frente = document.getElementById("frente");
-  if(frente) frente.classList.toggle("es-foil", !!foil);
+  if(frente) frente.classList.toggle("es-gold", !!gold);
 
   var cual = document.getElementById("cual");
   if(cual){
-    // Si es foil se canta aqui. Al abrir el sobre es la copia que acaba de
-    // salir; desde la coleccion es que tienes alguna foil de esa carta. En
+    // Si es gold se canta aqui. Al abrir el sobre es la copia que acaba de
+    // salir; desde la coleccion es que tienes alguna gold de esa carta. En
     // los dos casos la etiqueta dice lo mismo porque significa lo mismo:
-    // esta la tienes en foil. Lo que no dice es cuantas de tus copias lo
+    // esta la tienes en gold. Lo que no dice es cuantas de tus copias lo
     // son, que la rejilla no mira copia por copia.
-    cual.classList.toggle("es-foil", !!foil);
-    cual.textContent = foil ? ("FOIL" + (copias > 1 ? " x" + copias : ""))
+    cual.classList.toggle("es-gold", !!gold);
+    cual.textContent = gold ? ("GOLD" + (copias > 1 ? " x" + copias : ""))
       : deColeccion ? "x" + copias
       : copias > 1 ? "x" + copias : "NUEVA";
   }
   var estrellas = document.getElementById("estrellas");
   if(estrellas){
-    estrellas.innerHTML = dibujaEstrellas(a.rareza);
-    estrellas.setAttribute("aria-label", a.rareza + (a.rareza === 1 ? " estrella" : " estrellas"));
+    // Una gold sube cinco escalones: la de una estrella se enseña con seis y
+    // la de cinco con diez. Es el premio de que te haya tocado dorada.
+    var cuantas = gold ? a.rareza + 5 : a.rareza;
+    estrellas.innerHTML = dibujaEstrellas(cuantas);
+    estrellas.setAttribute("aria-label", cuantas + (cuantas === 1 ? " estrella" : " estrellas"));
   }
 }
 
@@ -1306,7 +1314,7 @@ function cierraSobre(){
         return;
       }
       guardaSesion(d);
-      pintaCarta(d.carta, d.copias, false, d.foil);
+      pintaCarta(d.carta, d.copias, false, d.gold);
       rasga();
       pintaBarra();
       pintaSobre();
@@ -1679,27 +1687,38 @@ var pedirGato = null;
   var cuenta = document.getElementById("col-num");
   var cerrar = document.getElementById("col-cerrar");
 
-  // Las foil, arriba del todo: son pocas y son lo que uno quiere enseñar.
-  function pintaFoils(){
-    var caja = document.getElementById("foil-rej");
-    var nota = document.getElementById("foil-nota");
-    var bloque = document.getElementById("col-foil");
-    var mis = SESION.foils || {};
+  // Las gold, arriba del todo: son pocas y son lo que uno quiere enseñar.
+  function pintaGolds(){
+    var caja = document.getElementById("gold-rej");
+    var nota = document.getElementById("gold-nota");
+    var bloque = document.getElementById("col-gold");
+    var mis = SESION.golds || {};
     var nums = Object.keys(mis).sort();
     caja.textContent = "";
     bloque.hidden = false;
     if(!nums.length){
-      nota.textContent = "Todavia ninguna. Salen una de cada cien.";
+      nota.textContent = "Todavia ninguna. Cuanto mas rara es la carta, " +
+        "mas cuesta que salga dorada.";
       return;
     }
     nota.textContent = "No se intercambian.";
     nums.forEach(function(n){
       var a = PORNUM[n];
       var e = document.createElement("span");
-      e.className = "foil-c";
+      e.className = "gold-c";
+      var linea = document.createElement("span");
       // El nombre sale del catalogo, pero va con textContent igual que todo.
-      e.textContent = "No." + n + " " + (a ? a.nombre.toUpperCase() : "") +
+      linea.textContent = "No." + n + " " + (a ? a.nombre.toUpperCase() : "") +
         (mis[n] > 1 ? "  x" + mis[n] : "");
+      e.appendChild(linea);
+      if(a){
+        var est = document.createElement("span");
+        est.className = "gold-e";
+        // Aqui si va innerHTML, pero lo que entra es un entero del catalogo
+        // sumado a cinco, nada que haya escrito nadie.
+        est.innerHTML = dibujaEstrellas(a.rareza + 5);
+        e.appendChild(est);
+      }
       caja.appendChild(e);
     });
   }
@@ -1748,7 +1767,7 @@ var pedirGato = null;
 
   function pinta(){
     var tengo = SESION.coleccion || {};
-    pintaFoils();
+    pintaGolds();
     pintaTabla();
     rejilla.innerHTML = "";
     // De la mas comun a la mas rara, y por numero dentro de cada grupo, asi
@@ -1764,7 +1783,7 @@ var pedirGato = null;
       var caja = document.createElement(copias ? "button" : "div");
       caja.className = "mini-c " + (copias ? "tengo" : "falta") +
         (copias > 1 ? " repe" : "") +
-        ((SESION.foils || {})[a.num] ? " es-foil" : "");
+        ((SESION.golds || {})[a.num] ? " es-gold" : "");
       if(copias){
         caja.type = "button";
         caja.addEventListener("click", function(){ abreDeColeccion(a, copias); });
@@ -1810,7 +1829,7 @@ var pedirGato = null;
   function abreDeColeccion(a, copias){
     blip("moneda");
     capa.hidden = true;
-    pintaCarta(a, copias, true, !!(SESION.foils || {})[a.num]);
+    pintaCarta(a, copias, true, !!(SESION.golds || {})[a.num]);
     document.body.classList.add("abriendo", "abierto");
   }
 
@@ -2044,11 +2063,11 @@ var pedirGato = null;
 /* ===== la sesion =====
    SESION es lo que dice el servidor, no lo que cree la pagina. Cada respuesta
    que lo trae lo reemplaza entero. */
-var SESION = { dentro: false, coleccion: {}, foils: {}, listos: 0, lleno: false, proxima: null, total: 31 };
+var SESION = { dentro: false, coleccion: {}, golds: {}, listos: 0, lleno: false, proxima: null, total: 31 };
 
 function guardaSesion(d){
   if(d && d.coleccion) SESION.coleccion = d.coleccion;
-  if(d && d.foils) SESION.foils = d.foils;
+  if(d && d.golds) SESION.golds = d.golds;
   if(d && typeof d.listos === "number") SESION.listos = d.listos;
   if(d && "lleno" in d) SESION.lleno = d.lleno;
   if(d && "proxima" in d) SESION.proxima = d.proxima;
@@ -2421,13 +2440,13 @@ function aplicaEstado(d){
     (function(){
       var nueva = sec("PROPONER");
       var mias = SESION.coleccion || {};
-      var misFoils = SESION.foils || {};
-      // Una foil no es una repetida que puedas dar. Quien tiene la normal y
-      // la foil de la misma carta tiene dos copias y ninguna que ofrecer, y
+      var misGolds = SESION.golds || {};
+      // Una gold no es una repetida que puedas dar. Quien tiene la normal y
+      // la gold de la misma carta tiene dos copias y ninguna que ofrecer, y
       // si aqui saliera, el servidor la rechazaria despues: mejor no
       // ofrecerla.
       var repetidasMias = Object.keys(mias).filter(function(n){
-        return mias[n] - (misFoils[n] || 0) > 1;
+        return mias[n] - (misGolds[n] || 0) > 1;
       });
       if(!repetidasMias.length){
         vacio(nueva, "Cuando te salga una repetida, aqui la cambias.");

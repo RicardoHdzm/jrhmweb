@@ -382,7 +382,7 @@ vale(typeof r.datos.yo.puesto === "number" && r.datos.yo.puesto >= 1,
   vale(r.datos.top.every((u, i) => u.puesto === i + 1), "con su numero de puesto");
 }
 
-// --- las foil no se cambian ---
+// --- las gold no se cambian ---
 // Se siembra la situacion en vez de esperar a que salga sola: antes esto
 // dependia de que a Lia le tocara una repetida en la tanda, y las tandas en
 // que no le tocaba se saltaban la prueba sin decir nada. Justo la prueba que
@@ -392,7 +392,7 @@ vale(typeof r.datos.yo.puesto === "number" && r.datos.yo.puesto >= 1,
   const otroId = sql(`SELECT id FROM usuarios WHERE correo = 'max@ejemplo.test'`)[0].id;
   sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('028', '029')`);
   // Lia: dos normales de la 028. Max: una de la 029, para que haya que pedir.
-  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, foil) VALUES
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES
     (${yoId}, '028', 'sobre', 1, 0), (${yoId}, '028', 'sobre', 2, 0),
     (${otroId}, '029', 'sobre', 3, 0)`);
 
@@ -400,39 +400,39 @@ vale(typeof r.datos.yo.puesto === "number" && r.datos.yo.puesto >= 1,
   vale(t.status === 200, "con dos copias normales la oferta entra");
   if (t.status === 200) await lia("responder", { id: t.datos.id, acepta: false });
 
-  // Una de las dos pasa a foil: le quedan dos copias, pero solo una que pueda dar.
-  sql(`UPDATE cartas SET foil = 1 WHERE id =
+  // Una de las dos pasa a gold: le quedan dos copias, pero solo una que pueda dar.
+  sql(`UPDATE cartas SET gold = 1 WHERE id =
     (SELECT id FROM cartas WHERE usuario = ${yoId} AND num = '028' ORDER BY id LIMIT 1)`);
   t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
-  vale(t.status === 400, "con una de las dos en foil ya no se puede ofrecer");
-  vale(/foil/i.test(t.datos.error || ""), "y el aviso dice por que");
+  vale(t.status === 400, "con una de las dos en gold ya no se puede ofrecer");
+  vale(/gold/i.test(t.datos.error || ""), "y el aviso dice por que");
 
-  // Y no se puede pedir lo que el otro solo tiene en foil.
-  sql(`UPDATE cartas SET foil = 1 WHERE usuario = ${otroId} AND num = '029'`);
+  // Y no se puede pedir lo que el otro solo tiene en gold.
+  sql(`UPDATE cartas SET gold = 1 WHERE usuario = ${otroId} AND num = '029'`);
   t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
-  vale(t.status === 400, "ni pedir lo que el otro solo tiene en foil");
+  vale(t.status === 400, "ni pedir lo que el otro solo tiene en gold");
 
-  // Lo que mas duele si se escapa: que al aceptar se mueva una foil. Se deja
+  // Lo que mas duele si se escapa: que al aceptar se mueva una gold. Se deja
   // una oferta buena en el aire y luego se le quita por debajo la copia
   // normal, que es lo que pasaria si en medio se la cambiara a otro.
-  sql(`UPDATE cartas SET foil = 0 WHERE usuario = ${yoId} AND num = '028'`);
-  sql(`UPDATE cartas SET foil = 0 WHERE usuario = ${otroId} AND num = '029'`);
+  sql(`UPDATE cartas SET gold = 0 WHERE usuario = ${yoId} AND num = '028'`);
+  sql(`UPDATE cartas SET gold = 0 WHERE usuario = ${otroId} AND num = '029'`);
   t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
   const abierta = t.status === 200 ? t.datos.id : 0;
-  sql(`UPDATE cartas SET foil = 1 WHERE usuario = ${yoId} AND num = '028'`);
+  sql(`UPDATE cartas SET gold = 1 WHERE usuario = ${yoId} AND num = '028'`);
   const acepta = await max("responder", { id: abierta, acepta: true });
   // 409 y no 400: el servidor lo trata como lo que es, una oferta que se
   // quedo vieja, y de paso la marca caducada.
   vale(abierta && acepta.status === 409,
-    "al aceptar, si lo unico que queda es foil, no se manda: se cae la oferta");
+    "al aceptar, si lo unico que queda es gold, no se manda: se cae la oferta");
   const siguen = sql(`SELECT COUNT(*) AS n FROM cartas
-    WHERE usuario = ${yoId} AND num = '028' AND foil = 1`)[0].n;
-  vale(siguen === 2, "y las dos foil se quedan con su dueño (" + siguen + ")");
+    WHERE usuario = ${yoId} AND num = '028' AND gold = 1`)[0].n;
+  vale(siguen === 2, "y las dos gold se quedan con su dueño (" + siguen + ")");
 
-  // Y la coleccion las cuenta como carta: tener solo la foil no deja un hueco.
+  // Y la coleccion las cuenta como carta: tener solo la gold no deja un hueco.
   const suyo = await lia("yo");
-  vale(suyo.datos.coleccion["028"] === 2 && suyo.datos.foils["028"] === 2,
-    "la coleccion la cuenta igual, y el apartado de foil la cuenta aparte");
+  vale(suyo.datos.coleccion["028"] === 2 && suyo.datos.golds["028"] === 2,
+    "la coleccion la cuenta igual, y el apartado de gold la cuenta aparte");
 
   sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('028', '029')`);
   sql(`DELETE FROM trueques WHERE ofrece = '028' OR pide = '029'`);
@@ -447,7 +447,7 @@ vale(typeof r.datos.yo.puesto === "number" && r.datos.yo.puesto >= 1,
     const id = sql(`SELECT id FROM usuarios WHERE correo = 'tope${i}@ejemplo.test'`)[0].id;
     // A cada uno una cantidad distinta de cartas distintas, de 7 a 1.
     for (let c = 1; c <= 8 - i; c++) {
-      sql(`INSERT INTO cartas (usuario, num, origen, obtenida, foil)
+      sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold)
         VALUES (${id}, '0${c}0', 'sobre', ${1000 + i * 10 + c}, 0)`);
     }
   }
@@ -926,43 +926,43 @@ vale(pagina.includes(".volteada .xp i.punta{animation:none}"),
   "la punta de la barra deja de latir mientras la carta esta girada");
 vale(pagina.includes(".sin-frente .frente{visibility:hidden}"),
   "y la cara de delante deja de pintarse del todo");
-// La quinta animacion es el barrido de las cartas foil, y cae dentro de la
+// La quinta animacion es el barrido de las cartas gold, y cae dentro de la
 // cara de delante: exactamente el caso del que avisa la cuenta de arriba. Por
 // eso lleva su apagado, igual que la punta de la barra.
 // No vale con que el apagado este escrito: tiene que poder ganarle a la
-// regla que lo enciende. La primera version decia ".volteada .foil-luz" y no
+// regla que lo enciende. La primera version decia ".volteada .gold-luz" y no
 // apagaba nada, porque la de encender lleva dos clases. La guarda daba verde
 // mirando el texto, que es justo lo que no hay que hacer.
 {
-  const enciende = ".frente.es-foil .foil-luz{opacity:1;animation:reflejo";
-  const apaga = ".volteada .frente.es-foil .foil-luz{animation:none}";
+  const enciende = ".frente.es-gold .gold-luz{opacity:1;animation:reflejo";
+  const apaga = ".volteada .frente.es-gold .gold-luz{animation:none}";
   vale(pagina.includes(apaga),
-    "el barrido de la foil se apaga mientras la carta esta girada");
+    "el barrido de la gold se apaga mientras la carta esta girada");
   // Y que lo sea de verdad: se saca de la pagina el selector que apaga, no
   // se compara una constante contra otra. Contar clases es tosco, pero coge
   // el error que de verdad paso.
   const clases = (s) => (s.match(/\./g) || []).length;
-  const m = pagina.match(/([^{}\n]*)\.foil-luz\{animation:none\}/);
-  vale(pagina.includes(enciende) && m && clases(m[1] + ".foil-luz") > clases(enciende),
+  const m = pagina.match(/([^{}\n]*)\.gold-luz\{animation:none\}/);
+  vale(pagina.includes(enciende) && m && clases(m[1] + ".gold-luz") > clases(enciende),
     "y el apagado de la pagina es mas especifico que el encendido: " +
-    (m ? m[1].trim() + ".foil-luz" : "no hay apagado"));
+    (m ? m[1].trim() + ".gold-luz" : "no hay apagado"));
 }
-vale(pagina.includes(".frente.es-foil .foil-luz{opacity:1;animation:reflejo"),
-  "y solo corre en la carta que es foil");
+vale(pagina.includes(".frente.es-gold .gold-luz{opacity:1;animation:reflejo"),
+  "y solo corre en la carta que es gold");
 // En la rejilla el brillo va quieto: treinta y una miniaturas animadas a la
 // vez en un movil es justo lo que no queremos.
 {
-  const i = pagina.indexOf(".mini-c.es-foil .mini-v::before");
+  const i = pagina.indexOf(".mini-c.es-gold .mini-v::before");
   const bloque = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
   vale(i >= 0 && !bloque.includes("animation"),
     "el brillo de las miniaturas es un degradado fijo, sin animacion");
 }
-// El .foil de antes era el brillo del sobre y no tenia nada que ver con las
-// cartas foil. Con las dos cosas a la vez el nombre era una trampa.
-vale(!pagina.includes('class="foil"') && !pagina.includes("@keyframes foil{"),
-  "no queda nada llamandose foil que no sea una carta foil");
+// El .gold de antes era el brillo del sobre y no tenia nada que ver con las
+// cartas gold. Con las dos cosas a la vez el nombre era una trampa.
+vale(!pagina.includes('class="gold"') && !pagina.includes("@keyframes gold{"),
+  "no queda nada llamandose gold que no sea una carta gold");
 vale(pagina.includes('class="reflejo"') && pagina.includes("@keyframes reflejo{"),
-  "el brillo del sobre se llama reflejo, y las cartas foil reusan ese mismo");
+  "el brillo del sobre se llama reflejo, y las cartas gold reusan ese mismo");
 
 // --- el atributo hidden contra el display de autor ---
 // Mordio tres veces (.campo, .escena, .cartas-lista) y cada vez se tapaba esa
@@ -1672,73 +1672,118 @@ vale(Math.abs(saleRareza(5) * 2 - 0.0521) < 0.002,
 vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
   Math.abs(saleRareza(i + 1) * 100 - antes) < 1.3),
   "y las demas rarezas se quedaron donde estaban");
-// --- el foil, por dentro ---
+// --- el gold, por dentro ---
 {
   // Se saca la funcion del worker y se tira muchas veces, que es la unica
-  // forma de saber si el porcentaje es el que dice ser. El margen es ancho a
-  // proposito: con 60000 tiradas el ruido es de centesimas, pero esto no es
-  // un test de estadistica, es una alarma por si alguien escribe 0.1 donde
-  // iba 0.01.
-  const i = fuente.indexOf("const FOIL =");
-  const trozo = fuente.slice(i, fuente.indexOf("\n}", fuente.indexOf("function esFoil")) + 2);
-  const { FOIL, esFoil } = new Function(
-    "crypto", trozo + "\nreturn { FOIL, esFoil };")(globalThis.crypto);
-  vale(FOIL === 0.01, "el foil sale el 1% de las veces (es " + FOIL * 100 + "%)");
-  // Mas raro que una de cinco estrellas, que es el 2.67%: si algun dia deja
-  // de serlo, el foil deja de ser lo mas dificil del juego.
-  const cincoEstrellas = saleRareza(5);
-  vale(FOIL < cincoEstrellas,
-    "y es mas raro que una de cinco estrellas (" + (cincoEstrellas * 100).toFixed(2) + "%)");
+  // forma de saber si los porcentajes son los que dicen ser. El margen es
+  // ancho a proposito: esto no es un test de estadistica, es una alarma por
+  // si alguien escribe 10 donde iba 100.
+  const i = fuente.indexOf("const GOLD =");
+  const trozo = fuente.slice(i, fuente.indexOf("\n}", fuente.indexOf("function esGold")) + 2);
+  const { GOLD, esGold } = new Function(
+    "crypto", trozo + "\nreturn { GOLD, esGold };")(globalThis.crypto);
 
-  let salieron = 0;
-  for (let n = 0; n < 60000; n++) salieron += esFoil();
-  const tasa = salieron / 60000;
-  vale(tasa > 0.006 && tasa < 0.016,
-    "tirando 60000 veces salio el " + (tasa * 100).toFixed(2) + "%, cerca del 1%");
-  vale(salieron > 0, "y de verdad sale alguna, no es siempre cero");
+  // Lo que pidio Rick, rareza por rareza.
+  const pedido = { 1: 100, 2: 150, 3: 200, 4: 250, 5: 300 };
+  for (const rz of [1, 2, 3, 4, 5]) {
+    vale(GOLD[rz] === pedido[rz],
+      "la gold de " + rz + " estrellas sale 1 de cada " + GOLD[rz]);
+  }
+  // Cuanto mas rara la carta, mas cuesta su gold: si esto deja de cumplirse
+  // es que alguien cambio un numero sin mirar los de al lado.
+  vale([1, 2, 3, 4].every((rz) => GOLD[rz] < GOLD[rz + 1]),
+    "y cada rareza cuesta mas que la anterior");
+  // Una rareza que no exista no puede repartir gold gratis.
+  vale(esGold(9) === 0 && esGold(undefined) === 0,
+    "una rareza que no esta en la tabla no da gold");
+
+  // La tirada de verdad, en la rareza mas comun y en la mas rara.
+  for (const [rz, tiradas] of [[1, 120000], [5, 300000]]) {
+    let salieron = 0;
+    for (let n = 0; n < tiradas; n++) salieron += esGold(rz);
+    const unaCada = salieron ? tiradas / salieron : Infinity;
+    const quiere = GOLD[rz];
+    vale(unaCada > quiere * 0.72 && unaCada < quiere * 1.4,
+      "tirando " + tiradas + " veces la de " + rz + " estrellas salio 1 de cada " +
+      Math.round(unaCada) + " (pide 1 de cada " + quiere + ")");
+  }
+
+  // Y lo que de verdad cuesta una gold de cinco estrellas, que es lo que
+  // nadie calcula de cabeza: hay que sacar primero la carta de cinco (2.67%)
+  // y encima acertar el 1/300. Si este numero se desploma algun dia, es que
+  // la carta de la que se presume dejo de serlo.
+  const golDeCinco = saleRareza(5) / GOLD[5];
+  vale(Math.round(1 / golDeCinco) > 9000,
+    "una gold de cinco estrellas sale 1 de cada " + Math.round(1 / golDeCinco) +
+    " sobres, contando que primero hay que sacar la de cinco");
+
 }
-// Las cuatro puertas por las que una foil podria colarse a un trueque. Las
+// Las cuatro puertas por las que una gold podria colarse a un trueque. Las
 // dos primeras al proponer y las dos ultimas al aceptar: faltando cualquiera
 // de ellas la carta se escapa, y las de aceptar son las que mas importan
 // porque ahi ya se mueve de dueño.
 {
   const puertas = [
-    ["SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND foil = 0", 2],
-    ["AND num = ? AND foil = 0 ORDER BY id LIMIT 1", 2],
+    ["SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = 0", 2],
+    ["AND num = ? AND gold = 0 ORDER BY id LIMIT 1", 2],
   ];
   for (const [texto, cuantas] of puertas) {
     const n = fuente.split(texto).length - 1;
-    vale(n === cuantas, "hay " + n + " de " + cuantas + " consultas de trueque con foil = 0: " +
+    vale(n === cuantas, "hay " + n + " de " + cuantas + " consultas de trueque con gold = 0: " +
       texto.slice(0, 40) + "...");
   }
-  vale(fuente.includes("WHERE usuario = ? AND foil = 1 GROUP BY num"),
-    "y las foil se cuentan aparte para el apartado de la coleccion");
-  vale(fuente.includes("const normales = f.copias - (f.foils || 0);"),
-    "lo que otro puede darte descuenta sus foil");
+  vale(fuente.includes("WHERE usuario = ? AND gold = 1 GROUP BY num"),
+    "y las gold se cuentan aparte para el apartado de la coleccion");
+  vale(fuente.includes("const normales = f.copias - (f.golds || 0);"),
+    "lo que otro puede darte descuenta sus gold");
 }
-vale(fuente.includes("INSERT INTO cartas (usuario, num, origen, obtenida, foil) VALUES (?, ?, ?, ?, ?)"),
-  "el sobre guarda si la carta salio foil");
+vale(fuente.includes("INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES (?, ?, ?, ?, ?)"),
+  "el sobre guarda si la carta salio gold");
 {
-  const mig = readdirSync(join(RAIZ, "migraciones")).filter((f) => f.includes("foil"));
-  vale(mig.length === 1, "la columna foil tiene su migracion");
+  const mig = readdirSync(join(RAIZ, "migraciones")).filter((f) => f.includes("gold"));
+  vale(mig.length === 1, "la columna gold tiene su migracion");
   const texto = readFileSync(join(RAIZ, "migraciones", mig[0]), "utf8");
-  vale(texto.includes("ALTER TABLE cartas ADD COLUMN foil INTEGER NOT NULL DEFAULT 0"),
+  vale(texto.includes("ALTER TABLE cartas ADD COLUMN gold INTEGER NOT NULL DEFAULT 0"),
     "que la añade con DEFAULT 0, que es lo que son las que ya existen");
   vale(texto.includes("ANTES de desplegar el worker nuevo"),
     "y dice que va antes del despliegue, que es el orden que no se puede equivocar");
   const esquema = readFileSync(join(RAIZ, "schema.sql"), "utf8");
-  vale(esquema.includes("foil     INTEGER NOT NULL DEFAULT 0"),
+  vale(esquema.includes("gold     INTEGER NOT NULL DEFAULT 0"),
     "y una base nueva ya nace con ella");
 }
 // --- la pagina ---
-vale(pagina.includes('id="col-foil"') && pagina.includes('id="foil-rej"'),
-  "la coleccion tiene su apartado de foil");
+vale(pagina.includes('id="col-gold"') && pagina.includes('id="gold-rej"'),
+  "la coleccion tiene su apartado de gold");
 vale(pagina.includes('id="col-tabla"') && pagina.includes("/api/cumple/tabla"),
   "y la tabla, que se pide al abrirla");
-vale(pagina.includes("return mias[n] - (misFoils[n] || 0) > 1;"),
-  "el intercambio no ofrece como repetida lo que es foil");
-vale(pagina.includes('cual.classList.toggle("es-foil", !!foil);'),
-  "y al abrir el sobre se canta que salio foil");
+vale(pagina.includes("return mias[n] - (misGolds[n] || 0) > 1;"),
+  "el intercambio no ofrece como repetida lo que es gold");
+vale(pagina.includes('cual.classList.toggle("es-gold", !!gold);'),
+  "y al abrir el sobre se canta que salio gold");
+// --- las gold suben cinco escalones de estrellas ---
+vale(pagina.includes("var cuantas = gold ? a.rareza + 5 : a.rareza;"),
+  "la carta gold se enseña con cinco estrellas mas: la de 1 con 6, la de 5 con 10");
+vale(pagina.includes("est.innerHTML = dibujaEstrellas(a.rareza + 5);"),
+  "y las cajitas del apartado tambien");
+// La rejilla NO las sube, y es a proposito por dos razones: es el catalogo de
+// las 31 ordenado por rareza, y diez estrellas de 8px miden 108px en una
+// celda que en un movil tiene unos 90. Si algun dia se quieren ahi, hay que
+// encogerlas y repensar el orden.
+{
+  // Ojo al ancla: hay DOS funciones pinta() en la pagina, esta y la del
+  // panel de intercambio, y la del intercambio va antes. Anclar en
+  // "function pinta(){" cogia la otra, y la rebanada se tragaba medio
+  // fichero, las cajitas del apartado incluidas, que esas si suman cinco.
+  // Se ancla en la linea que solo existe en la rejilla.
+  const i = pagina.indexOf('rejilla.innerHTML = "";');
+  const fin = pagina.indexOf("rejilla.appendChild", i);
+  const cuerpo = i >= 0 && fin > i ? pagina.slice(i, fin) : "";
+  vale(cuerpo.length > 0 && !/rareza\s*\+\s*5/.test(cuerpo),
+    "la rejilla de las 31 se queda con la rareza de siempre");
+}
+// El sorteo tiene que mirar la rareza de la carta que acaba de salir.
+vale(fuente.includes("const gold = esGold(carta.rareza);"),
+  "la tirada de gold va por la rareza de esa carta");
 
 vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
 

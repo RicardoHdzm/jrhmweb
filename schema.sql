@@ -84,9 +84,9 @@ CREATE TABLE IF NOT EXISTS cartas (
   num      TEXT    NOT NULL,
   origen   TEXT    NOT NULL,   -- 'sobre' | 'trueque'
   -- Si esta copia salio brillante. Va por copia y no por carta: puedes tener
-  -- la normal y la foil de la misma, y son dos renglones distintos. Las foil
-  -- no se intercambian, asi que las consultas de trueque filtran por foil = 0.
-  foil     INTEGER NOT NULL DEFAULT 0,
+  -- la normal y la gold de la misma, y son dos renglones distintos. Las gold
+  -- no se intercambian, asi que las consultas de trueque filtran por gold = 0.
+  gold     INTEGER NOT NULL DEFAULT 0,
   obtenida INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS cartas_usuario ON cartas (usuario, num);

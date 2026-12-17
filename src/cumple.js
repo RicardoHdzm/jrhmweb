@@ -155,18 +155,26 @@ function sortea() {
   return CARTAS[CARTAS.length - 1];
 }
 
-// Cada carta que sale de un sobre tira ademas por foil. Es independiente de
-// la rareza: puede tocar foil en la mas comun y en la de cinco estrellas, y
-// esa segunda es la que todo el mundo quiere. Uno de cada cien: a lo largo
-// del evento cada quien abre del orden de cien sobres, asi que es mas o menos
-// uno por persona, y mucha gente no va a ver ninguno. Las de cinco estrellas
-// salen el 2.67% de las veces, asi que esto es bastante mas raro que eso.
-const FOIL = 0.01;
+// Cada carta que sale de un sobre tira ademas por gold, y esa tirada depende
+// de su rareza: cuanto mas rara es la carta, mas cuesta su version dorada.
+// El numero es cada cuantos sobres sale una, de media.
+//
+// Ojo a lo que significa de verdad: esto NO es "una de cada 300 cartas es una
+// gold de cinco estrellas". Hay que sacar primero la de cinco estrellas, que
+// ya es el 2.67%, y encima acertar el 1/300. Juntas salen una vez cada 11200
+// sobres. A lo largo del evento se abren del orden de cinco mil en total
+// entre todos, asi que lo mas probable es que no aparezca ninguna. Es a
+// proposito: es la carta de la que se presume.
+const GOLD = { 1: 100, 2: 150, 3: 200, 4: 250, 5: 300 };
 
-function esFoil() {
+function esGold(rareza) {
+  const cada = GOLD[rareza];
+  // Una rareza que no este en la tabla no deberia existir, pero si algun dia
+  // se añade una sexta, que no reparta gold gratis por descuido.
+  if (!cada) return 0;
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
-  return buf[0] / 4294967296 < FOIL ? 1 : 0;
+  return buf[0] / 4294967296 < 1 / cada ? 1 : 0;
 }
 
 // ---------------------------------------------------------------- utileria
@@ -518,12 +526,12 @@ async function salir(request, env) {
   return json({ dentro: false }, 200, { 'Set-Cookie': ponGalleta('', 0) });
 }
 
-// Cuantas copias foil tiene de cada carta. Va aparte de la coleccion y no
+// Cuantas copias gold tiene de cada carta. Va aparte de la coleccion y no
 // mezclado dentro: la rejilla de las 31 y la barra cuentan la carta tengas la
-// version que tengas, y el apartado de foils cuenta solo las brillantes.
-async function foilsDe(db, usuario) {
+// version que tengas, y el apartado de golds cuenta solo las brillantes.
+async function goldsDe(db, usuario) {
   const { results } = await db.prepare(
-    'SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? AND foil = 1 GROUP BY num'
+    'SELECT num, COUNT(*) AS copias FROM cartas WHERE usuario = ? AND gold = 1 GROUP BY num'
   )
     .bind(usuario)
     .all();
@@ -582,7 +590,7 @@ async function yo(request, env) {
     .bind(usuario.id)
     .first();
   const coleccion = await coleccionDe(db, usuario.id);
-  const foils = await foilsDe(db, usuario.id);
+  const golds = await goldsDe(db, usuario.id);
   let estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), usuario.regalo || 0);
   // Aqui es donde el tope muerde: en cuanto el sitio mira a esta persona, lo
   // que se le paso de 15 ya no existe. Se hace en la lectura y no al abrir
@@ -617,7 +625,7 @@ async function yo(request, env) {
         },
     yo: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo },
     coleccion,
-    foils,
+    golds,
     distintas: Object.keys(coleccion).length,
     esperan: esperan.n,
     total: CARTAS.length,
@@ -653,27 +661,27 @@ async function abreSobre(request, env) {
     return mal('Ese sobre ya estaba abierto.', 409);
   }
 
-  // La tirada del foil va aqui y no dentro de sortea(): sortea() la usa
+  // La tirada del gold va aqui y no dentro de sortea(): sortea() la usa
   // tambien la prueba para contar como caen las rarezas, y mezclarle una
   // segunda tirada le cambiaria el sentido.
-  const foil = esFoil();
-  await db.prepare('INSERT INTO cartas (usuario, num, origen, obtenida, foil) VALUES (?, ?, ?, ?, ?)')
-    .bind(usuario.id, carta.num, 'sobre', ahora, foil)
+  const gold = esGold(carta.rareza);
+  await db.prepare('INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES (?, ?, ?, ?, ?)')
+    .bind(usuario.id, carta.num, 'sobre', ahora, gold)
     .run();
 
   const coleccion = await coleccionDe(db, usuario.id);
-  const foils = await foilsDe(db, usuario.id);
+  const golds = await goldsDe(db, usuario.id);
   const despues = estadoSobres(usuario.alta, abiertos.n + 1, ahora, usuario.regalo || 0);
 
   return json({
     carta,
     // Para que la pagina pueda cantarlo en el momento. Sin esto te enterarias
     // de que te toco uno solo si despues abres la coleccion.
-    foil: foil === 1,
+    gold: gold === 1,
     copias: coleccion[carta.num] || 1,
     nueva: (coleccion[carta.num] || 1) === 1,
     coleccion,
-    foils,
+    golds,
     distintas: Object.keys(coleccion).length,
     total: CARTAS.length,
     ...despues,
@@ -770,19 +778,19 @@ async function gente(request, env) {
   // coleccion entera: asi se puede decir si lo que le vas a dar le sirve sin
   // enseñar a nadie que cartas tiene.
   const { results: miasRepe } = await env.CUMPLE_DB.prepare(
-    `SELECT num FROM cartas WHERE usuario = ? AND foil = 0
+    `SELECT num FROM cartas WHERE usuario = ? AND gold = 0
       GROUP BY num HAVING COUNT(*) > 1`
   )
     .bind(usuario.id)
     .all();
   const puedoDar = new Set(miasRepe.map((f) => f.num));
 
-  // Las copias y, aparte, cuantas de ellas son foil. Hacen falta las dos
+  // Las copias y, aparte, cuantas de ellas son gold. Hacen falta las dos
   // cuentas porque sirven a dos preguntas distintas: para lo que me puede
   // dar cuentan solo las normales, pero para saber si ya tiene una carta
-  // cuenta tambien la foil, que tenerla es tenerla.
+  // cuenta tambien la gold, que tenerla es tenerla.
   const { results: suyas } = await env.CUMPLE_DB.prepare(
-    `SELECT usuario, num, COUNT(*) AS copias, SUM(foil) AS foils
+    `SELECT usuario, num, COUNT(*) AS copias, SUM(gold) AS golds
        FROM cartas WHERE usuario <> ?
       GROUP BY usuario, num`
   )
@@ -791,8 +799,8 @@ async function gente(request, env) {
 
   const repes = {}, yaTienen = {};
   for (const f of suyas) {
-    // Sus repetidas, sin contar las foil: esas no las puede dar.
-    const normales = f.copias - (f.foils || 0);
+    // Sus repetidas, sin contar las gold: esas no las puede dar.
+    const normales = f.copias - (f.golds || 0);
     if (normales > 1) (repes[f.usuario] ||= {})[f.num] = normales;
     // Y de lo que yo podria darle, que tiene ya. Nada mas sale de aqui: de una
     // carta que yo no tengo repetida, el de enfrente no dice ni que si ni que
@@ -874,20 +882,20 @@ async function creaTrueque(request, env) {
   // Solo se ofrecen repetidas: regalar la unica que tienes es un accidente
   // esperando a pasar.
   //
-  // Y las foil no entran, ni por un lado ni por el otro. Por eso cuentan solo
-  // las normales: quien tiene una normal y una foil no tiene una repetida que
-  // pueda dar, y a quien solo tiene la foil de una carta no se le puede pedir
+  // Y las gold no entran, ni por un lado ni por el otro. Por eso cuentan solo
+  // las normales: quien tiene una normal y una gold no tiene una repetida que
+  // pueda dar, y a quien solo tiene la gold de una carta no se le puede pedir
   // esa carta. Si se contaran todas, la oferta se aceptaria aqui y reventaria
   // mas tarde, al ir a mover una copia que no existe.
   const mias = await db.prepare(
-    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND foil = 0'
+    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = 0'
   )
     .bind(usuario.id, ofrece)
     .first();
-  if (mias.n < 2) return mal('Solo puedes ofrecer una repetida, y las foil no se cambian.');
+  if (mias.n < 2) return mal('Solo puedes ofrecer una repetida, y las gold no se cambian.');
 
   const suyas = await db.prepare(
-    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND foil = 0'
+    'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = 0'
   )
     .bind(para, pide)
     .first();
@@ -989,16 +997,16 @@ async function respondeTrueque(request, env) {
 
   // Entre que se propuso y que se acepto, cualquiera de los dos pudo cambiar
   // esa carta con alguien mas. Se vuelve a comprobar aqui.
-  // El foil = 0 tiene que estar tambien aqui, no solo al proponer: entre una
+  // El gold = 0 tiene que estar tambien aqui, no solo al proponer: entre una
   // cosa y la otra la copia normal pudo irse en otro trueque y quedar solo la
-  // foil, y sin esto el ORDER BY id la agarraria y la mandaria fuera.
+  // gold, y sin esto el ORDER BY id la agarraria y la mandaria fuera.
   const suya = await db.prepare(
-    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND foil = 0 ORDER BY id LIMIT 1'
+    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND gold = 0 ORDER BY id LIMIT 1'
   )
     .bind(t.de, t.ofrece)
     .first();
   const mia = await db.prepare(
-    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND foil = 0 ORDER BY id LIMIT 1'
+    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND gold = 0 ORDER BY id LIMIT 1'
   )
     .bind(t.para, t.pide)
     .first();
