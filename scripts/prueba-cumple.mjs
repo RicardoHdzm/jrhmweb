@@ -929,6 +929,85 @@ vale(pagina.includes('decir("Ya hay menu. Elige de comer y vuelve a enviar.");')
 // --- y Rick puede leer el pedido ---
 vale(fuente.includes("menu: PLATILLOS,"), "el panel recibe el menu del worker");
 vale(fuente.includes("plato: u.platillo || null,"), "y lo que pidio cada quien");
+// --- avisar en lote a quien no ha elegido ---
+// Es lo mas delicado del panel: manda correos de verdad a gente de verdad y
+// no hay forma de recogerlos. Lo que se vigila aqui son las tres cautelas.
+vale(fuente.includes("ruta === 'admin/ligasmenu'"), "el envio en lote esta en el ruteo");
+{
+  const i = fuente.indexOf("async function adminLigasMenu");
+  const cuerpo = i >= 0 ? fuente.slice(i, fuente.indexOf("\nasync function", i + 10)) : "";
+  vale(i > 0, "existe el envio en lote");
+
+  // 1. La lista la arma el servidor. Una lista de destinatarios que llega de
+  //    fuera es una lista que alguien puede cambiar.
+  vale(cuerpo.includes("WHERE asiste = 1 AND (platillo IS NULL OR (acomp > 0 AND platillo2 IS NULL))"),
+    "elige el solo a quien avisar, y no se fia de la lista del navegador");
+  vale(!cuerpo.includes("cuerpo.correos") && !cuerpo.includes("cuerpo.ids"),
+    "no acepta destinatarios de fuera");
+
+  // 2. El tope se comprueba antes de mandar el primero, y si el lote no cabe
+  //    entero no sale ninguno.
+  const dondeTope = cuerpo.indexOf("gastado + lote.length > TOPE_CORREOS");
+  const dondeManda = cuerpo.indexOf("mandaLiga(");
+  vale(dondeTope > 0 && dondeManda > 0 && dondeTope < dondeManda,
+    "mira el tope de correos antes de mandar nada");
+  vale(cuerpo.includes("Math.max((gasto && gasto.hoy) || 0, (gasto && gasto.dia) || 0)"),
+    "y se queda con la peor de las dos cuentas, como el panel");
+
+  // 3. Lo que no salio no se queda apuntado: contaria contra el tope sin que
+  //    nadie lo haya recibido.
+  vale(cuerpo.includes("await db.prepare('DELETE FROM ligas WHERE huella = ?').bind(huella).run();"),
+    "la liga que no se pudo mandar se borra");
+  vale(cuerpo.includes("fallaron.push(u.nombre)"), "y se dice de quien fue");
+
+  vale(cuerpo.includes("todos.slice(0, LOTE_LIGAS)"), "va por lotes");
+  vale(cuerpo.includes("setTimeout(res, 550)"), "con pausa entre uno y otro, que Resend admite dos por segundo");
+  vale(cuerpo.includes("'menu'"), "y manda el correo del menu, no el de los sobres");
+}
+{
+  // Veinte por tanda no es un numero bonito: es lo que cabe por debajo de los
+  // 50 envios que admite un Worker del plan libre por cada peticion.
+  const i = fuente.indexOf("const LOTE_LIGAS =");
+  const linea = i >= 0 ? fuente.slice(i, fuente.indexOf(";", i)) : "";
+  vale(linea.includes("20"), "el lote son 20");
+  vale(fuente.includes("const TOPE_CORREOS = 100;"), "y el tope de Resend, 100");
+  vale(fuente.includes("tope: TOPE_CORREOS"),
+    "el panel enseña el mismo numero que el envio hace cumplir");
+}
+
+// --- el correo del menu ---
+{
+  const i = fuente.indexOf("function correoMenu(");
+  const cuerpo = i >= 0 ? fuente.slice(i, fuente.indexOf("\nfunction correoSobre", i)) : "";
+  vale(i > 0, "hay un correo propio para pedir el platillo");
+  vale(cuerpo.includes("Object.values(PLATILLOS)"),
+    "que lista el menu desde el mismo sitio que el formulario");
+  vale(cuerpo.includes("Falta que elijas de comer"),
+    "y lo dice ya en el asunto, que es lo unico que mucha gente lee");
+  // El de siempre habla de sobres y de como caen: pegarle un parrafo mas
+  // habria enterrado lo unico que se pide aqui.
+  vale(!cuerpo.includes("cada cuatro horas"), "sin repetirle como caen los sobres");
+}
+vale(fuente.includes("motivo === 'menu' ? correoMenu(nombre, liga) : correoSobre(nombre, liga, kitAhora)"),
+  "y mandaLiga elige uno de los dos, sin mezclarlos");
+
+// --- el boton, en el panel ---
+vale(panel.includes('b.textContent = "¿SEGURO? SON " + lote'),
+  "avisar en lote pide dos toques, y dice cuantos correos son");
+vale(panel.includes("var recadoLote"),
+  "el resultado del envio sobrevive a la recarga, que es cuando se lee");
+{
+  const i = panel.indexOf("function pintaAviso(");
+  const cuerpo = i >= 0 ? panel.slice(i, panel.indexOf("\n  async function", i)) : "";
+  vale(cuerpo.includes("Math.min(cuentas, 20,"),
+    "el boton no ofrece mandar mas de los que caben");
+  vale(cuerpo.includes("if(lote <= 0){"),
+    "y si no cabe ninguno lo dice en vez de ofrecer un boton que va a fallar");
+  // Correos, no personas: el aviso le llega al invitado, no a su acompañante.
+  vale(cuerpo.includes("u.asiste === 1 && (!u.plato || (u.acomp && !u.plato2))"),
+    "cuenta cuentas y no personas, que es lo que se manda");
+}
+
 
 
 // A 320 los botones salen de 143 y "VER COLECCION" pide 114 de texto: con 14
@@ -1185,10 +1264,18 @@ const sacaFn = (n) => {
   const ini = fuente.lastIndexOf("async", i) === i - 6 ? i - 6 : i;
   return fuente.slice(ini, fuente.indexOf("\n}", i) + 2);
 };
+// El menu entra tal cual esta escrito en el worker, que es lo que hace que
+// esta prueba valga: si alguien lo cambia alli, el correo cambia aqui.
+const sacaPlatillos = () => {
+  const i = fuente.indexOf("const PLATILLOS = {");
+  return fuente.slice(i, fuente.indexOf("};", i) + 2);
+};
 const correoLiga = await new Promise((listo) => {
   const armado = new Function("fetch",
     `const KIT = ${reloj.KIT};\nconst KIT_DESDE = ${reloj.KIT_DESDE};\n` +
-    sacaFn("escapaHtml") + "\n" + sacaFn("mandaLiga") + "\nreturn { mandaLiga };"
+    sacaPlatillos() + "\n" +
+    sacaFn("escapaHtml") + "\n" + sacaFn("correoSobre") + "\n" +
+    sacaFn("correoMenu") + "\n" + sacaFn("mandaLiga") + "\nreturn { mandaLiga };"
   )(async (_u, o) => { listo(JSON.parse(o.body)); return { ok: true }; });
   armado.mandaLiga({ RESEND_API_KEY: "x", FROM_EMAIL: "a@b" }, "x@y.test", "Rick",
     "https://jrhm.studio/cumple/?e=TOKENDEPRUEBA");
@@ -1199,6 +1286,38 @@ vale(/las veces que quieras/.test(correoLiga.text) && /las veces que quieras/.te
   "el correo dice que la liga sirve siempre, en texto y en html");
 vale(!correoTodo.includes("${"), "no quedo ninguna plantilla sin resolver en el correo");
 vale(correoTodo.includes("?e=TOKENDEPRUEBA"), "la liga va dentro del correo");
+// Y el del menu, por lo mismo: es el que se va a mandar en lote a treinta y
+// pico personas, y nadie lo ve antes sin gastar uno de los 100 del dia.
+const correoDelMenu = await new Promise((listo) => {
+  const armado = new Function("fetch",
+    `const KIT = ${reloj.KIT};\nconst KIT_DESDE = ${reloj.KIT_DESDE};\n` +
+    sacaPlatillos() + "\n" +
+    sacaFn("escapaHtml") + "\n" + sacaFn("correoSobre") + "\n" +
+    sacaFn("correoMenu") + "\n" + sacaFn("mandaLiga") + "\nreturn { mandaLiga };"
+  )(async (_u, o) => { listo(JSON.parse(o.body)); return { ok: true }; });
+  armado.mandaLiga({ RESEND_API_KEY: "x", FROM_EMAIL: "a@b" }, "x@y.test", "Rick",
+    "https://jrhm.studio/cumple/?e=TOKENDEPRUEBA", "menu");
+});
+{
+  const todo = correoDelMenu.text + correoDelMenu.html;
+  vale(!todo.includes("${"), "al correo del menu no le queda ninguna plantilla sin resolver");
+  vale(todo.includes("?e=TOKENDEPRUEBA"), "y lleva su liga");
+  vale(/Falta que elijas de comer/.test(correoDelMenu.subject),
+    "el asunto dice a que viene");
+  // Los tres platillos, con su precio, en texto y en html: quien lo lea en un
+  // cliente que no pinta html tiene que poder elegir igual.
+  for (const p of Object.values({
+    angus: "Hamburguesa Angus con Papas $150",
+    costilla: "Sandwich de Costilla BBQ $140",
+    nada: "Sin Platillo",
+  })) {
+    vale(correoDelMenu.text.includes(p) && correoDelMenu.html.includes(p),
+      "el correo lista " + p + ", en texto y en html");
+  }
+  vale(!/cada cuatro horas/.test(todo),
+    "y no le repite como caen los sobres, que enterraria lo unico que se le pide");
+}
+
 
 // El peso de cada carta. La formula se escribe aqui igual que en el worker, y
 // justo debajo se comprueba que el worker la lleva tal cual: si no, esta

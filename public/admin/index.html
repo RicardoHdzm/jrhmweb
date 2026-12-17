@@ -105,6 +105,10 @@ li{background:#0b0b0b}
 .pedido-n{font-size:6.5px;color:var(--ink);letter-spacing:.06em;line-height:2.2;flex:1 1 auto}
 .pedido-c{font-size:9px;color:var(--hot);flex:0 0 auto}
 .pedido-f.pendiente .pedido-n,.pedido-f.pendiente .pedido-c{color:var(--mal)}
+.pedido-pie{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding-top:7px;
+  border-top:1px solid var(--line)}
+.pedido-est{font-size:6px;color:var(--dim2);letter-spacing:.06em;line-height:2.4;
+  flex:1 1 100%}
 
 /* Las acciones aparecen al tocar la fila: con 37 invitados, enseñarlas todas a
    la vez convierte la lista en un muro y deja de poder leerse. */
@@ -173,6 +177,9 @@ a:hover{color:var(--hot)}
   <div class="pedido" id="pedido" hidden>
     <h2>EL PEDIDO</h2>
     <div id="pedido-lista"></div>
+    <div class="pedido-pie" id="pedido-pie" hidden>
+      <p class="pedido-est" id="pedido-est"></p>
+    </div>
   </div>
 
   <div class="buscador" id="buscador" hidden>
@@ -586,6 +593,82 @@ a:hover{color:var(--hot)}
     pon(f, "pedido-c", String(faltan));
     caja.appendChild(f);
     document.getElementById("pedido").hidden = false;
+    pintaAviso(d, faltan);
+  }
+
+  // El boton de avisar en lote. Solo aparece si hay a quien avisar, y lo que
+  // cuenta aqui son CUENTAS y no personas: el correo le llega al invitado, no
+  // a su acompañante, asi que un invitado al que le faltan los dos platillos
+  // es un solo correo.
+  var armadoLote = null;
+  // Lo ultimo que dijo el envio en lote. Se guarda aparte porque al acabar se
+  // recarga la lista entera, y la recarga vuelve a pintar este pie: sin esto,
+  // el resultado se borraba justo cuando hay que leerlo, que es lo unico que
+  // dice a quien le llego y a quien no.
+  var recadoLote = "";
+  function pintaAviso(d, faltan){
+    var pie = document.getElementById("pedido-pie");
+    var est = document.getElementById("pedido-est");
+    pie.textContent = "";
+    pie.appendChild(est);
+    var cuentas = d.gente.filter(function(u){
+      return u.asiste === 1 && (!u.plato || (u.acomp && !u.plato2));
+    }).length;
+    if(!cuentas){ pie.hidden = true; est.textContent = ""; return; }
+    pie.hidden = false;
+
+    // Cuantos caben hoy. Se toma la peor de las dos cuentas, igual que el
+    // worker, para no prometer lo que el va a rechazar.
+    var gastado = Math.max(d.correos.hoy, d.correos.dia);
+    var hueco = (d.correos.tope || 100) - gastado;
+    var lote = Math.min(cuentas, 20, hueco < 0 ? 0 : hueco);
+
+    if(lote <= 0){
+      est.textContent = recadoLote || ("No caben mas correos hoy: van " + gastado +
+        " de " + (d.correos.tope || 100) + ". " + cuentas + " sin avisar.");
+      return;
+    }
+
+    var b = boton("AVISAR A " + lote + (lote === 1 ? " QUE FALTA" : " QUE FALTAN"));
+    pie.appendChild(b);
+    est.textContent = recadoLote ||
+      (cuentas + (cuentas === 1 ? " cuenta sin elegir" : " cuentas sin elegir") +
+       (lote < cuentas ? ", y hoy caben " + lote : "") + ".");
+
+    // Dos toques, como el borrado. Esto manda correos de verdad a gente de
+    // verdad y no hay manera de recogerlos.
+    b.addEventListener("click", async function(){
+      if(!armadoLote){
+        armadoLote = setTimeout(function(){
+          armadoLote = null;
+          b.textContent = "AVISAR A " + lote + (lote === 1 ? " QUE FALTA" : " QUE FALTAN");
+          b.classList.remove("peligro");
+        }, 5000);
+        b.textContent = "¿SEGURO? SON " + lote + (lote === 1 ? " CORREO" : " CORREOS");
+        b.classList.add("peligro");
+        return;
+      }
+      clearTimeout(armadoLote); armadoLote = null;
+      b.disabled = true;
+      b.textContent = "MANDANDO...";
+      est.textContent = "Tarda un rato: van de uno en uno para no saturar.";
+      var x = await llama("ligasmenu", {});
+      if(!x.ok){
+        est.textContent = x.datos.error || "No se pudo.";
+        b.disabled = false;
+        b.textContent = "AVISAR A " + lote + (lote === 1 ? " QUE FALTA" : " QUE FALTAN");
+        b.classList.remove("peligro");
+        return;
+      }
+      var m = x.datos.mandados + (x.datos.mandados === 1 ? " correo mandado" : " correos mandados");
+      if(x.datos.fallaron && x.datos.fallaron.length){
+        m += ". No salio el de " + x.datos.fallaron.join(", ") + ".";
+      }
+      if(x.datos.quedan) m += " Quedan " + x.datos.quedan + " por avisar.";
+      recadoLote = m;
+      est.textContent = m;
+      carga();
+    });
   }
 
   async function carga(){

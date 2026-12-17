@@ -248,7 +248,44 @@ async function quienEs(request, env) {
 
 // ------------------------------------------------------------ el correo
 
-async function mandaLiga(env, correo, nombre, liga) {
+// El correo de "elige de comer". Es otro texto y no un parrafo mas pegado al
+// de siempre: quien lo recibe ya entro, ya confirmo y ya tiene sus cartas, asi
+// que contarle otra vez como caen los sobres entierra lo unico que se le pide.
+// El menu se arma desde PLATILLOS para que diga lo mismo que el formulario.
+function correoMenu(nombre, liga) {
+  const opciones = Object.values(PLATILLOS);
+  return {
+    subject: 'Falta que elijas de comer para el cumple de Rick',
+    text:
+      `Hola ${nombre}:\n\n` +
+      `Ya confirmaste que vienes, gracias. Falta una cosa: decir que vas a ` +
+      `comer, que en el salon necesitan el pedido con antelacion.\n\n` +
+      `Entra aqui y elige en el mismo formulario donde confirmaste:\n\n${liga}\n\n` +
+      `Las opciones son:\n` +
+      opciones.map((o) => `  - ${o}\n`).join('') +
+      `\nSi vienes acompañado, hay que elegir tambien por esa persona.\n\n` +
+      `Es la misma liga de siempre y te sirve las veces que quieras.\n`,
+    html: `
+      <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:480px">
+        <p>Hola ${escapaHtml(nombre)}:</p>
+        <p>Ya confirmaste que vienes, gracias. Falta una cosa: <b>decir que vas a
+           comer</b>, que en el salon necesitan el pedido con antelacion.</p>
+        <p><a href="${escapaHtml(liga)}"
+              style="display:inline-block;background:#111;color:#fff;padding:14px 22px;
+                     border-radius:4px;text-decoration:none;font-weight:600">
+           Elegir de comer</a></p>
+        <p style="font-size:14px">Las opciones son:</p>
+        <ul style="font-size:14px">${opciones.map((o) => `<li>${escapaHtml(o)}</li>`).join('')}</ul>
+        <p style="font-size:14px">Si vienes acompañado, hay que elegir tambien por
+           esa persona.</p>
+        <p style="color:#666;font-size:14px">Es la misma liga de siempre y te sirve
+           las veces que quieras.</p>
+      </div>
+    `,
+  };
+}
+
+async function mandaLiga(env, correo, nombre, liga, motivo) {
   // El kit cambia lo que se encuentra el invitado nada mas entrar, asi que el
   // correo solo lo menciona mientras este repartiendo. Si algun dia se quita,
   // el correo deja de prometerlo solo.
@@ -263,8 +300,22 @@ async function mandaLiga(env, correo, nombre, liga) {
     body: JSON.stringify({
       from: env.FROM_EMAIL,
       to: [correo],
-      subject: 'Tu sobre del cumple de Rick',
-      text:
+      ...(motivo === 'menu' ? correoMenu(nombre, liga) : correoSobre(nombre, liga, kitAhora)),
+    }),
+  });
+  if (!res.ok) {
+    console.error('Resend respondio', res.status, await res.text());
+    return false;
+  }
+  return true;
+}
+
+// El correo de siempre: el que recibe quien entra por primera vez o pide que
+// se la reenvien.
+function correoSobre(nombre, liga, kitAhora) {
+  return {
+    subject: 'Tu sobre del cumple de Rick',
+    text:
         `Hola ${nombre}:\n\n` +
         `Abre esta liga para entrar a tu coleccion.\n\n${liga}\n\n` +
         `Guarda este correo: la misma liga te sirve para entrar las veces que ` +
@@ -298,13 +349,7 @@ async function mandaLiga(env, correo, nombre, liga) {
           <p style="color:#999;font-size:13px">Si no pediste esto, puedes ignorarlo.</p>
         </div>
       `,
-    }),
-  });
-  if (!res.ok) {
-    console.error('Resend respondio', res.status, await res.text());
-    return false;
-  }
-  return true;
+  };
 }
 
 // -------------------------------------------------------------- las rutas
@@ -971,7 +1016,7 @@ async function adminGente(request, env) {
     ahora,
     // El menu viaja al panel para que los nombres salgan de un solo sitio.
     menu: PLATILLOS,
-    correos: { hoy: c.hoy || 0, dia: c.dia || 0, tope: 100 },
+    correos: { hoy: c.hoy || 0, dia: c.dia || 0, tope: TOPE_CORREOS },
     gente: filas.results.map((u) => ({
       id: u.id,
       nombre: u.nombre,
@@ -1019,6 +1064,87 @@ async function adminLiga(request, env) {
     return mal('Resend no lo acepto.', 502);
   }
   return json({ mandado: true });
+}
+
+// Reenvio en lote a quien confirmo y todavia no ha dicho de comer. Es lo mas
+// delicado del panel: manda correos de verdad a gente de verdad y no se puede
+// deshacer. De ahi las tres cautelas. La lista la arma el servidor con su
+// propia consulta y no se acepta la que mande el navegador, porque una lista
+// de destinatarios que llega de fuera es una lista que alguien puede cambiar.
+// El tope se comprueba antes de mandar el primero. Y va por lotes, para no
+// chocar con los limites del Worker ni con los de Resend.
+async function adminLigasMenu(request, env) {
+  const jefe = await quienAdmin(request, env);
+  if (!jefe) return mal('No existe esa ruta.', 404);
+
+  const faltanVars = ['RESEND_API_KEY', 'FROM_EMAIL'].filter((v) => !env[v]);
+  if (faltanVars.length) {
+    console.error('Faltan variables en el Worker: ' + faltanVars.join(', '));
+    return mal('No pudimos mandar los correos.', 500);
+  }
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const d = new Date(ahora);
+  const medianocheUTC = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+
+  // La misma condicion que pinta la chapa roja en el panel: viene, y le falta
+  // su platillo o el de quien le acompaña.
+  const pendientes = await db.prepare(
+    `SELECT id, correo, nombre FROM usuarios
+       WHERE asiste = 1 AND (platillo IS NULL OR (acomp > 0 AND platillo2 IS NULL))
+       ORDER BY id`
+  ).all();
+  const todos = pendientes.results || [];
+  if (!todos.length) return json({ mandados: 0, fallaron: [], quedan: 0 });
+
+  const gasto = await db.prepare(
+    `SELECT SUM(CASE WHEN creado >= ? THEN 1 ELSE 0 END) AS hoy,
+            SUM(CASE WHEN creado >= ? THEN 1 ELSE 0 END) AS dia
+       FROM ligas`
+  ).bind(medianocheUTC, ahora - 24 * 60 * 60 * 1000).first();
+
+  const lote = todos.slice(0, LOTE_LIGAS);
+  // Se toma la peor de las dos cuentas. No damos por hecho a que hora reinicia
+  // el proveedor, asi que la ventana de 24 horas vale de cota aunque el dia
+  // UTC acabe de empezar.
+  const gastado = Math.max((gasto && gasto.hoy) || 0, (gasto && gasto.dia) || 0);
+  // Si el lote no cabe entero no se manda ninguno. A medias quedaria sin saber
+  // quien lo recibio, y el proveedor empezaria a rechazar justo cuando mas
+  // falta que funcione.
+  if (gastado + lote.length > TOPE_CORREOS) {
+    return mal(
+      'No caben. Van ' + gastado + ' correos de ' + TOPE_CORREOS +
+        ' y el lote son ' + lote.length + '. Espera a que pase el dia.',
+      409
+    );
+  }
+
+  const fallaron = [];
+  let mandados = 0;
+  for (let i = 0; i < lote.length; i++) {
+    const u = lote[i];
+    const jeton = jetonNuevo();
+    const huella = await huellaDe(jeton);
+    const t0 = Date.now();
+    await db.prepare(
+      'INSERT INTO ligas (huella, correo, nombre, creado, expira) VALUES (?, ?, ?, ?, ?)'
+    ).bind(huella, u.correo, u.nombre, t0, t0 + DURA_LIGA).run();
+
+    const liga = `${new URL(request.url).origin}/cumple/?e=${jeton}`;
+    if (await mandaLiga(env, u.correo, u.nombre, liga, 'menu')) {
+      mandados++;
+    } else {
+      // La liga que no salio no se queda apuntada: contaria contra el tope
+      // sin que nadie la haya recibido.
+      await db.prepare('DELETE FROM ligas WHERE huella = ?').bind(huella).run();
+      fallaron.push(u.nombre);
+    }
+    // Resend admite dos por segundo. Sin esta pausa el lote se rechaza solo.
+    if (i < lote.length - 1) await new Promise((res) => setTimeout(res, 550));
+  }
+
+  return json({ mandados, fallaron, quedan: todos.length - mandados });
 }
 
 async function adminSobres(request, env) {
@@ -1070,6 +1196,17 @@ async function adminNombre(request, env) {
 // lo que se lee, y esta escrito igual en el formulario de la invitacion. La
 // prueba compara los dos sitios, porque si se separan el panel acabaria
 // sumando pedidos con un nombre que el invitado nunca vio.
+// El tope diario de Resend. Esta aqui y no suelto en dos sitios porque el
+// panel lo enseña y el envio en lote lo hace cumplir, y tienen que ser el
+// mismo numero.
+const TOPE_CORREOS = 100;
+
+// De cuantos en cuantos va el reenvio en lote. No es por prudencia vaga: un
+// Worker del plan libre admite 50 peticiones salientes por cada entrada, y
+// Resend acepta dos por segundo. Veinte envios caben de sobra en lo primero
+// y, con la pausa, no se pasan de lo segundo.
+const LOTE_LIGAS = 20;
+
 const PLATILLOS = {
   angus: 'Hamburguesa Angus con Papas $150',
   costilla: 'Sandwich de Costilla BBQ $140',
@@ -1228,6 +1365,7 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'admin/nombre' && post) return adminNombre(request, env);
   if (ruta === 'admin/cartas' && post) return adminCartas(request, env);
   if (ruta === 'admin/quitarcarta' && post) return adminQuitaCarta(request, env);
+  if (ruta === 'admin/ligasmenu'   && post) return adminLigasMenu(request, env);
   if (ruta === 'admin/borrar' && post) return adminBorrar(request, env);
 
   return mal('No existe esa ruta.', 404);
