@@ -90,8 +90,10 @@
   /* El dorado de las gold. Solo vive dentro de una carta gold: ahi sustituye
      a --hot y con eso se vuelve dorado todo lo que ya pintaba con ella. */
   --oro:#f0bf3f;
-  /* Los dos unicos colores de la invitacion, y solo en el historial de
-     trueques: verde si se hizo, rojo si no. El rojo es el mismo del panel. */
+  /* Los dos unicos colores de la invitacion, y los dos viven en
+     INTERCAMBIAR: en el historial (verde si se hizo, rojo si no) y en el
+     formulario, diciendo como estas con la carta elegida. El rojo es el
+     mismo del panel. */
   --bien:#6ee7a0; --mal:#e06c6c;
   --line:rgba(255,255,255,.26);
   --pix:'Press Start 2P','Courier New',monospace;
@@ -826,6 +828,13 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   background:#0b0b0b;border:1px solid var(--line);padding:9px 8px;border-radius:0}
 .tru-nueva label{display:block;font-size:6px;color:var(--dim);letter-spacing:.1em;
   line-height:2.2;margin-bottom:4px}
+/* La marca de color va debajo de su lista, no dentro. Un <option> no deja
+   pintar un trozo de su texto, y en el telefono la lista no la dibuja la
+   pagina sino el sistema, que del color pasa. Aqui si se ve en todas partes. */
+.tru-marca{font-family:var(--pix);font-size:6.5px;letter-spacing:.08em;
+  line-height:1.8;margin-top:5px}
+.tru-marca.es-bien{color:var(--bien)}
+.tru-marca.es-mal{color:var(--mal)}
 
 /* ---------------- la capa de compartir ---------------- */
 .capa{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);
@@ -2770,12 +2779,28 @@ function aplicaEstado(d){
         });
       }
 
-      function etiqueta(t, el){
+      function etiqueta(t, el, marca){
         var w = document.createElement("div");
         var l = document.createElement("label");
         l.textContent = t;
         w.appendChild(l); w.appendChild(el);
+        if(marca) w.appendChild(marca);
         return w;
+      }
+
+      // Verde y rojo, los dos de siempre. El color no cabe dentro de la lista
+      // (ver el CSS de .tru-marca), asi que la marca va debajo y habla de la
+      // opcion elegida. El rotulo sigue estando ademas en cada opcion, en
+      // texto, que es lo unico que se puede leer sin abrirla.
+      function creaMarca(){
+        var e = document.createElement("p");
+        e.className = "tru-marca";
+        return e;
+      }
+      function ponMarca(e, texto, bien){
+        e.textContent = texto;
+        e.classList.toggle("es-bien", !!bien);
+        e.classList.toggle("es-mal", !bien);
       }
 
       var hueco = document.createElement("div");
@@ -2824,15 +2849,37 @@ function aplicaEstado(d){
         buscables.forEach(function(n){
           var o = document.createElement("option");
           o.value = n;
+          // Cuantas tienes ya de esa, igual que en la lista de abajo: pedir una
+          // tercera copia de algo no es lo mismo que pedir la que te falta.
           o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold) +
-            (mias[n] ? "  \u2014 ya la tienes" : "  \u2014 te falta");
+            (mias[n] ? " x" + mias[n] + "  \u2014 ya la tienes" : "  \u2014 te falta");
+          // En el ordenador esto pinta la lista entera; en el telefono lo tira
+          // el sistema y se queda la marca de abajo. No estorba en ninguno.
+          o.style.color = mias[n] ? "var(--bien)" : "var(--mal)";
           selPide.appendChild(o);
         });
 
         var selQuien = document.createElement("select");
         var selDoy = document.createElement("select");
+        var marcaPide = creaMarca();
+        var marcaDoy = creaMarca();
         var pista = document.createElement("p");
         pista.className = "tru-vacio";
+
+        function refrescaMarcas(){
+          var n = selPide.value;
+          // Verde si ya la tienes, rojo si te falta.
+          if(n) ponMarca(marcaPide, mias[n] ? "YA LA TIENES x" + mias[n] : "TE FALTA", !!mias[n]);
+          var g = aQuien();
+          var d = selDoy.value;
+          // Y al reves con la que le das: verde si le falta, rojo si ya la tiene.
+          if(g && d){
+            var tieneLaSuya = !!suyasDe(g)[d];
+            ponMarca(marcaDoy, tieneLaSuya ? "YA LA TIENE" : "LE FALTA", !tieneLaSuya);
+          } else {
+            marcaDoy.textContent = "";
+          }
+        }
 
         function llenaQuien(){
           selQuien.textContent = "";
@@ -2866,6 +2913,7 @@ function aplicaEstado(d){
             o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold) + " x" + mias[n] +
               (suyas[n] ? "  \u2014 ya la tiene" : "  \u2014 le falta") +
               (mias[n] === 1 ? "  \u2014 TU UNICA" : "");
+            o.style.color = suyas[n] ? "var(--mal)" : "var(--bien)";
             selDoy.appendChild(o);
           });
           pista.textContent = !dables.length
@@ -2873,14 +2921,16 @@ function aplicaEstado(d){
             : (leFaltan.length ? "" : "Ojo: ya tiene todas las que puedes darle.");
         }
 
-        selPide.addEventListener("change", function(){ llenaQuien(); llenaDoy(); });
-        selQuien.addEventListener("change", llenaDoy);
+        selPide.addEventListener("change", function(){ llenaQuien(); llenaDoy(); refrescaMarcas(); });
+        selQuien.addEventListener("change", function(){ llenaDoy(); refrescaMarcas(); });
+        selDoy.addEventListener("change", refrescaMarcas);
         llenaQuien();
         llenaDoy();
+        refrescaMarcas();
 
-        caja.appendChild(etiqueta("QUE BUSCAS", selPide));
+        caja.appendChild(etiqueta("QUE BUSCAS", selPide, marcaPide));
         caja.appendChild(etiqueta("A QUIEN", selQuien));
-        caja.appendChild(etiqueta("LE DAS", selDoy));
+        caja.appendChild(etiqueta("LE DAS", selDoy, marcaDoy));
         caja.appendChild(pista);
 
         var mandar = document.createElement("button");

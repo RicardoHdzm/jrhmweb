@@ -2105,6 +2105,25 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(!/boton2\("(ACEPTAR|NO|CANCELAR)", function\(\)\{ responde\(/.test(pagina),
     "ningun boton del historial llama a responde() sin preguntar");
 
+  // Verde y rojo en el formulario, los dos de siempre. Van en una marca
+  // debajo de cada lista y no dentro del <select>, porque un <option> no deja
+  // pintar un trozo de su texto y en el telefono la lista la dibuja el
+  // sistema, que del color pasa. El color de la opcion se pone ademas, que en
+  // el ordenador si se ve; si alguna vez solo queda eso, en el movil se queda
+  // todo gris y esto lo caza.
+  vale(pagina.includes(".tru-marca.es-bien{color:var(--bien)}") &&
+    pagina.includes(".tru-marca.es-mal{color:var(--mal)}"),
+    "la marca del formulario usa el verde y el rojo de siempre");
+  vale(pagina.includes('ponMarca(marcaPide, mias[n] ? "YA LA TIENES x" + mias[n] : "TE FALTA", !!mias[n])'),
+    "verde si ya la tienes, rojo si te falta");
+  vale(pagina.includes('ponMarca(marcaDoy, tieneLaSuya ? "YA LA TIENE" : "LE FALTA", !tieneLaSuya)'),
+    "y al reves con la que le das: rojo si ya la tiene, verde si le falta");
+  vale(pagina.includes('o.style.color = mias[n] ? "var(--bien)" : "var(--mal)";') &&
+    pagina.includes('o.style.color = suyas[n] ? "var(--mal)" : "var(--bien)";'),
+    "y las opciones tambien van de color donde el navegador lo pinta");
+  vale(pagina.includes('" x" + mias[n] + "  ') && pagina.includes("ya la tienes"),
+    "y QUE BUSCAS dice cuantas tienes ya de esa carta");
+
   // La misma lista contesta las dos preguntas: quien tiene la que buscas, y
   // si al que elegiste le falta la que le vas a dar.
   vale(pagina.includes("var suyas = suyasDe(g);") &&
