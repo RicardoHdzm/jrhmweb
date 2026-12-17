@@ -80,6 +80,15 @@ h1{font-size:11px;color:var(--hot);letter-spacing:.14em;line-height:2.2;text-ali
   padding:10px 0;display:grid;gap:7px}
 .buscador input{width:100%;font-size:8px;padding:12px 13px}
 .cuantos{font-size:6px;color:var(--dim2);letter-spacing:.1em;line-height:2}
+/* Las pestañas de respuesta. Van dentro del buscador porque hacen lo mismo
+   que el: recortar la lista. Una sola a la vez, que combinar "confirman" con
+   "no pueden" no significa nada. */
+.pestanas{display:flex;flex-wrap:wrap;gap:6px}
+.pestana{font-family:var(--pix);font-size:6px;letter-spacing:.08em;line-height:1;
+  padding:8px 9px;background:#0b0b0b;border:1px solid var(--line);color:var(--dim2);
+  cursor:pointer}
+.pestana:hover{background:#141414}
+.pestana.activa{color:#000;background:var(--hot);border-color:var(--hot)}
 
 ul{list-style:none;display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
 ul:empty{display:none}
@@ -118,6 +127,12 @@ li{background:#0b0b0b}
 .pedido-n{font-size:6.5px;color:var(--ink);letter-spacing:.06em;line-height:2.2;flex:1 1 auto}
 .pedido-c{font-size:9px;color:var(--hot);flex:0 0 auto}
 .pedido-f.pendiente .pedido-n,.pedido-f.pendiente .pedido-c{color:var(--mal)}
+/* Cada linea del pedido filtra la lista. Es la pregunta que viene sola al
+   leer un numero: "tres angus, ¿y quienes son?". El recuadro marca cual esta
+   puesta; va por fuera para no mover nada al encenderse. */
+.pedido-f{cursor:pointer}
+.pedido-f:hover{background:#161616}
+.pedido-f.activa{outline:1px solid var(--hot);outline-offset:2px}
 .pedido-pie{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding-top:7px;
   border-top:1px solid var(--line)}
 .pedido-est{font-size:6px;color:var(--dim2);letter-spacing:.06em;line-height:2.4;
@@ -197,6 +212,12 @@ a:hover{color:var(--hot)}
   <div class="buscador" id="buscador" hidden>
     <input id="filtro" type="search" placeholder="Buscar por nombre o correo"
            autocomplete="off" aria-label="Filtrar invitados">
+    <div class="pestanas" id="pestanas">
+      <button type="button" class="pestana activa" data-rsvp="">TODOS</button>
+      <button type="button" class="pestana" data-rsvp="si">CONFIRMAN</button>
+      <button type="button" class="pestana" data-rsvp="no">NO PUEDEN</button>
+      <button type="button" class="pestana" data-rsvp="sin">SIN RESPONDER</button>
+    </div>
     <p class="cuantos" id="cuantos"></p>
   </div>
 
@@ -278,16 +299,26 @@ a:hover{color:var(--hot)}
     return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   }
 
+  // Las tres cosas por las que se puede recortar la lista. Se combinan: se
+  // puede pedir "los que confirmaron, piden boneless y se llaman Luis".
+  var fRsvp = "";     // "", "si", "no", "sin"
+  var fPlato = null;  // una clave del menu, o "falta"
+
   function filtra(){
     var q = plano(filtro.value.trim());
     var vistos = 0, total = 0;
     [].forEach.call(lista.children, function(li){
       total++;
-      var cabe = !q || li.dataset.busca.indexOf(q) >= 0;
+      var cabe = (!q || li.dataset.busca.indexOf(q) >= 0) &&
+        (!fRsvp || li.dataset.asiste === fRsvp) &&
+        (!fPlato || (fPlato === "falta"
+          ? li.dataset.falta === "1"
+          : li.dataset.platos.split(" ").indexOf(fPlato) >= 0));
       li.hidden = !cabe;
       if(cabe) vistos++;
     });
-    cuantos.textContent = !q ? total + (total === 1 ? " invitado" : " invitados")
+    var hayFiltro = q || fRsvp || fPlato;
+    cuantos.textContent = !hayFiltro ? total + (total === 1 ? " invitado" : " invitados")
       : vistos === 0 ? "Nadie coincide con eso."
       : vistos + " de " + total;
   }
@@ -334,6 +365,13 @@ a:hover{color:var(--hot)}
     var li = document.createElement("li");
     // Por nombre y por correo: a veces lo que tienes a mano es la direccion.
     li.dataset.busca = plano(u.nombre + " " + u.correo);
+    // Lo que hace falta para filtrar, puesto en la fila: asi filtrar es mirar
+    // atributos y no volver a pedir nada ni rehacer la lista.
+    li.dataset.asiste = u.asiste === 1 ? "si" : u.asiste === 0 ? "no" : "sin";
+    // Los dos platillos, el suyo y el de su acompañante: quien filtra por
+    // boneless quiere ver tambien al que lo pidio para su +1.
+    li.dataset.platos = [u.plato || "", u.plato2 || ""].join(" ");
+    li.dataset.falta = (u.asiste === 1 && (!u.plato || (u.acomp && !u.plato2))) ? "1" : "";
 
     var cab = document.createElement("div");
     cab.className = "cab";
@@ -592,18 +630,31 @@ a:hover{color:var(--hot)}
         else faltan += u.acomp;
       }
     });
-    Object.keys(MENU).forEach(function(k){
+    // Cada linea recorta la lista a quien pidio eso. Tocar la que ya esta
+    // puesta la quita, igual que las pestañas.
+    function renglon(clave, texto, cuantos, clase){
       var f = document.createElement("div");
-      f.className = "pedido-f";
-      pon(f, "pedido-n", MENU[k]);
-      pon(f, "pedido-c", String(cuenta[k]));
+      f.className = "pedido-f" + (clase ? " " + clase : "") +
+        (fPlato === clave ? " activa" : "");
+      pon(f, "pedido-n", texto);
+      pon(f, "pedido-c", String(cuantos));
+      if(clave){
+        f.addEventListener("click", function(){
+          blip("tic");
+          fPlato = fPlato === clave ? null : clave;
+          pintaPedido(d);
+          filtra();
+        });
+      }
       caja.appendChild(f);
-    });
-    var f = document.createElement("div");
-    f.className = "pedido-f" + (faltan ? " pendiente" : "");
-    pon(f, "pedido-n", faltan ? "Falta por elegir" : "Ya eligieron todos");
-    pon(f, "pedido-c", String(faltan));
-    caja.appendChild(f);
+      return f;
+    }
+    Object.keys(MENU).forEach(function(k){ renglon(k, MENU[k], cuenta[k]); });
+    // Sin nadie a quien reclamarle no hay a quien filtrar, asi que esa no se
+    // puede tocar.
+    renglon(faltan ? "falta" : null,
+      faltan ? "Falta por elegir" : "Ya eligieron todos",
+      faltan, faltan ? "pendiente" : "");
     document.getElementById("pedido").hidden = false;
     pintaAviso(d, faltan);
   }
@@ -724,6 +775,22 @@ a:hover{color:var(--hot)}
     // 37 de golpe.
     buscador.hidden = d.gente.length === 0;
     filtra();
+  }
+
+  // Una sola pestaña encendida. Volver a tocar la que ya esta puesta la
+  // apaga, que si no hay que ir a buscar "TODOS" para deshacer.
+  [].forEach.call(document.getElementById("pestanas").children, function(b){
+    b.addEventListener("click", function(){
+      blip("tic");
+      fRsvp = (b.dataset.rsvp && fRsvp === b.dataset.rsvp) ? "" : b.dataset.rsvp;
+      pintaPestanas();
+      filtra();
+    });
+  });
+  function pintaPestanas(){
+    [].forEach.call(document.getElementById("pestanas").children, function(b){
+      b.classList.toggle("activa", b.dataset.rsvp === fRsvp);
+    });
   }
 
   filtro.addEventListener("input", filtra);

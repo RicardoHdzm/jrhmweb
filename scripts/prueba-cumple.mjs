@@ -1105,6 +1105,57 @@ vale(panel.includes("var recadoLote"),
   vale(cuerpo.includes("u.asiste === 1 && (!u.plato || (u.acomp && !u.plato2))"),
     "cuenta cuentas y no personas, que es lo que se manda");
 }
+// --- recortar la lista del panel ---
+// Tres cosas que se combinan: lo escrito en el buscador, la respuesta y el
+// platillo. Combinarse es el punto; por separado ya se podia antes.
+{
+  const i = panel.indexOf("function filtra(){");
+  const cuerpo = i >= 0 ? panel.slice(i, panel.indexOf("\n  }", i)) : "";
+  vale(i > 0, "el panel recorta la lista");
+  vale(cuerpo.includes("li.dataset.busca.indexOf(q) >= 0") &&
+       cuerpo.includes("li.dataset.asiste === fRsvp") &&
+       cuerpo.includes("li.dataset.platos.split"),
+    "y mira a la vez lo escrito, la respuesta y el platillo");
+  // Y que van unidos por "&&" y no por "||": con un "||" el filtro deja de
+  // combinar y saca gente de mas, que es lo que no se ve revisando por
+  // encima. Se mira la forma de cada trozo, no se cuentan operadores.
+  vale(cuerpo.includes("var cabe = (!q || li.dataset.busca.indexOf(q) >= 0) &&"),
+    "lo escrito se suma a lo demas, no lo sustituye");
+  vale(cuerpo.includes("(!fRsvp || li.dataset.asiste === fRsvp) &&"),
+    "y la respuesta tambien");
+  vale(cuerpo.includes('fPlato === "falta"'),
+    "y los que faltan por elegir son otro recorte mas");
+}
+{
+  const i = panel.indexOf("li.dataset.busca = ");
+  const cuerpo = i >= 0 ? panel.slice(i, i + 700) : "";
+  vale(cuerpo.includes('li.dataset.asiste = u.asiste === 1 ? "si" : u.asiste === 0 ? "no" : "sin"'),
+    "cada fila lleva su respuesta encima");
+  // Quien pide boneless para su +1 tambien cuenta como boneless: si solo se
+  // mirara el primer platillo, al filtrar faltaria gente del pedido.
+  vale(cuerpo.includes('[u.plato || "", u.plato2 || ""]'),
+    "y los dos platillos, el suyo y el de su acompañante");
+  vale(cuerpo.includes("li.dataset.falta ="), "y si le falta elegir");
+}
+{
+  const i = panel.indexOf('<div class="pestanas"');
+  const trozo = i >= 0 ? panel.slice(i, panel.indexOf("</div>", i)) : "";
+  for (const v of ["", "si", "no", "sin"]) {
+    vale(trozo.includes('data-rsvp="' + v + '"'),
+      'hay pestaña para data-rsvp="' + v + '"');
+  }
+}
+vale(panel.includes('fRsvp = (b.dataset.rsvp && fRsvp === b.dataset.rsvp) ? "" : b.dataset.rsvp;'),
+  "tocar la pestaña que ya estaba puesta la apaga");
+vale(panel.includes("fPlato = fPlato === clave ? null : clave;"),
+  "y lo mismo la linea del pedido");
+{
+  const i = panel.indexOf("function renglon(");
+  const cuerpo = i >= 0 ? panel.slice(i, panel.indexOf("\n    }", i)) : "";
+  vale(i > 0 && cuerpo.includes("if(clave){"),
+    "la linea sin nadie detras no se puede tocar, que no habria a quien enseñar");
+}
+
 
 
 
