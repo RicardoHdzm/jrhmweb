@@ -363,25 +363,14 @@ vale((await sinSesion("rsvp", { asiste: true })).status === 401, "sin sesión no
 r = await sinSesion("asistentes");
 vale(r.status === 404, "la lista publica de quien viene ya no responde");
 
-vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
-// --- la tabla ---
+// El top 5 tambien se fue. La ruta tiene que estar cerrada de verdad y no
+// solo sin enlace: mientras conteste sigue dando nombres de invitados a
+// cualquiera con sesion.
 r = await sinSesion("tabla");
-vale(r.status === 401, "la tabla pide sesion: son nombres de invitados");
-r = await lia("tabla");
-vale(r.status === 200 && Array.isArray(r.datos.top), "con sesion si sale");
-vale(r.datos.top.length <= 5, "nunca manda mas de cinco nombres (mando " + r.datos.top.length + ")");
-// Lo que no sale es la lista entera: el servidor la usa para el puesto y la
-// tira. Si saliera, cualquier invitado tendria la lista de los demas.
-vale(r.datos.cuantos >= r.datos.top.length && !r.datos.lista && !r.datos.todos,
-  "y la lista completa se queda en el servidor");
-vale(typeof r.datos.yo.puesto === "number" && r.datos.yo.puesto >= 1,
-  "dice en que puesto vas aunque no estes entre los cinco");
-{
-  const d = r.datos.top.map((u) => u.distintas);
-  vale(d.every((n, i) => i === 0 || d[i - 1] >= n), "y van de mas cartas a menos");
-  vale(r.datos.top.every((u, i) => u.puesto === i + 1), "con su numero de puesto");
-}
+vale(r.status === 404, "la ruta del top 5 ya no existe");
+vale((await lia("tabla")).status === 404, "ni con sesion");
 
+vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
 // --- las gold no se cambian ---
 // Se siembra la situacion en vez de esperar a que salga sola: antes esto
 // dependia de que a Lia le tocara una repetida en la tanda, y las tandas en
@@ -438,36 +427,6 @@ vale(typeof r.datos.yo.puesto === "number" && r.datos.yo.puesto >= 1,
   sql(`DELETE FROM trueques WHERE ofrece = '028' OR pide = '029'`);
 }
 
-// --- la tabla, con gente de sobra para que el tope signifique algo ---
-{
-  sql(`DELETE FROM usuarios WHERE correo LIKE 'tope%@ejemplo.test'`);
-  for (let i = 1; i <= 7; i++) {
-    sql(`INSERT INTO usuarios (correo, nombre, alta, regalo, creado, visto)
-      VALUES ('tope${i}@ejemplo.test', 'Relleno ${i}', 1, 0, 1, 1)`);
-    const id = sql(`SELECT id FROM usuarios WHERE correo = 'tope${i}@ejemplo.test'`)[0].id;
-    // A cada uno una cantidad distinta de cartas distintas, de 7 a 1.
-    for (let c = 1; c <= 8 - i; c++) {
-      sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold)
-        VALUES (${id}, '0${c}0', 'sobre', ${1000 + i * 10 + c}, 0)`);
-    }
-  }
-  const r2 = await lia("tabla");
-  vale(r2.datos.top.length === 5,
-    "con nueve jugadores con cartas la tabla manda cinco y no mas (mando " +
-    r2.datos.top.length + ")");
-  const d = r2.datos.top.map((u) => u.distintas);
-  vale(d.every((n, i) => i === 0 || d[i - 1] >= n),
-    "ordenada de mas cartas a menos: " + d.join(" "));
-  vale(r2.datos.cuantos > 5, "y dice cuantos juegan en total (" + r2.datos.cuantos + ")");
-  // Nadie de fuera del top debe venir en la respuesta, ni de refilon.
-  const texto = JSON.stringify(r2.datos);
-  const colados = [1, 2, 3, 4, 5, 6, 7]
-    .map((i) => "Relleno " + i)
-    .filter((n) => texto.includes(n));
-  vale(colados.length <= 5,
-    "y no se cuela ningun nombre de fuera de los cinco (salieron " + colados.length + ")");
-  sql(`DELETE FROM usuarios WHERE correo LIKE 'tope%@ejemplo.test'`);
-}
 
 
 r = await lia("rsvp", { quitar: true });
@@ -1783,18 +1742,22 @@ vale(pagina.includes('id="pane-gold"') && pagina.includes('id="gold-rej"'),
 vale(pagina.includes('id="col-tab-gold"') && pagina.includes('data-pane="pane-gold"'),
   "con su pulsador para entrar");
 {
-  // Los tres paneles y sus tres pestañas, y que ninguno se quede suelto.
+  // Los dos paneles y sus dos pestañas, y que ninguno se quede suelto.
   const paneles = (pagina.match(/class="col-pane"/g) || []).length;
   const pulsa = (pagina.match(/class="col-tab[ "]/g) || []).length;
-  vale(paneles === 3 && pulsa === 3,
-    "son tres paneles y tres pestañas (" + paneles + " y " + pulsa + ")");
+  vale(paneles === 2 && pulsa === 2,
+    "son dos paneles y dos pestañas (" + paneles + " y " + pulsa + ")");
   vale(pagina.includes('abrePestana("pane-cartas");'),
     "y al abrir la coleccion se empieza por las cartas");
 }
-vale(pagina.includes('id="pane-tabla"') && pagina.includes("/api/cumple/tabla"),
-  "y la tabla tiene la suya");
-vale(pagina.includes("if(cual === \"pane-tabla\" && !tablaPedida){"),
-  "que se pide al entrar en ella y no antes");
+// El top 5 se quito entero: ruta, pestaña, pintor y estilos. Se comprueba
+// que no quede un cabo suelto, que es lo facil de olvidar al borrar algo que
+// tocaba cinco sitios.
+vale(!pagina.includes("pane-tabla") && !pagina.includes("tabla-lista") &&
+  !pagina.includes("/api/cumple/tabla") && !pagina.includes("tabla-f"),
+  "del top 5 no queda nada en la pagina");
+vale(!/\btabla\(/.test(fuente) && !fuente.includes("ruta === 'tabla'"),
+  "ni en el worker");
 vale(pagina.includes("return mias[n] - (misGolds[n] || 0) > 1;"),
   "el intercambio no ofrece como repetida lo que es gold");
 vale(pagina.includes('cual.classList.toggle("es-gold", !!gold);'),

@@ -510,14 +510,12 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    ser el que se pidio, pero el foco arranca en el otro. */
 .pregunta-bot{display:flex;gap:10px;flex-wrap:wrap}
 .pregunta-bot .btn{flex:1 1 auto}
-/* La tabla y las gold comparten pinta: dos bloques pequeños dentro de la
-   coleccion, cada uno con su titulillo. */
 /* La etiqueta de la carta recien abierta cuando salio brillante. */
 #cual.es-gold{color:var(--hot)}
 
-/* Las gold y la tabla iban en bloques apilados encima de la rejilla, y le
-   quitaban sitio a las 31, que es a lo que uno entra. Cada cosa en su
-   pestaña: la rejilla vuelve a tener la pantalla entera. */
+/* Las gold iban en un bloque encima de la rejilla y le quitaban sitio a las
+   31, que es a lo que uno entra. Cada cosa en su pestaña: la rejilla vuelve
+   a tener la pantalla entera. */
 .col-tabs{display:flex;gap:7px;flex-wrap:wrap}
 .col-tab{font-family:var(--pix);font-size:7px;letter-spacing:.1em;line-height:1;
   padding:9px 11px;background:#0b0b0b;border:1px solid var(--line);color:var(--dim);
@@ -529,16 +527,6 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 #col-tab-gold:hover{color:var(--oro)}
 #col-tab-gold.activa{color:#000;background:var(--oro);border-color:var(--oro)}
 .col-pane{display:grid;gap:14px}
-.tabla-f{display:flex;gap:9px;align-items:baseline;font-size:calc(2 * var(--u));
-  line-height:2.1;letter-spacing:.04em}
-.tabla-p{color:var(--dim2);flex:0 0 auto}
-.tabla-n{color:var(--ink);flex:1 1 auto;min-width:0;overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap}
-.tabla-c{color:var(--hot);flex:0 0 auto}
-/* El tuyo resaltado: con cinco nombres parecidos, encontrarte cuesta. */
-.tabla-f.yo .tabla-n,.tabla-f.yo .tabla-p{color:var(--hot)}
-.tabla-pie{font-size:calc(1.8 * var(--u));color:var(--dim2);line-height:2.2;margin:0}
-
 /* Las gold. La rejilla normal ya las cuenta como carta, asi que esto no es
    otra coleccion: es la vitrina de las que te salieron brillantes. */
 .gold-rej{display:flex;flex-wrap:wrap;gap:7px}
@@ -1034,8 +1022,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
               data-pane="pane-cartas">CARTAS</button>
       <button class="col-tab" type="button" role="tab" aria-selected="false"
               id="col-tab-gold" data-pane="pane-gold">GOLD</button>
-      <button class="col-tab" type="button" role="tab" aria-selected="false"
-              data-pane="pane-tabla">TOP 5</button>
     </div>
     <div class="col-pane" id="pane-cartas">
       <div class="col-rej" id="col-rej"></div>
@@ -1044,10 +1030,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     <div class="col-pane" id="pane-gold" hidden>
       <div class="gold-rej" id="gold-rej"></div>
       <p class="gold-vacio" id="gold-nota"></p>
-    </div>
-    <div class="col-pane" id="pane-tabla" hidden>
-      <div id="tabla-lista"></div>
-      <p class="tabla-pie" id="tabla-pie"></p>
     </div>
   </div>
 </div>
@@ -1743,7 +1725,6 @@ var pedirGato = null;
   var cuenta = document.getElementById("col-num");
   var cerrar = document.getElementById("col-cerrar");
   var pestanas = document.getElementById("col-tabs");
-  var tablaPedida = false;
 
   // Enseña un panel y apaga los otros. El aria-selected va a la par del
   // aspecto: con lector de pantalla esto son tres pestañas de verdad, no
@@ -1756,13 +1737,6 @@ var pedirGato = null;
       var panel = document.getElementById(b.dataset.pane);
       if(panel) panel.hidden = !suyo;
     });
-    // La tabla se pide la primera vez que se entra, no al abrir la
-    // coleccion: cambia cada vez que alguien abre un sobre y la mayoria de
-    // las veces nadie llega a mirarla.
-    if(cual === "pane-tabla" && !tablaPedida){
-      tablaPedida = true;
-      pintaTabla();
-    }
   }
 
   pestanas.addEventListener("click", function(e){
@@ -1811,52 +1785,10 @@ var pedirGato = null;
     });
   }
 
-  // La tabla se pide al abrir y no se guarda: cambia cada vez que alguien
-  // abre un sobre, y una copia vieja aqui dentro seria peor que no tenerla.
-  async function pintaTabla(){
-    var caja = document.getElementById("tabla-lista");
-    var pie = document.getElementById("tabla-pie");
-    caja.textContent = "";
-    pie.textContent = "Cargando...";
-    var d;
-    try{
-      var res = await fetch("/api/cumple/tabla");
-      if(!res.ok) throw new Error("no");
-      d = await res.json();
-    }catch(e){
-      pie.textContent = "No se pudo cargar la tabla.";
-      return;
-    }
-    if(!d.top.length){
-      pie.textContent = "Todavia no hay cartas de nadie.";
-      return;
-    }
-    d.top.forEach(function(u){
-      var f = document.createElement("div");
-      f.className = "tabla-f" + (u.yo ? " yo" : "");
-      // Los nombres los escribio su dueño: textContent, como en todas partes.
-      var p = document.createElement("span"); p.className = "tabla-p";
-      p.textContent = u.puesto + ".";
-      var n = document.createElement("span"); n.className = "tabla-n";
-      n.textContent = u.nombre;
-      var c = document.createElement("span"); c.className = "tabla-c";
-      c.textContent = u.distintas;
-      f.appendChild(p); f.appendChild(n); f.appendChild(c);
-      caja.appendChild(f);
-    });
-    // Tu puesto aunque no estes entre los cinco, que si no la tabla solo le
-    // sirve a cinco personas.
-    pie.textContent = d.yo.puesto > 5
-      ? "Vas en el puesto " + d.yo.puesto + " de " + d.cuantos + ", con " + d.yo.distintas + "."
-      : "Son " + d.cuantos + " jugando.";
-  }
-
   function pinta(){
     var tengo = SESION.coleccion || {};
     pintaGolds();
-    // Cada vez que se abre la coleccion se vuelve a empezar por las cartas y
-    // la tabla queda por pedir, para que no se enseñe una copia vieja.
-    tablaPedida = false;
+    // Cada vez que se abre la coleccion se empieza por las cartas.
     abrePestana("pane-cartas");
     rejilla.innerHTML = "";
     // De la mas comun a la mas rara, y por numero dentro de cada grupo, asi

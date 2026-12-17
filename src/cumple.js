@@ -820,42 +820,6 @@ async function gente(request, env) {
   });
 }
 
-// El top 5 por cartas distintas. Pide sesion a proposito: son nombres de
-// invitados, y eso es para quien esta jugando y no para cualquiera que
-// acierte la direccion.
-async function tabla(request, env) {
-  const usuario = await quienEs(request, env);
-  if (!usuario) return mal('Entra primero.', 401);
-
-  const { results } = await env.CUMPLE_DB.prepare(
-    `SELECT u.id, u.nombre,
-            COUNT(DISTINCT c.num) AS distintas,
-            COALESCE(MAX(c.obtenida), 0) AS ultima
-       FROM usuarios u LEFT JOIN cartas c ON c.usuario = u.id
-      GROUP BY u.id`
-  ).all();
-
-  // Mas distintas primero. A igualdad gana quien llego antes a ese numero,
-  // que es un desempate por meritos: por nombre seria alfabetico y por alta
-  // premiaria haberse registrado temprano.
-  results.sort((a, b) => b.distintas - a.distintas || a.ultima - b.ultima);
-  const mio = results.findIndex((u) => u.id === usuario.id);
-
-  return json({
-    // De aqui salen cinco nombres como mucho. La lista entera se queda en el
-    // servidor: hace falta para saber en que puesto vas, no para enseñarla.
-    top: results
-      .filter((u) => u.distintas > 0)
-      .slice(0, 5)
-      .map((u, i) => ({ puesto: i + 1, nombre: u.nombre, distintas: u.distintas, yo: u.id === usuario.id })),
-    yo: {
-      puesto: mio + 1,
-      distintas: mio >= 0 ? results[mio].distintas : 0,
-    },
-    cuantos: results.length,
-  });
-}
-
 async function creaTrueque(request, env) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
@@ -1452,7 +1416,6 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'sobre' && post) return abreSobre(request, env);
   if (ruta === 'rsvp' && post) return confirma(request, env);
   if (ruta === 'gente' && get) return gente(request, env);
-  if (ruta === 'tabla' && get) return tabla(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);
   if (ruta === 'responder' && post) return respondeTrueque(request, env);
