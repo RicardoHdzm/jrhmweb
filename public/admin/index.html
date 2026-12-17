@@ -29,6 +29,19 @@
 
 /* Misma piel que la invitacion. Press Start 2P dibuja las mayusculas
    acentuadas como minusculas, asi que en los rotulos no se usan acentos. */
+/* El atributo hidden es solo un display:none de la hoja del navegador, asi
+   que cualquier regla de autor con display le gana y el elemento se sigue
+   viendo. Ha mordido tres veces: .campo (los platillos salian hasta a quien
+   dijo que no podra venir), .escena (se pintaba entera detras de la pantalla
+   de entrada) y .cartas-lista en el panel (el boton de ocultar cambiaba de
+   texto y la lista seguia ahi). Se iba tapando clase por clase y cada clase
+   nueva volvia a caer, asi que se cierra de una vez aqui arriba. El
+   !important es lo que hace falta para ganarle a cualquier regla de clase,
+   presente o futura, y no hay nada en estas paginas que quiera estar
+   escondido y verse a la vez.
+   Ojo al probarlo: el.hidden devuelve lo que le pusiste, no lo que se pinta.
+   Hay que mirar el display de verdad. */
+[hidden]{display:none !important}
 :root{
   --bg:#060606;
   --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
@@ -113,7 +126,6 @@ li{background:#0b0b0b}
 /* Las acciones aparecen al tocar la fila: con 37 invitados, enseñarlas todas a
    la vez convierte la lista en un muro y deja de poder leerse. */
 .acciones{display:grid;gap:9px;padding:0 12px 12px;border-top:1px solid var(--line)}
-.acciones[hidden]{display:none}
 .linea{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:9px}
 .nota{font-size:6px;color:var(--dim2);letter-spacing:.1em;flex:0 0 auto;line-height:2.4}
 

@@ -50,6 +50,19 @@
    encendido y grises. Piel única a propósito.
    Press Start 2P dibuja las mayúsculas acentuadas como minúsculas, así que en
    los rótulos se evitan los acentos y donde hacen falta el texto va en caja baja. */
+/* El atributo hidden es solo un display:none de la hoja del navegador, asi
+   que cualquier regla de autor con display le gana y el elemento se sigue
+   viendo. Ha mordido tres veces: .campo (los platillos salian hasta a quien
+   dijo que no podra venir), .escena (se pintaba entera detras de la pantalla
+   de entrada) y .cartas-lista en el panel (el boton de ocultar cambiaba de
+   texto y la lista seguia ahi). Se iba tapando clase por clase y cada clase
+   nueva volvia a caer, asi que se cierra de una vez aqui arriba. El
+   !important es lo que hace falta para ganarle a cualquier regla de clase,
+   presente o futura, y no hay nada en estas paginas que quiera estar
+   escondido y verse a la vez.
+   Ojo al probarlo: el.hidden devuelve lo que le pusiste, no lo que se pinta.
+   Hay que mirar el display de verdad. */
+[hidden]{display:none !important}
 :root{
   --bg:#060606;
   --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
@@ -86,11 +99,6 @@ p{margin:0}
   padding-top:calc(44px + env(safe-area-inset-top));
   padding-bottom:28px;
   grid-template-rows:1fr auto;perspective:1100px;position:relative}
-/* Lo mismo que .campo, y este llevaba aqui desde el principio: la escena
-   nace con hidden y se seguia pintando entera detras de la pantalla de
-   entrada, sobre y botones incluidos. Se notaba en que la entrada tenia
-   scroll sin hacer falta: 803 de alto contra una ventana de 768. */
-.escena[hidden]{display:none}
 .defs{position:absolute;width:0;height:0;overflow:hidden}
 .ruido{position:fixed;inset:0;pointer-events:none;z-index:40;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
@@ -323,17 +331,7 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .dorso h2{margin:0;font-size:calc(2.4 * var(--u));color:var(--hot);letter-spacing:.12em;line-height:2;
   border-bottom:1px solid var(--line);padding-bottom:9px;flex:0 0 auto}
 .form{flex:1 1 auto;display:grid;align-content:center;gap:13px;padding:6px 0}
-/* .form, .reto y .hecho definen display, así que [hidden] hay que apagarlo a
-   mano: la regla de autor le gana a la del navegador. */
-.form[hidden],.reto[hidden],.hecho[hidden]{display:none}
 .campo{display:grid;gap:6px;min-width:0}
-/* Y .campo igual, que se me paso al poner los platillos: los dos campos de
-   comida se enseñaban siempre, hasta a quien acababa de decir que no podra
-   venir. El guion si les ponia el hidden, pero el atributo solo vale
-   display:none de la hoja del navegador y esta regla de aqui arriba le gana.
-   No se ve probando con el.hidden, que devuelve lo que le pusiste y no lo
-   que se pinta: hay que mirar el display de verdad. */
-.campo[hidden]{display:none}
 .campo label{font-size:calc(1.9 * var(--u));color:var(--dim);letter-spacing:.12em}
 .campo input,.campo select{width:100%;background:#000;border:1px solid var(--line);
   color:var(--ink);font-family:var(--pix);font-size:calc(2.3 * var(--u));
@@ -418,7 +416,6 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
   padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
           max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
   -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-.col[hidden]{display:none}
 .col-in{max-width:760px;margin:0 auto;display:grid;gap:14px}
 .col-cab{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .col-tit{font-size:9px;color:var(--hot);letter-spacing:.16em;line-height:2}
@@ -427,9 +424,11 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 /* El cuadro que pregunta antes de cerrar la sesion. Es el unico .col que no
    llena la pantalla: una pregunta de dos lineas colgada del borde de arriba
    se lee como un aviso que ya paso, no como algo que espera respuesta. */
-/* El :not([hidden]) no es adorno: .col[hidden] y .col.pregunta pesan lo mismo
-   (una clase y un atributo contra dos clases), asi que sin el ganaba esta por
-   ir despues y el cuadro se pintaba encima del juego sin que nadie lo abriera. */
+/* El :not([hidden]) ya no hace falta desde que hay regla global, pero se
+   queda: cuesta nada y cuenta por que esta ahi. Antes de la global, .col[hidden]
+   y .col.pregunta pesaban lo mismo (una clase y un atributo contra dos clases)
+   y sin el ganaba esta por ir despues, con lo que el cuadro se pintaba encima
+   del juego sin que nadie lo abriera. */
 .col.pregunta:not([hidden]){display:grid;place-items:center}
 .col-in.caja{max-width:420px;border:1px solid var(--line);background:#0b0b0b;
   padding:20px;gap:16px}
@@ -492,7 +491,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),
     linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
   background-size:38px 38px}
-.entra[hidden]{display:none}
 .entra-in{width:min(100%,360px);display:grid;gap:18px}
 /* El rotulo del juego. El corte va tras el nombre porque "trading card game"
    es un termino de tres palabras que se lee entero; partirlo dejaba "Rickstar
@@ -526,8 +524,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .entra-cuando span{white-space:nowrap}
 .entra-cuando i{color:var(--dim2);font-style:normal;padding:0 1px}
 .entra-form{display:grid;gap:12px}
-/* Define display, asi que [hidden] hay que apagarlo a mano (ver linea 219). */
-.entra-form[hidden]{display:none}
 .entra-pie{font-size:6.5px;color:var(--dim2);line-height:2.2;text-align:center}
 .entra .campo label{font-size:6.5px}
 .entra .campo input{font-size:9px;padding:11px 10px}
@@ -537,7 +533,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   gap:8px;padding:9px max(12px,env(safe-area-inset-right)) 9px max(12px,env(safe-area-inset-left));
   padding-top:max(9px,env(safe-area-inset-top));
   background:linear-gradient(#060606 65%,transparent);pointer-events:none}
-.barra[hidden]{display:none}
 .barra > *{pointer-events:auto}
 /* A la izquierda, como rotulo de la pantalla. Es lo unico que no cambia
    nunca, asi que es lo que puede ocupar sitio fijo; el margen automatico
@@ -633,7 +628,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .capa{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);
   display:grid;place-items:center;padding:18px;overflow:auto;
   -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-.capa[hidden]{display:none}
 .capa-caja{display:grid;justify-items:center;gap:14px;max-width:340px;width:100%}
 .capa img{display:block;width:100%;height:auto;border:2px solid var(--hot);
   box-shadow:0 0 34px rgba(255,255,255,.18)}
@@ -844,6 +838,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
                 <option value="">Elige...</option>
                 <option value="angus">Hamburguesa Angus con Papas $150</option>
                 <option value="costilla">Sandwich de Costilla BBQ $140</option>
+                <option value="costilla">Boneless BBQ/Buffalo $140</option>
                 <option value="nada">Sin Platillo</option>
               </select>
             </div>
@@ -853,6 +848,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
                 <option value="">Elige...</option>
                 <option value="angus">Hamburguesa Angus con Papas $150</option>
                 <option value="costilla">Sandwich de Costilla BBQ $140</option>
+                <option value="costilla">Boneless BBQ/Buffalo $140</option>
                 <option value="nada">Sin Platillo</option>
               </select>
             </div>
