@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   visto   INTEGER,
   -- La confirmacion de asistencia vive en la cuenta: NULL es sin responder,
   -- 1 viene, 0 no puede. Asi no se confirma una vez por visita y se puede
-  -- deshacer. Es tambien de donde sale /asistentes.
+  -- deshacer. Es de donde salen el pedido y las cuentas del panel.
   asiste  INTEGER,
   acomp   INTEGER NOT NULL DEFAULT 0,
   -- Lo que va a comer, y lo que come su +1. Se guarda la clave del menu

@@ -658,7 +658,7 @@ async function confirma(request, env) {
   const db = env.CUMPLE_DB;
   const ahora = Date.now();
 
-  // Desconfirmar: vuelve a dejarlo sin responder y lo saca de /asistentes.
+  // Desconfirmar: vuelve a dejarlo sin responder.
   if (cuerpo.quitar === true) {
     // Se va tambien el pedido: si vuelve a confirmar puede querer otra cosa,
     // y dejarlo puesto haria que el panel contara un plato de alguien que
@@ -691,7 +691,7 @@ async function confirma(request, env) {
   const nombre = limpiaNombre(cuerpo.nombre) || usuario.nombre;
   if (nombre.length < 2) return mal('Pon tu nombre, aunque sea el apodo.');
 
-  // El nombre de la cuenta es el que se ve en /asistentes y en los trueques:
+  // El nombre de la cuenta es el que se ve en los trueques y en el panel:
   // uno solo por persona, para que no haya dos versiones del mismo invitado.
   await db.prepare(
     'UPDATE usuarios SET asiste = ?, acomp = ?, platillo = ?, platillo2 = ?, rsvp_en = ?, nombre = ? WHERE id = ?'
@@ -702,54 +702,6 @@ async function confirma(request, env) {
   return json({
     rsvp: { asiste: asiste === 1, acomp, plato: plato || null, plato2: plato2 || null },
     nombre,
-  });
-}
-
-// La lista de quien viene. No pide sesion, igual que la invitacion: quien
-// tiene la liga, la ve. Salen nombres y nada mas — ni correos, ni cuando
-// confirmo, ni quien dijo que no.
-async function asistentes(request, env) {
-  // Cuantos sobres lleva abiertos cada quien. Va de subconsulta y no de JOIN
-  // con GROUP BY porque el orden de cada lista es el que manda en como se
-  // pinta, y agrupar lo revuelve. Sale en las tres: abrir sobres no depende de
-  // haber confirmado, asi que quien dijo que no y quien no ha contestado
-  // tambien estan jugando.
-  const SOBRES = '(SELECT COUNT(*) FROM sobres s WHERE s.usuario = u.id) AS sobres';
-
-  const { results } = await env.CUMPLE_DB.prepare(
-    `SELECT u.nombre, u.acomp, ${SOBRES} FROM usuarios u
-      WHERE u.asiste = 1
-      ORDER BY u.rsvp_en`
-  ).all();
-
-  // Los que avisaron que no, por orden de aviso.
-  const noPueden = await env.CUMPLE_DB.prepare(
-    `SELECT u.nombre, ${SOBRES} FROM usuarios u WHERE u.asiste = 0 ORDER BY u.rsvp_en`
-  ).all();
-
-  // Y los que no han dicho nada, por orden de alta.
-  const pendientes = await env.CUMPLE_DB.prepare(
-    `SELECT u.nombre, ${SOBRES} FROM usuarios u WHERE u.asiste IS NULL ORDER BY u.alta`
-  ).all();
-
-  // Cuantos sobres se han abierto entre todos. Un renglon por sobre.
-  const sobres = await env.CUMPLE_DB.prepare(
-    'SELECT COUNT(*) AS n FROM sobres'
-  ).first();
-
-  // Sigue sin salir de aqui el correo de nadie, ni cuando respondio cada
-  // quien. Lo que sale: nombre, acompañantes y sobres abiertos. Los nombres
-  // los escribio su dueño, asi que en la pagina van con textContent.
-  return json({
-    asistentes: results,
-    noPueden: noPueden.results,
-    pendientes: pendientes.results,
-    personas: results.reduce((t, u) => t + 1 + (u.acomp || 0), 0),
-    // Los conteos siguen aparte de las listas: el marcador los pinta sin
-    // tener que contar nada.
-    noVan: noPueden.results.length,
-    sinResponder: pendientes.results.length,
-    sobres: sobres.n,
   });
 }
 
@@ -1397,7 +1349,6 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'yo' && get) return yo(request, env);
   if (ruta === 'sobre' && post) return abreSobre(request, env);
   if (ruta === 'rsvp' && post) return confirma(request, env);
-  if (ruta === 'asistentes' && get) return asistentes(request, env);
   if (ruta === 'gente' && get) return gente(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);

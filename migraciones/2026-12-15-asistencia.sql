@@ -2,7 +2,7 @@
 --
 -- Antes la confirmación salía por correo y no quedaba en ningún lado, así que
 -- se podía confirmar una vez por visita y nadie sabía el total. Ahora vive
--- aquí, se puede deshacer, y alimenta /asistentes.
+-- aquí, y se puede deshacer.
 --
 -- Se aplica una sola vez sobre una base que ya existe:
 --
