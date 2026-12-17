@@ -227,28 +227,33 @@ r = await uno("gente");
 vale(r.datos.gente.some((g) => g.nombre === "Beto"), "Ana ve a Beto en la lista");
 vale(!JSON.stringify(r.datos.gente).includes("@"), "la lista no enseña el correo de nadie");
 
-// Hace falta saber si lo que le vas a DAR le sirve (las repetidas solo dicen
-// que le puedes PEDIR), pero sin enseñar la coleccion de nadie: Rick lo pidio
-// asi. Lo unico que se manda es, de las cartas que YO tengo repetidas, cuales
-// tiene ya. De cualquier otra no se dice ni que si ni que no.
+// La lista SI dice ahora que cartas tiene cada uno, y es un cambio pedido, no
+// un descuido. Desde que no hace falta tener una carta repetida para darla,
+// la pantalla pregunta al reves: eliges la carta que buscas y sale quien la
+// tiene. Eso no se puede contestar sin saber quien tiene que.
 //
-// Aqui Ana solo repite la 031, y Beto no la tiene: no hay nada que contar. Su
-// 016 es justo lo que no se puede filtrar, porque Ana no la tiene repetida y
-// por tanto nunca va a ofrecersela.
+// Antes solo se mandaba, de las que YO repetia, cuales tenia ya el otro. Lo
+// que sigue sin salir de aqui es el correo de nadie.
 const beto = r.datos.gente.find((g) => g.nombre === "Beto");
-vale(beto.tiene === undefined, "la lista no manda la coleccion de nadie");
-vale(Array.isArray(beto.yaTiene) && beto.yaTiene.length === 0,
-  "de la 031, que es la repetida de Ana, Beto no tiene ninguna");
-vale(!JSON.stringify(r.datos.gente).includes("016"),
-  "y la 016 de Beto no se filtra por ningun lado");
+vale(beto.cartas && beto.cartas["016"] === 1, "la lista dice que Beto tiene la 016");
+vale(beto.cartas["031"] === undefined, "y que no tiene la 031");
+vale(beto.yaTiene === undefined && beto.repetidas === undefined,
+  "y ya no manda las listas viejas, que salian de la regla de las repetidas");
 
 r = await uno("trueque", { para: idDos, ofrece: "031", pide: "016" });
 vale(r.status === 200, "Ana propone una repetida por la que le falta");
 const oferta = r.datos.id;
 vale((await uno("trueque", { para: idDos, ofrece: "016", pide: "031" })).status === 400,
   "no puede ofrecer una carta que no tiene");
+// Y esto, que antes era el 400 de "solo puedes ofrecer una repetida", ahora
+// vale: Rick quito esa regla. Tiene precio y es el que se acepto, que puedes
+// dar tu unica copia y quedarte en 30 de 31. La pantalla lo marca, el
+// servidor lo deja.
 r = await dos("trueque", { para: idUno, ofrece: "016", pide: "031" });
-vale(r.status === 400 && r.datos.error.includes("repetida"), "ni ofrecer su única copia");
+vale(r.status === 200, "ofrecer tu unica copia ya vale: la regla de las repetidas se quito");
+// Se cancela para que no estorbe a lo que viene: depende de las mismas dos
+// copias que la oferta de Ana.
+if (r.status === 200) await dos("responder", { id: r.datos.id, acepta: false });
 
 const tres = await entra("tres@ejemplo.test", "Caro", 0);
 vale((await tres("responder", { id: oferta, acepta: true })).status === 403,
@@ -263,12 +268,11 @@ vale(cDos["016"] === undefined && cDos["031"] === 1, "Beto queda con la 031 y si
 vale((await dos("responder", { id: oferta, acepta: true })).status === 409,
   "la misma oferta no se acepta dos veces");
 
-// Ahora Beto si tiene la 031, y Ana sigue repitiendola: eso si se cuenta, que
-// es justo lo que evita ofrecer algo inutil.
+// Y la lista se entera del cambio: las cartas se movieron de verdad.
 r = await uno("gente");
 const beto2 = r.datos.gente.find((g) => g.nombre === "Beto");
-vale(beto2.yaTiene.includes("031"), "tras el cambio, avisa de que Beto ya tiene la 031");
-vale(beto2.tiene === undefined, "y sigue sin mandar su coleccion");
+vale(beto2.cartas["031"] === 1, "tras el cambio, la lista dice que Beto ya tiene la 031");
+vale(beto2.cartas["016"] === undefined, "y que ya no tiene la 016");
 
 console.log("\n--- sobres regalados ---");
 // Esto nacio de un fallo en produccion que dejo a un invitado sin poder abrir
@@ -406,16 +410,25 @@ vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
   vale(t.status === 200, "con dos copias normales la oferta entra");
   if (t.status === 200) await lia("responder", { id: t.datos.id, acepta: false });
 
-  // Una de las dos pasa a gold: le quedan dos copias, pero solo una que pueda dar.
-  sql(`UPDATE cartas SET gold = 1 WHERE id =
-    (SELECT id FROM cartas WHERE usuario = ${yoId} AND num = '028' ORDER BY id LIMIT 1)`);
+  // Las dos pasan a gold y se queda sin ninguna normal que dar. Una dorada
+  // no cuenta como normal, y eso es lo que se comprueba aqui. Antes bastaba
+  // con dorar una, porque hacian falta dos copias; desde que basta con tener
+  // la carta, hay que dorar las dos para dejarla sin nada que ofrecer.
+  sql(`UPDATE cartas SET gold = 1 WHERE usuario = ${yoId} AND num = '028'`);
   t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
-  vale(t.status === 400, "con una de las dos en gold ya no se puede ofrecer");
-  // Con el nombre que lee el jugador, no con el interno: este mensaje se lo
-  // come alguien en la pantalla, asi que tiene que decir STRICKE.
+  vale(t.status === 400, "con las dos en gold ya no le queda normal que ofrecer");
+
+  // Y en modo dorada tampoco entra, porque la 029 de Max es normal. El aviso
+  // va con el nombre que lee el jugador, no con el interno: este mensaje se
+  // lo come alguien en la pantalla, asi que tiene que decir STRICKE.
+  t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029", gold: true });
+  vale(t.status === 400, "ni en modo dorada, que la del otro es normal");
   vale(/stricke/i.test(t.datos.error || ""), "y el aviso lo dice con su nombre");
 
-  // Y no se puede pedir lo que el otro solo tiene en gold.
+  // Y al reves: no se puede pedir en normal lo que el otro solo tiene en
+  // gold. Lia recupera sus dos normales para que el 400 venga de lo que tiene
+  // Max y no de lo que le falta a ella.
+  sql(`UPDATE cartas SET gold = 0 WHERE usuario = ${yoId} AND num = '028'`);
   sql(`UPDATE cartas SET gold = 1 WHERE usuario = ${otroId} AND num = '029'`);
   t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
   vale(t.status === 400, "ni pedir lo que el otro solo tiene en gold");
@@ -776,7 +789,8 @@ vale(muyLargos.length === 0,
 
 
 const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
-vale(/g\.yaTiene/.test(pagina) && /ya la tiene/.test(pagina) && /le falta/.test(pagina),
+vale(/modoGold \? g\.strickes : g\.cartas/.test(pagina) && /ya la tiene/.test(pagina) &&
+  /le falta/.test(pagina),
   "al elegir que ofrecer, la invitacion mira lo que el otro ya tiene");
 vale(!/g\.tiene\b/.test(pagina), "y no espera recibir la coleccion entera");
 
@@ -1964,8 +1978,8 @@ vale(!pagina.includes("pane-tabla") && !pagina.includes("tabla-lista") &&
   "del top 5 no queda nada en la pagina");
 vale(!/\btabla\(/.test(fuente) && !fuente.includes("ruta === 'tabla'"),
   "ni en el worker");
-vale(pagina.includes("return mias[n] >= minimo; });"),
-  "el intercambio pide el minimo de copias que toque segun la version");
+vale(pagina.includes("var puedoDar = Object.keys(mias);"),
+  "se puede ofrecer cualquier carta que tengas, este repetida o no");
 vale(pagina.includes('cual.classList.toggle("es-gold", !!gold);'),
   "y al abrir el sobre se canta que salio gold");
 // --- que no quede nada blanco dentro de una carta gold ---
@@ -2031,7 +2045,8 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "el rotulo de la carta abierta dice STRICKE, en singular");
   vale(/<li><b>Las STRICKES\.<\/b>/.test(pagina),
     "y las reglas explican que son, que antes no las mencionaban");
-  vale(fuente.includes("una STRICKE solo por otra STRICKE"),
+  vale(fuente.includes("'No tienes esa STRICKE.'") &&
+    fuente.includes("'Esa persona no tiene esa STRICKE.'"),
     "y el worker las llama igual cuando te niega el trueque");
 
   // Que no quede ni un GOLD donde lo pueda leer alguien. Los comentarios no
@@ -2076,17 +2091,23 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // Las listas de las dos versiones nunca estan vivas a la vez: el cuerpo se
   // redibuja entero al cambiar. Si se mantuvieran las dos, lo facil seria
   // acabar ofreciendo una dorada de una lista por una normal de la otra.
-  vale(pagina.includes("var suyasDe = function(g){ return (modoGold ? g.strickes : g.repetidas) || {}; };"),
+  vale(pagina.includes("var suyasDe = function(g){ return (modoGold ? g.strickes : g.cartas) || {}; };"),
     "y cada version mira su propia lista");
-  vale(pagina.includes("((modoGold ? g.yaTieneGold : g.yaTiene) || [])"),
+  // La misma lista contesta las dos preguntas: quien tiene la que buscas, y
+  // si al que elegiste le falta la que le vas a dar.
+  vale(pagina.includes("var suyas = suyasDe(g);") &&
+    pagina.includes("ya la tiene") && pagina.includes("le falta"),
     "incluido el aviso de si ya la tiene");
-  // De una normal hacen falta dos y de una dorada basta una: dar tu unica
-  // normal te deja un hueco en las 31, pero en un cambio de dorada por dorada
-  // das una y recibes otra.
-  vale(pagina.includes("var minimo = modoGold ? 1 : 2;"),
-    "de una normal hacen falta dos copias, de una STRICKE basta con una");
-  vale(fuente.includes("const minimo = gold ? 1 : 2;"),
-    "y el servidor pide lo mismo");
+  // La regla de las repetidas se quito a peticion de Rick: basta con tener la
+  // carta, en los dos lados. Eso deja dar tu unica copia y quedarte en 30 de
+  // 31, asi que lo unico que se interpone es el rotulo de la lista. Si alguna
+  // vez desaparece ese rotulo, esto salta.
+  vale(!pagina.includes("var minimo =") && !fuente.includes("const minimo ="),
+    "ya no hay minimo de copias por ningun lado");
+  vale(fuente.includes("if (mias.n < 1) return mal("),
+    "al servidor le basta con que la tengas");
+  vale(pagina.includes("mias[n] === 1") && pagina.includes("TU UNICA"),
+    "y la lista marca cual es tu unica copia antes de que la des");
 
   // Las estrellas suben cinco tambien aqui: sin esto el historial contaria un
   // cambio de dos doradas de seis como si fueran dos de una estrella.

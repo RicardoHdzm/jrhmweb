@@ -1129,8 +1129,9 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <li><b>Las cartas.</b> Cada sobre trae una de las 31, al azar.</li>
       <li><b>Las estrellas.</b> De una a cinco, y dicen lo dificil que es que
         salga. Una de cinco estrellas aparece una vez cada diecinueve sobres.</li>
-      <li><b>Las repetidas.</b> No sobran: se cambian con los demas invitados
-        desde INTERCAMBIAR.</li>
+      <li><b>Los cambios.</b> Cualquier carta tuya se cambia con los demas
+        invitados desde INTERCAMBIAR, una por una. No hace falta que la
+        tengas repetida, asi que mira bien antes de dar tu unica copia.</li>
       <li id="regla-kit" hidden><b>El kit.</b> A una semana del evento todos
         recibieron cinco sobres de golpe, y quien entra ahora arranca con
         ellos.</li>
@@ -1154,6 +1155,21 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     </div>
     <div id="tru-cuerpo"></div>
     <p class="estado" id="tru-estado" role="status"></p>
+  </div>
+</div>
+
+<!-- Aceptar un trueque mueve dos cartas al momento y no se deshace, y
+     rechazarlo cierra la oferta del otro. Las dos son decisiones de una
+     sola pulsacion sobre botones que estan pegados, asi que se preguntan.
+     El texto lo rellena el manejador con las cartas y el nombre de verdad. -->
+<div class="col pregunta" id="tru-seguro" hidden>
+  <div class="col-in caja" role="dialog" aria-modal="true" aria-labelledby="tru-seguro-tit">
+    <p class="col-tit" id="tru-seguro-tit"></p>
+    <p class="pregunta-txt" id="tru-seguro-txt"></p>
+    <div class="pregunta-bot">
+      <button class="btn" id="tru-no" type="button">VOLVER</button>
+      <button class="btn lleno" id="tru-si" type="button">SI</button>
+    </div>
   </div>
 </div>
 
@@ -2440,8 +2456,10 @@ function aplicaEstado(d){
 }
 
 /* ===== trueques =====
-   Siempre una carta por una. Solo se ofrecen repetidas: regalar la unica que
-   tienes es un accidente esperando a pasar, y el servidor tambien lo impide. */
+   Siempre una carta por una, y basta con tenerla. La regla de ofrecer solo
+   repetidas se quito a peticion de Rick: se puede dar la unica copia que
+   tienes y quedarte en 30 de 31. La lista lo marca con TU UNICA y se
+   pregunta antes de aceptar, pero nadie lo impide. */
 (function(){
   var boton = document.getElementById("ver-tru");
   var capa = document.getElementById("tru");
@@ -2587,6 +2605,37 @@ function aplicaEstado(d){
   }
 
 
+  // Preguntar antes de mover nada. La funcion que de verdad hace el cambio
+  // se guarda aqui y solo corre si el jugador dice que si; si dice que no,
+  // se tira y no queda nada pendiente.
+  var tSeg = document.getElementById("tru-seguro");
+  var tTit = document.getElementById("tru-seguro-tit");
+  var tTxt = document.getElementById("tru-seguro-txt");
+  var tSi = document.getElementById("tru-si");
+  var tNo = document.getElementById("tru-no");
+  var pendiente = null;
+
+  function pregunta(titulo, partes, queDice, alHacer){
+    pendiente = alHacer;
+    tTit.textContent = titulo;
+    tTxt.textContent = "";
+    tTxt.append.apply(tTxt, partes);
+    tSi.textContent = queDice;
+    tSeg.hidden = false;
+  }
+  if(tNo) tNo.addEventListener("click", function(){
+    blip("tic"); tSeg.hidden = true; pendiente = null;
+  });
+  if(tSi) tSi.addEventListener("click", function(){
+    var hacer = pendiente;
+    pendiente = null;
+    tSeg.hidden = true;
+    if(hacer) hacer();
+  });
+  addEventListener("keydown", function(ev){
+    if(ev.key === "Escape" && tSeg && !tSeg.hidden){ tSeg.hidden = true; pendiente = null; }
+  });
+
   async function responde(id, acepta){
     dilo("...");
     var r = await fetch("/api/cumple/responder", {
@@ -2632,8 +2681,22 @@ function aplicaEstado(d){
       rec.appendChild(fila(
         [fuerte(t.de_nombre), " te da ", cartaConEstrellas(t.ofrece, !!t.gold),
          " por tu ", cartaConEstrellas(t.pide, !!t.gold)],
-        [boton2("ACEPTAR", function(){ responde(t.id, true); }),
-         boton2("NO", function(){ responde(t.id, false); })]
+        [boton2("ACEPTAR", function(){
+           blip("sel");
+           pregunta("ACEPTAR EL CAMBIO",
+             ["Le das tu ", cartaConEstrellas(t.pide, !!t.gold), " a ",
+              fuerte(t.de_nombre), " y te quedas con su ",
+              cartaConEstrellas(t.ofrece, !!t.gold),
+              ". Las cartas cambian de mano al momento y no se puede deshacer."],
+             "ACEPTAR", function(){ responde(t.id, true); });
+         }),
+         boton2("NO", function(){
+           blip("tic");
+           pregunta("RECHAZAR",
+             ["Rechazas la oferta de ", fuerte(t.de_nombre), ". No pierdes nada y" +
+              " puede volver a proponertelo, pero la oferta se cierra."],
+             "RECHAZAR", function(){ responde(t.id, false); });
+         })]
       ));
     });
 
@@ -2652,7 +2715,7 @@ function aplicaEstado(d){
 
     // --- proponer una nueva ---
     // Va dentro de su propia funcion por una razon concreta: tiene dos salidas
-    // tempranas (no tienes repetidas; no hay nadie con algo que te falte) y
+    // tempranas (no tienes ninguna carta; nadie tiene ninguna) y
     // antes esos return salian de pinta() entera. Por eso el historial estaba
     // obligado a ir por delante, o se lo llevaban por delante. Rick lo quiere
     // detras, que es donde tiene sentido: proponer un trueque pesa mas que
@@ -2660,11 +2723,10 @@ function aplicaEstado(d){
     (function(){
       var nueva = sec("PROPONER");
 
-      // Las dos versiones no se mezclan: una normal se cambia por una normal y
-      // una STRICKE solo por otra STRICKE. En vez de mezclar las listas y luego
-      // explicar por que algo no vale, se elige primero que estas cambiando y
-      // la pantalla entera habla de eso. El servidor lo exige igual, con una
-      // sola bandera para las dos cartas.
+      // Las dos versiones no se mezclan: una normal por una normal y una
+      // STRICKE solo por otra STRICKE. Se elige primero y la pantalla entera
+      // habla de eso. El servidor lo exige igual, con una sola bandera para
+      // las dos cartas.
       var misGolds = SESION.golds || {};
       var modoGold = false;
 
@@ -2691,9 +2753,6 @@ function aplicaEstado(d){
         return w;
       }
 
-      // El cuerpo se redibuja entero al cambiar de version: son dos juegos de
-      // listas distintos y tenerlos vivos a la vez solo daria ocasiones de
-      // cruzarlos.
       var hueco = document.createElement("div");
       nueva.appendChild(hueco);
 
@@ -2702,93 +2761,100 @@ function aplicaEstado(d){
         if(selTipo) hueco.appendChild(etiqueta("QUE CAMBIAS", selTipo));
 
         var mias = modoGold ? misGolds : (SESION.coleccion || {});
-        // De una normal hacen falta dos: dar la unica que tienes te deja un
-        // hueco en las 31. De una STRICKE basta con una, que das una y recibes
-        // otra y no te quedas con menos.
-        var minimo = modoGold ? 1 : 2;
-        var puedoDar = Object.keys(mias).filter(function(n){ return mias[n] >= minimo; });
+        // Con tenerla basta: ya no hace falta que este repetida. Lo que si hace
+        // falta es avisar de cual es tu unica copia, y eso va mas abajo.
+        var puedoDar = Object.keys(mias);
         if(!puedoDar.length){
           vacio(hueco, modoGold ? "Cuando te salga una STRICKE, aqui la cambias."
-            : "Cuando te salga una repetida, aqui la cambias.");
+            : "Cuando tengas una carta, aqui la cambias.");
           return;
         }
 
-        var suyasDe = function(g){ return (modoGold ? g.strickes : g.repetidas) || {}; };
-        var conAlgo = lista.gente.filter(function(g){
-          // Solo tiene sentido pedirle a quien le sobra algo que a ti te falta.
-          return Object.keys(suyasDe(g)).some(function(n){ return !mias[n]; });
+        var suyasDe = function(g){ return (modoGold ? g.strickes : g.cartas) || {}; };
+
+        // Primero que buscas y despues quien la tiene, no al reves. Antes
+        // tocaba ir persona por persona mirando a ver quien tenia lo que te
+        // falta; ahora eliges la carta y la lista de nombres se hace sola.
+        var quienTiene = {};
+        lista.gente.forEach(function(g){
+          Object.keys(suyasDe(g)).forEach(function(n){
+            (quienTiene[n] = quienTiene[n] || []).push(g);
+          });
         });
-        if(!conAlgo.length){
-          vacio(hueco, modoGold ? "Nadie tiene todavia una STRICKE que a ti te falte."
-            : "Nadie tiene todavia una repetida que a ti te falte.");
+        var buscables = Object.keys(quienTiene);
+        if(!buscables.length){
+          vacio(hueco, modoGold ? "Nadie tiene todavia ninguna STRICKE."
+            : "Nadie tiene todavia ninguna carta.");
           return;
         }
+        // Las que te faltan primero, que es lo que casi siempre vas a buscar.
+        buscables.sort(function(a, b){
+          return (mias[a] ? 1 : 0) - (mias[b] ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0);
+        });
 
         var caja = document.createElement("div");
         caja.className = "tru-nueva";
 
-        var selQuien = document.createElement("select");
-        conAlgo.forEach(function(g){
+        var selPide = document.createElement("select");
+        buscables.forEach(function(n){
           var o = document.createElement("option");
-          o.value = g.id;
-          o.textContent = g.nombre;
-          selQuien.appendChild(o);
+          o.value = n;
+          o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold) +
+            (mias[n] ? "  \u2014 ya la tienes" : "  \u2014 te falta");
+          selPide.appendChild(o);
         });
 
-        var selPide = document.createElement("select");
+        var selQuien = document.createElement("select");
         var selDoy = document.createElement("select");
         var pista = document.createElement("p");
         pista.className = "tru-vacio";
 
-        function aQuien(){
-          return conAlgo.filter(function(x){ return String(x.id) === selQuien.value; })[0];
-        }
-
-        function llenaPide(){
-          selPide.textContent = "";
-          var g = aQuien();
-          if(!g) return;
-          Object.keys(suyasDe(g)).filter(function(n){ return !mias[n]; }).forEach(function(n){
+        function llenaQuien(){
+          selQuien.textContent = "";
+          (quienTiene[selPide.value] || []).forEach(function(g){
             var o = document.createElement("option");
-            o.value = n;
-            o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold);
-            selPide.appendChild(o);
+            o.value = g.id;
+            o.textContent = g.nombre;
+            selQuien.appendChild(o);
           });
         }
 
-        // Lo que le das depende de a quien se lo das, y antes no: salian todas
-        // tus repetidas en el mismo saco, sin decir cual le sirve. Se podia
-        // ofrecer una carta que el otro ya tenia, y lo unico que podia hacer el
-        // era rechazarla sin saber por que se la mandaste. Ahora van primero
-        // las que le faltan, y las demas lo dicen.
+        function aQuien(){
+          return lista.gente.filter(function(x){ return String(x.id) === selQuien.value; })[0];
+        }
+
         function llenaDoy(){
           selDoy.textContent = "";
           var g = aQuien();
           if(!g) return;
-          var suyas = {};
-          // Solo lo que yo podria darle, no su coleccion: de lo demas el
-          // servidor no dice nada.
-          ((modoGold ? g.yaTieneGold : g.yaTiene) || []).forEach(function(n){ suyas[n] = true; });
-          var leFaltan = puedoDar.filter(function(n){ return !suyas[n]; });
-          var yaTiene = puedoDar.filter(function(n){ return suyas[n]; });
+          var suyas = suyasDe(g);
+          // La que le pides no puede ser ademas la que le das.
+          var dables = puedoDar.filter(function(n){ return n !== selPide.value; });
+          var leFaltan = dables.filter(function(n){ return !suyas[n]; });
+          var yaTiene = dables.filter(function(n){ return suyas[n]; });
           leFaltan.concat(yaTiene).forEach(function(n){
             var o = document.createElement("option");
             o.value = n;
+            // El aviso de la unica copia no es decorativo: sin la regla de las
+            // repetidas, esto es lo unico que queda entre el jugador y quedarse
+            // en 30 de 31 sin haberlo querido.
             o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold) + " x" + mias[n] +
-              (suyas[n] ? "  \u2014 ya la tiene" : "  \u2014 le falta");
+              (suyas[n] ? "  \u2014 ya la tiene" : "  \u2014 le falta") +
+              (mias[n] === 1 ? "  \u2014 TU UNICA" : "");
             selDoy.appendChild(o);
           });
-          pista.textContent = leFaltan.length ? "" : (modoGold
-            ? "Ojo: ya tiene todas las STRICKES que puedes darle."
-            : "Ojo: ninguna de tus repetidas le falta. Puedes mandarselo igual, pero no le sirve de nada.");
+          pista.textContent = !dables.length
+            ? "No te queda otra carta que darle a cambio de esa."
+            : (leFaltan.length ? "" : "Ojo: ya tiene todas las que puedes darle.");
         }
 
-        selQuien.addEventListener("change", function(){ llenaPide(); llenaDoy(); });
-        llenaPide();
+        selPide.addEventListener("change", function(){ llenaQuien(); llenaDoy(); });
+        selQuien.addEventListener("change", llenaDoy);
+        llenaQuien();
         llenaDoy();
 
+        caja.appendChild(etiqueta("QUE BUSCAS", selPide));
         caja.appendChild(etiqueta("A QUIEN", selQuien));
-        caja.appendChild(etiqueta("LE PIDES", selPide));
         caja.appendChild(etiqueta("LE DAS", selDoy));
         caja.appendChild(pista);
 
@@ -2798,6 +2864,7 @@ function aplicaEstado(d){
         mandar.textContent = "PROPONER";
         mandar.addEventListener("click", async function(){
           if(!selPide.value) return;
+          if(!selDoy.value){ dilo("No tienes otra carta que darle a cambio."); return; }
           blip("sel");
           dilo("...");
           var r = await fetch("/api/cumple/trueque", {

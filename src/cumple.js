@@ -1,7 +1,7 @@
 // El juego de cartas de /cumple/.
 //
 // Cada invitado entra con su correo (liga magica, sin contraseña), abre un
-// sobre por ranura horaria y cambia repetidas con los demas. El esquema de la
+// sobre por ranura horaria y cambia cartas con los demas. El esquema de la
 // base esta en schema.sql; el catalogo de cartas, en public/cumple/cartas.json.
 //
 // Dos cosas viven aqui a proposito y no en el navegador:
@@ -368,7 +368,7 @@ function correoSobre(nombre, liga, kitAhora) {
           : '') +
         `Despues cae un sobre nuevo cada cuatro horas (2, 6 y 10, mañana y ` +
         `tarde) hasta el 24 de diciembre, y el 23, dia del evento, cada dos. ` +
-        `Son 31 cartas y las repetidas se cambian con los demas invitados.\n\n` +
+        `Son 31 cartas y se cambian con los demas invitados.\n\n` +
         `Si no pediste esto, puedes ignorarlo.\n`,
       html: `
         <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:480px">
@@ -386,8 +386,8 @@ function correoSobre(nombre, liga, kitAhora) {
             : ''}
           <p style="font-size:14px">Despues cae un sobre nuevo cada cuatro horas
              (2, 6 y 10, mañana y tarde) hasta el 24 de diciembre, y el 23, dia del
-             evento, cada dos. Son 31 cartas, y las repetidas se cambian con los
-             demas invitados.</p>
+             evento, cada dos. Son 31 cartas, y se cambian con los demas
+             invitados.</p>
           <p style="color:#999;font-size:13px">Si no pediste esto, puedes ignorarlo.</p>
         </div>
       `,
@@ -556,7 +556,7 @@ async function goldsDe(db, usuario) {
 // falta. Lo que NO toca es el nivel, que va por tiempo hasta el cumple.
 //
 // De aqui cuelga mas de lo que parece: la rejilla, el contador de la
-// cabecera, el de la coleccion y las repetidas que puedes ofrecer en un
+// cabecera, el de la coleccion y las cartas que puedes ofrecer en un
 // trueque. Las cuatro quedan de acuerdo porque todas salen de esta funcion.
 // La misma consulta del panel de admin NO lleva el filtro, y es a proposito:
 // desde ahi se borran cartas, y tambien las doradas.
@@ -891,33 +891,15 @@ async function gente(request, env) {
     .bind(usuario.id)
     .all();
 
-  // Lo unico que puedo ofrecer son mis repetidas, asi que es lo unico sobre lo
-  // que hace falta saber algo del otro. Se mira solo esa interseccion y no su
-  // coleccion entera: asi se puede decir si lo que le vas a dar le sirve sin
-  // enseñar a nadie que cartas tiene.
-  const { results: miasRepe } = await env.CUMPLE_DB.prepare(
-    `SELECT num FROM cartas WHERE usuario = ? AND gold = 0
-      GROUP BY num HAVING COUNT(*) > 1`
-  )
-    .bind(usuario.id)
-    .all();
-  const puedoDar = new Set(miasRepe.map((f) => f.num));
-
-  // Y mis STRICKES, que desde ahora tambien se cambian, pero solo entre
-  // ellas. Aqui no hay HAVING COUNT(*) > 1 y no es un olvido: con una basta,
-  // porque en un cambio de dorada por dorada das una y recibes otra y no te
-  // quedas con menos.
-  const { results: miasGold } = await env.CUMPLE_DB.prepare(
-    `SELECT num FROM cartas WHERE usuario = ? AND gold = 1 GROUP BY num`
-  )
-    .bind(usuario.id)
-    .all();
-  const puedoDarGold = new Set(miasGold.map((f) => f.num));
-
-  // Las copias y, aparte, cuantas de ellas son gold. Hacen falta las dos
-  // cuentas porque sirven a dos preguntas distintas: para lo que me puede
-  // dar cuentan solo las normales, pero para saber si ya tiene una carta
-  // cuenta tambien la gold, que tenerla es tenerla.
+  // Quien tiene que. Desde que no hace falta tener una carta repetida para
+  // darla, la pantalla pregunta al reves: eliges primero la carta que buscas y
+  // luego sale quien la tiene. Eso solo se puede contestar sabiendo que tiene
+  // cada uno.
+  //
+  // Y eso enseña mas de lo que se enseñaba antes, a sabiendas: hasta ahora
+  // esto solo decia si la carta que ibas a ofrecer le servia al otro, sin
+  // contar el resto de su coleccion. Con el flujo nuevo no hay forma de no
+  // contarla. Lo que sigue sin salir de aqui es el correo de nadie.
   const { results: suyas } = await env.CUMPLE_DB.prepare(
     `SELECT usuario, num, COUNT(*) AS copias, SUM(gold) AS golds
        FROM cartas WHERE usuario <> ?
@@ -926,21 +908,15 @@ async function gente(request, env) {
     .bind(usuario.id)
     .all();
 
-  const repes = {}, yaTienen = {}, suGold = {}, yaTienenGold = {};
+  // Las dos versiones van por separado y nunca sumadas: se cambian las dos,
+  // pero cada una solo con las de su clase, asi que mezclarlas aqui acabaria
+  // ofreciendo una dorada por una normal.
+  const suCarta = {}, suGold = {};
   for (const f of suyas) {
     const golds = f.golds || 0;
-    // Sus repetidas normales. Las doradas van por su lado y no sumadas aqui:
-    // se cambian, pero solo entre ellas, asi que no pueden salir en la misma
-    // lista o se acabaria ofreciendo una dorada por una normal.
     const normales = f.copias - golds;
-    if (normales > 1) (repes[f.usuario] ||= {})[f.num] = normales;
-    // De una STRICKE suya basta con que tenga una, por lo mismo de arriba.
+    if (normales > 0) (suCarta[f.usuario] ||= {})[f.num] = normales;
     if (golds > 0) (suGold[f.usuario] ||= {})[f.num] = golds;
-    if (puedoDarGold.has(f.num) && golds > 0) (yaTienenGold[f.usuario] ||= []).push(f.num);
-    // Y de lo que yo podria darle, que tiene ya. Nada mas sale de aqui: de una
-    // carta que yo no tengo repetida, el de enfrente no dice ni que si ni que
-    // no.
-    if (puedoDar.has(f.num)) (yaTienen[f.usuario] ||= []).push(f.num);
   }
 
   return json({
@@ -949,11 +925,8 @@ async function gente(request, env) {
       nombre: u.nombre,
       copias: u.copias,
       distintas: u.distintas,
-      repetidas: repes[u.id] || {},
-      yaTiene: yaTienen[u.id] || [],
-      // Las dos mismas preguntas, pero de doradas.
+      cartas: suCarta[u.id] || {},
       strickes: suGold[u.id] || {},
-      yaTieneGold: yaTienenGold[u.id] || [],
     })),
   });
 }
@@ -986,27 +959,24 @@ async function creaTrueque(request, env) {
   const otro = await db.prepare('SELECT id, nombre FROM usuarios WHERE id = ?').bind(para).first();
   if (!otro) return mal('Ese invitado no existe.');
 
-  // Cuantas hacen falta para poder darla, y no es el mismo numero en los dos
-  // casos.
+  // Basta con tenerla. Ya no hace falta que este repetida, ni de este lado ni
+  // del otro.
   //
-  // De una carta normal hay que tener dos: regalar la unica que tienes te
-  // deja un hueco en las 31, y eso es un accidente esperando a pasar.
+  // Eso tiene precio y queda dicho aqui: se puede dar la unica copia que
+  // tienes y quedarte en 30 de 31. La regla de las repetidas existia justo
+  // para que eso no pasara por accidente. Es una decision de Rick, tomada
+  // sabiendolo. La pantalla marca cual es tu unica copia, pero solo avisa:
+  // quien decide es esto, y esto deja hacerlo.
   //
-  // De una STRICKE basta con una, y no es una excepcion por comodidad: un
-  // cambio de dorada por dorada no te deja con menos doradas, das una y
-  // recibes otra. Pedir que ademas la tengas repetida seria pedir dos copias
-  // de una carta que sale una vez cada ciento cuarenta y siete sobres, y la
-  // funcion no la usaria nadie nunca.
-  const minimo = gold ? 1 : 2;
+  // Lo que no se ha tocado es la version: una STRICKE sigue cambiandose solo
+  // por otra STRICKE, y eso no se comprueba aqui, es que el trueque guarda
+  // una sola bandera para las dos cartas y uno mezclado no se puede escribir.
   const mias = await db.prepare(
     'SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND num = ? AND gold = ?'
   )
     .bind(usuario.id, ofrece, gold)
     .first();
-  if (mias.n < minimo) {
-    return mal(gold ? 'No tienes esa STRICKE.'
-      : 'Solo puedes ofrecer una repetida, y una STRICKE solo por otra STRICKE.');
-  }
+  if (mias.n < 1) return mal(gold ? 'No tienes esa STRICKE.' : 'No tienes esa carta.');
 
   // Y el otro tiene que tenerla en la misma version. El gold = ? es lo que
   // impide que una oferta se acepte aqui y reviente despues al ir a mover una
