@@ -662,6 +662,92 @@ async function yo(request, env) {
   });
 }
 
+// Fundir repetidas en una STRICKE. Once copias normales de la misma carta: te
+// quedas con la tuya y las otras diez se funden en una dorada.
+//
+// El numero sale de que el juego sigue despues del cumple. Con un sobre cada
+// cuatro horas nadie junta once de nada antes del 23 (el record de la fiesta,
+// con 53 jugadores, son cinco copias), y despues, a dos horas por sobre, se
+// llega en un par de semanas. Es una puerta que se abre sola cuando el juego
+// madura, no una que ya este abierta.
+//
+// Y da igual lo que diga la pagina: quien decide si tienes once es esto.
+const FORJA = 11;
+
+async function forja(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('No entendi la peticion.');
+  }
+  const num = String((cuerpo && cuerpo.num) || '');
+  if (!CARTAS.some((c) => c.num === num)) return mal('Esa carta no existe.');
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+
+  const { results } = await db.prepare(
+    'SELECT id FROM cartas WHERE usuario = ? AND num = ? AND gold = 0 ORDER BY id DESC'
+  )
+    .bind(usuario.id, num)
+    .all();
+  if (results.length < FORJA) {
+    return mal('Te faltan copias: hacen falta ' + FORJA + ' y tienes ' + results.length + '.', 409);
+  }
+  // Las mas nuevas. La primera que te toco se queda contigo.
+  const funde = results.slice(0, FORJA - 1).map((f) => f.id);
+
+  // Las dos sentencias van en un batch, que D1 corre como una transaccion, y
+  // el orden no es casual:
+  //
+  // 1. El INSERT va PRIMERO, con la condicion de las once encima. Mete una
+  //    fila con gold = 1, y esa no entra en el recuento de normales, asi que
+  //    el DELETE de despues sigue viendo las once.
+  // 2. El DELETE va por ids concretos, los que se leyeron arriba. Nada de
+  //    contar dentro de su WHERE: SQLite puede volver a evaluar esa cuenta
+  //    mientras borra, y entonces tras la primera fila ya no habria once y se
+  //    quedaria a medias, con copias perdidas y sin dorada.
+  //
+  // Al reves no funcionaria, y es la parte que importa: borrando antes
+  // quedaria una sola normal y el insert ya no encontraria las once.
+  //
+  // Dos peticiones a la vez no doblan nada: la transaccion las pone en fila y
+  // la segunda ya solo ve una normal, asi que su condicion falla y sus ids ya
+  // no existen. Por eso lo que decide si se forjo es lo que diga el batch, no
+  // el recuento de antes, que para entonces puede ser mentira.
+  const hecho = await db.batch([
+    db.prepare(
+      'INSERT INTO cartas (usuario, num, origen, obtenida, gold) ' +
+      "SELECT ?, ?, 'forja', ?, 1 " +
+      'WHERE (SELECT COUNT(*) FROM cartas WHERE usuario = ? AND num = ? AND gold = 0) >= ?'
+    )
+      .bind(usuario.id, num, ahora, usuario.id, num, FORJA),
+    db.prepare(
+      'DELETE FROM cartas WHERE usuario = ? AND gold = 0 AND id IN (' +
+      funde.map(() => '?').join(',') + ')'
+    )
+      .bind(usuario.id, ...funde),
+  ]);
+
+  if (!hecho[0].meta.changes) return mal('Te quedaste sin copias que fundir.', 409);
+
+  const coleccion = await coleccionDe(db, usuario.id);
+  const golds = await goldsDe(db, usuario.id);
+  return json({
+    num,
+    forjada: true,
+    coleccion,
+    golds,
+    distintas: Object.keys(coleccion).length,
+    total: CARTAS.length,
+  });
+}
+
+
 async function abreSobre(request, env) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
@@ -1446,6 +1532,7 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'salir' && post) return salir(request, env);
   if (ruta === 'yo' && get) return yo(request, env);
   if (ruta === 'sobre' && post) return abreSobre(request, env);
+  if (ruta === 'forja' && post) return forja(request, env);
   if (ruta === 'rsvp' && post) return confirma(request, env);
   if (ruta === 'gente' && get) return gente(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);

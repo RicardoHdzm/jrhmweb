@@ -558,6 +558,17 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 #col-tab-gold:hover{color:var(--oro)}
 #col-tab-gold.activa{color:#000;background:var(--oro);border-color:var(--oro)}
 .col-pane{display:grid;gap:14px}
+
+/* La forja va entre el reloj y el menu, y no dentro del menu, porque no es
+   una opcion mas: solo se puede con esta carta y solo ahora. El borde dorado
+   dice de que va sin tener que explicarlo. */
+.forja{display:grid;gap:8px;width:100%;margin-top:13px;padding:11px;
+  border:1px solid rgba(240,191,63,.45);background:#0b0b0b}
+.forja-txt{font-family:var(--pix);font-size:7px;line-height:1.7;
+  letter-spacing:.06em;color:var(--dim)}
+.forja-txt b{color:var(--oro)}
+#forja-btn{border-color:var(--oro);background:var(--oro);color:#000}
+#forja-btn:hover{background:#ffd76a}
 /* Aqui el brillo va QUIETO, no animado como en la carta grande. En la
    rejilla puede haber treinta y una miniaturas a la vez y animarlas todas en
    un movil no sale gratis; la carta grande es una sola y es el momento que
@@ -1057,6 +1068,13 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
          reloj. Van aqui arriba, con la cuenta de sobres, porque lo que dicen
          es cuando vuelves, y eso no se busca debajo del menu. -->
     <p class="proximo" id="proximo"></p>
+    <!-- La forja. Solo sale al abrir una carta desde CARTAS teniendo las once
+         copias normales, que es cuando se puede hacer algo con ella. El resto
+         del tiempo estorbaria debajo de la carta. -->
+    <div class="forja" id="forja" hidden>
+      <p class="forja-txt">Tienes <b id="forja-n">11</b> copias de esta carta.</p>
+      <button class="btn lleno" id="forja-btn" type="button">FORJAR STRICKE</button>
+    </div>
     <div class="botonera" id="botonera">
       <button class="btn" id="girar" type="button">ASISTENCIA</button>
       <!-- Guardada, no borrada: el lienzo que dibuja la imagen sigue entero mas
@@ -1119,6 +1137,8 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <li><b>Las STRICKES.</b> Una de cada ciento cuarenta y siete cartas sale
         dorada. Vale cinco estrellas mas que la normal y vive en su propia
         pestaña: no cuenta para las 31 y no se intercambia.</li>
+      <li><b>La forja.</b> Once copias de una misma carta se funden en una
+        STRICKE: te quedas con la tuya y las otras diez se doran.</li>
       <li><b>El final.</b> El 23, dia del evento, caen cada dos horas. El
         ultimo, a las 22:00.</li>
     </ol>
@@ -1134,6 +1154,20 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     </div>
     <div id="tru-cuerpo"></div>
     <p class="estado" id="tru-estado" role="status"></p>
+  </div>
+</div>
+
+<!-- Forjar no se deshace, asi que se pregunta. El texto lo rellena el
+     manejador con la carta y las copias de verdad: un aviso generico aqui
+     seria el tipo de cosa que la gente acepta sin leer. -->
+<div class="col pregunta" id="forja-seguro" hidden>
+  <div class="col-in caja" role="dialog" aria-modal="true" aria-labelledby="forja-tit">
+    <p class="col-tit" id="forja-tit">FORJAR STRICKE</p>
+    <p class="pregunta-txt" id="forja-aviso"></p>
+    <div class="pregunta-bot">
+      <button class="btn" id="forja-no" type="button">MEJOR NO</button>
+      <button class="btn lleno" id="forja-si" type="button">FORJAR</button>
+    </div>
   </div>
 </div>
 
@@ -1263,6 +1297,12 @@ function ponTitulo(el, nombre){
 // deColeccion cambia la esquina: recien salida del sobre interesa si es
 // NUEVA, pero una que abres de tu coleccion ya la tienes, y decirle NUEVA
 // seria mentira. Ahi lo util es cuantas llevas.
+// Las copias que pide la forja. El servidor tiene su propio FORJA y es el
+// que manda: este solo decide cuando se enseña el boton. Si los dos numeros
+// se separan, el boton saldria para no hacer nada, asi que la prueba los
+// compara.
+var FORJA = 11;
+
 function pintaCarta(a, copias, deColeccion, gold){
   CARTA = a;
   var img = document.getElementById("arte");
@@ -1274,6 +1314,17 @@ function pintaCarta(a, copias, deColeccion, gold){
   // que acaba de salir; desde la coleccion es que tienes alguna gold de esa
   // carta, que es lo unico que se puede saber ahi: la rejilla no mira copia
   // por copia. El rotulo sigue contando copias, el barrido no cuenta nada.
+  // La forja solo se ofrece desde CARTAS, sobre la normal y con las once.
+  // Desde STRICKES no: una dorada no se funde. Y al abrir un sobre tampoco,
+  // que ahi no estas mirando tu coleccion.
+  var fj = document.getElementById("forja");
+  if(fj){
+    var puedeForjar = !!deColeccion && !gold && copias >= FORJA;
+    fj.hidden = !puedeForjar;
+    var fjn = document.getElementById("forja-n");
+    if(puedeForjar && fjn) fjn.textContent = copias;
+  }
+
   var frente = document.getElementById("frente");
   if(frente) frente.classList.toggle("es-gold", !!gold);
 
@@ -1916,6 +1967,70 @@ var pedirGato = null;
 
   // Abrir una de la coleccion la deja igual que recien salida del sobre: la
   // misma cara, y con eso el boton de descargar ya sabe cual es.
+  // ---- la forja ----
+  // Vive aqui dentro porque al forjar hay que repintar las dos rejillas, y
+  // esas son de aqui. Quien decide si se puede es el servidor: la pagina
+  // solo lo pide y se cree lo que le conteste.
+  var fjBtn = document.getElementById("forja-btn");
+  var fjSeg = document.getElementById("forja-seguro");
+  var fjSi = document.getElementById("forja-si");
+  var fjNo = document.getElementById("forja-no");
+  var fjAviso = document.getElementById("forja-aviso");
+  var forjando = false;
+
+  if(fjBtn && fjSeg){
+    fjBtn.addEventListener("click", function(){
+      if(!CARTA) return;
+      blip("sel");
+      var tengo = (SESION.coleccion || {})[CARTA.num] || 0;
+      // Con la carta y los numeros de verdad, no un aviso generico.
+      fjAviso.textContent = "Se funden " + (FORJA - 1) + " de tus " + tengo +
+        " copias de " + enMayusculas(CARTA.nombre) + " en una STRICKE. Te quedas" +
+        " con una normal, asi que tu coleccion sigue igual. No se puede deshacer.";
+      fjSeg.hidden = false;
+    });
+    fjNo.addEventListener("click", function(){ blip("tic"); fjSeg.hidden = true; });
+    addEventListener("keydown", function(ev){
+      if(ev.key === "Escape" && !fjSeg.hidden) fjSeg.hidden = true;
+    });
+    fjSi.addEventListener("click", async function(){
+      // El cerrojo es por el doble toque: el servidor tampoco dobla nada, pero
+      // mejor no mandar dos peticiones que ver cual gana.
+      if(forjando || !CARTA) return;
+      forjando = true;
+      fjSi.disabled = true;
+      var num = CARTA.num;
+      try {
+        var r = await fetch("/api/cumple/forja", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ num: num })
+        });
+        var d = await r.json();
+        if(!r.ok){
+          blip("error");
+          fjAviso.textContent = d.error || "No se pudo forjar.";
+          return;
+        }
+        guardaSesion(d);
+        fjSeg.hidden = true;
+        blip("listo");
+        pinta();
+        pintaGolds();
+        pintaBarra();
+        // Y se enseña lo que acaba de salir, ya dorada. Esto ademas esconde el
+        // boton solo: pintaCarta no lo saca si la carta es gold.
+        pintaCarta(CARTA, (SESION.golds || {})[num] || 1, true, true);
+      } catch(e){
+        blip("error");
+        fjAviso.textContent = "No se pudo forjar. Revisa la conexion.";
+      } finally {
+        forjando = false;
+        fjSi.disabled = false;
+      }
+    });
+  }
+
   function abreDeColeccion(a, copias, oro){
     blip("moneda");
     capa.hidden = true;

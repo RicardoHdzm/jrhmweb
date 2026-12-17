@@ -446,6 +446,61 @@ vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
   sql(`DELETE FROM trueques WHERE ofrece = '028' OR pide = '029'`);
 }
 
+{
+  const yoId = sql(`SELECT id FROM usuarios WHERE correo = 'lia@ejemplo.test'`)[0].id;
+  sql(`DELETE FROM cartas WHERE usuario = ${yoId} AND num = '014'`);
+  const t = Date.now();
+
+  const diez = Array.from({ length: 10 }, () => `(${yoId}, '014', 'sobre', ${t}, 0)`).join(",");
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES ${diez}`);
+  let r = await lia("forja", { num: "014" });
+  vale(r.status === 409, "con diez copias todavia no se forja");
+
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold)
+       VALUES (${yoId}, '014', 'sobre', ${t}, 0)`);
+  r = await lia("forja", { num: "014" });
+  vale(r.status === 200, "con la once si");
+  vale(r.datos && r.datos.coleccion["014"] === 1,
+    "te queda una normal, asi que la coleccion no se encoge");
+  vale(r.datos && r.datos.golds["014"] === 1, "y sale una STRICKE nueva");
+
+  // Lo que hay en la base, que es lo unico que no puede mentir.
+  const quedan = sql(`SELECT gold, COUNT(*) AS n FROM cartas
+                      WHERE usuario = ${yoId} AND num = '014' GROUP BY gold`);
+  const normales = (quedan.find((f) => f.gold === 0) || { n: 0 }).n;
+  const doradas = (quedan.find((f) => f.gold === 1) || { n: 0 }).n;
+  vale(normales === 1 && doradas === 1,
+    `once copias quedaron en una normal y una dorada (${normales} + ${doradas})`);
+
+  r = await lia("forja", { num: "014" });
+  vale(r.status === 409, "y con lo que queda no se puede repetir");
+
+  vale((await lia("forja", { num: "999" })).status === 400, "una carta que no existe, no");
+  vale((await sinSesion("forja", { num: "014" })).status === 401, "y sin sesion tampoco");
+}
+
+{
+  // Cuatro forjas a la vez sobre las mismas once copias. Sin la transaccion
+  // esto daria dos doradas por once cartas, o peor, veinte copias borradas y
+  // una sola dorada. Es la prueba que justifica el orden de ahi arriba.
+  const yoId = sql(`SELECT id FROM usuarios WHERE correo = 'lia@ejemplo.test'`)[0].id;
+  sql(`DELETE FROM cartas WHERE usuario = ${yoId} AND num = '021'`);
+  const t = Date.now();
+  const once = Array.from({ length: 11 }, () => `(${yoId}, '021', 'sobre', ${t}, 0)`).join(",");
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES ${once}`);
+
+  const golpes = await Promise.all([1, 2, 3, 4].map(() => lia("forja", { num: "021" })));
+  const cuajaron = golpes.filter((x) => x.status === 200).length;
+  vale(cuajaron === 1, `de cuatro forjas a la vez solo cuaja una (cuajaron ${cuajaron})`);
+
+  const f = sql(`SELECT gold, COUNT(*) AS n FROM cartas
+                 WHERE usuario = ${yoId} AND num = '021' GROUP BY gold`);
+  const nn = (f.find((x) => x.gold === 0) || { n: 0 }).n;
+  const nd = (f.find((x) => x.gold === 1) || { n: 0 }).n;
+  vale(nn === 1 && nd === 1,
+    `y la base queda igual que con una sola (${nn} normal + ${nd} dorada)`);
+}
+
 
 
 r = await lia("rsvp", { quitar: true });
@@ -622,6 +677,38 @@ vale(muyLargos.length === 0,
 // no sobre como se maqueta. El CSS no pasa nada a mayusculas por su cuenta
 // (no hay text-transform en ningun sitio) y los nombres de carta los sube
 // enMayusculas() en el JS, que ya tienen su propia prueba.
+// ===== la forja =====
+// Once copias normales de la misma carta se funden en una STRICKE: te quedas
+// con la tuya y las otras diez se doran.
+{
+  const m = fuente.match(/const FORJA = (\d+);/);
+  vale(m !== null && Number(m[1]) === 11, "la forja pide once copias");
+  vale(fuente.includes("if (ruta === 'forja' && post) return forja(request, env);"),
+    "y tiene su ruta, solo por POST");
+
+  // Lo que de verdad sostiene esto es el orden de las dos sentencias del
+  // batch, y no se ve leyendolo por encima. El INSERT va PRIMERO porque mete
+  // una fila con gold = 1, que no cuenta como normal, asi que el DELETE de
+  // despues sigue viendo las once. Al reves quedaria una sola normal y el
+  // insert ya no las encontraria. Si alguien las cambia de sitio por parecer
+  // mas logico, que se entere aqui y no en produccion.
+  const cuerpoForja = fuente.slice(
+    fuente.indexOf("async function forja("),
+    fuente.indexOf("async function abreSobre(")
+  );
+  const posIns = cuerpoForja.indexOf("INSERT INTO cartas");
+  const posDel = cuerpoForja.indexOf("DELETE FROM cartas");
+  vale(posIns > 0 && posDel > posIns, "el insert va antes que el borrado, no al reves");
+
+  // Y el borrado no puede contar dentro de su WHERE: SQLite puede volver a
+  // evaluar esa cuenta mientras borra y dejarlo a medias, con las copias
+  // perdidas y sin dorada. Va por ids leidos antes.
+  const soloDel = cuerpoForja.slice(posDel, cuerpoForja.indexOf("]", posDel));
+  vale(!/COUNT\(/.test(soloDel), "y el borrado va por ids, sin contar mientras borra");
+}
+
+
+
 const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
 vale(/g\.yaTiene/.test(pagina) && /ya la tiene/.test(pagina) && /le falta/.test(pagina),
   "al elegir que ofrecer, la invitacion mira lo que el otro ya tiene");
@@ -1862,6 +1949,31 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(sueltos.length === 0,
     "y no queda ningun GOLD a la vista" + (sueltos.length ? ": " + sueltos[0].trim() : ""));
 }
+
+// --- la forja, en la pagina ---
+{
+  vale(pagina.includes('<div class="forja" id="forja" hidden>'),
+    "el aviso de la forja esta, y arranca escondido");
+  vale(pagina.includes('<button class="btn lleno" id="forja-btn" type="button">FORJAR STRICKE</button>'),
+    "con su boton");
+  vale(pagina.includes('var puedeForjar = !!deColeccion && !gold && copias >= FORJA;'),
+    "que solo sale desde CARTAS, sobre la normal y con las copias justas");
+  vale(pagina.includes('<p class="pregunta-txt" id="forja-aviso"></p>') &&
+    pagina.includes('id="forja-si"') && pagina.includes('id="forja-no"'),
+    "y antes de fundir nada se pregunta, que no se deshace");
+  vale(pagina.includes('fetch("/api/cumple/forja"'), "la pagina se lo pide al servidor");
+  vale(/<li><b>La forja\.<\/b>/.test(pagina), "y las reglas lo explican");
+
+  // El numero de la pagina y el del worker tienen que ser el mismo. Si se
+  // separan, el boton sale cuando el servidor todavia dice que no (y el
+  // jugador se come un error), o no sale cuando ya se podria.
+  const enPagina = pagina.match(/var FORJA = (\d+);/);
+  const enWorker = fuente.match(/const FORJA = (\d+);/);
+  vale(enPagina !== null && enWorker !== null && enPagina[1] === enWorker[1],
+    "y la pagina pide las mismas copias que el servidor (" +
+      (enPagina ? enPagina[1] : "?") + " / " + (enWorker ? enWorker[1] : "?") + ")");
+}
+
   // Los dos pulsadores miden lo mismo, y tiene que seguir siendo asi cuando
   // GOLD gana la cuenta al sacar la primera dorada.
   vale(/\.col-tabs\{display:inline-grid[^}]*justify-self:start\}/s.test(pagina),
