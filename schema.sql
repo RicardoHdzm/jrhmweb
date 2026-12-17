@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- invitado se queda viendo un sobre que al tocarlo da error para siempre.
   -- El kit hace lo correcto: resta solo en la cuenta de cuantos se pueden abrir.
   regalo  INTEGER NOT NULL DEFAULT 0,
+  -- Cuantos de esos regalados ya se abrieron. "regalo" no baja nunca, que es
+  -- el desplazamiento de arriba y bajarlo le quitaria los sobres; lo gastado
+  -- se cuenta aqui, y la resta dice cuantos de regalo le quedan. De eso vive
+  -- el color distinto del sobre: sin esta columna, "un sobre de regalo" no
+  -- es nada que se pueda señalar.
+  regalo_abierto INTEGER NOT NULL DEFAULT 0,
   creado  INTEGER NOT NULL,
   visto   INTEGER,
   -- La confirmacion de asistencia vive en la cuenta: NULL es sin responder,

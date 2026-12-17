@@ -296,12 +296,32 @@ const comoEstaba = sql("SELECT ranura FROM sobres ORDER BY ranura").map((f) => f
 // Ahora el regalo, igual que lo hace el panel.
 const REGALO = 3;
 sql(`UPDATE usuarios SET regalo = regalo + ${REGALO} WHERE correo = 'regalo@ejemplo.test'`);
+// Y en cuanto se le dan, el sitio ya sabe que esos tres son de regalo: es lo
+// que hace que el sobre salga de otro color. Antes de esto "regalo" era solo
+// un desplazamiento de ranuras y no habia forma de señalar un sobre.
+vale((await mimado("yo")).datos.regalo === REGALO,
+  `le quedan ${REGALO} de regalo por abrir`);
 let repartidos = 0;
 for (let i = 1; i <= REGALO; i++) {
   const r = await mimado("sobre", {});
   vale(r.status === 200, `el regalado ${i} se abre de verdad`);
   if (r.status === 200) repartidos++;
 }
+
+// Al abrirlos se gastan, y eso se cuenta aparte: "regalo" no baja nunca, que
+// es el desplazamiento de las ranuras y bajarlo le quitaria los sobres. Si
+// alguna vez se gastan de "regalo", esta pareja de comprobaciones salta.
+{
+  const tras = sql(`SELECT regalo, regalo_abierto FROM usuarios
+    WHERE correo = 'regalo@ejemplo.test'`)[0];
+  vale(tras.regalo_abierto === REGALO,
+    `los ${REGALO} regalados quedan marcados como gastados (${tras.regalo_abierto})`);
+  vale(tras.regalo === REGALO,
+    `y el total regalado no baja, que es lo que le adelanta las ranuras (${tras.regalo})`);
+  vale((await mimado("yo")).datos.regalo === 0,
+    "asi que ya no le quedan de regalo y el sobre vuelve a ser el de siempre");
+}
+
 // Entre que empezo la prueba y llegamos aqui el reloj puede haber cruzado
 // una ranura y haberle tocado un sobre de los suyos, que no tiene nada que
 // ver con el regalo. Se vacia lo que haya antes de contar: si no, esto
@@ -457,6 +477,48 @@ vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
 
   sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('028', '029')`);
   sql(`DELETE FROM trueques WHERE ofrece = '028' OR pide = '029'`);
+}
+
+// --- el tope de ofertas abiertas ---
+// Esto no tenia ninguna prueba y el numero estaba suelto en mitad de la
+// funcion. Lo que se comprueba es el borde exacto: con una menos del tope
+// entra, y la siguiente ya no.
+{
+  const tope = parseInt((fuente.match(/const TOPE_OFERTAS = (\d+);/) || [])[1], 10);
+  vale(tope === 20, "el tope de ofertas en pie es 20 (" + tope + ")");
+
+  const yoId = sql(`SELECT id FROM usuarios WHERE correo = 'lia@ejemplo.test'`)[0].id;
+  const otroId = sql(`SELECT id FROM usuarios WHERE correo = 'max@ejemplo.test'`)[0].id;
+  sql(`DELETE FROM trueques WHERE de = ${yoId} OR para = ${yoId}`);
+  sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('028', '029')`);
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES
+    (${yoId}, '028', 'sobre', 1, 0), (${otroId}, '029', 'sobre', 2, 0)`);
+
+  // Las de relleno se siembran a mano. Montarlas por la API pediria veinte
+  // cartas distintas en las dos manos y no probaria nada que no pruebe esto,
+  // que es si el tope esta donde se cree que esta.
+  const relleno = [];
+  for (let i = 0; i < tope - 1; i++) {
+    relleno.push(`(${yoId}, ${otroId}, '028', '029', 'abierto', ${9000 + i}, 0)`);
+  }
+  sql(`INSERT INTO trueques (de, para, ofrece, pide, estado, creado, gold)
+    VALUES ${relleno.join(",")}`);
+
+  let t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
+  vale(t.status === 200, "con " + (tope - 1) + " en pie, la que hace " + tope + " entra");
+  t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
+  vale(t.status === 400 && /demasiadas/i.test(t.datos.error || ""),
+    "y la siguiente ya no, que es donde esta el tope");
+
+  // Y una que deja de estar en pie libera su sitio: el tope es de abiertas,
+  // no de cuantas has mandado en tu vida.
+  sql(`UPDATE trueques SET estado = 'rechazado' WHERE de = ${yoId}
+    AND estado = 'abierto' AND id = (SELECT MIN(id) FROM trueques WHERE de = ${yoId})`);
+  t = await lia("trueque", { para: otroId, ofrece: "028", pide: "029" });
+  vale(t.status === 200, "al cerrarse una, vuelve a caber otra");
+
+  sql(`DELETE FROM trueques WHERE de = ${yoId} OR para = ${yoId}`);
+  sql(`DELETE FROM cartas WHERE usuario IN (${yoId}, ${otroId}) AND num IN ('028', '029')`);
 }
 
 {
@@ -2123,6 +2185,33 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "y las opciones tambien van de color donde el navegador lo pinta");
   vale(pagina.includes('" x" + mias[n] + "  ') && pagina.includes("ya la tienes"),
     "y QUE BUSCAS dice cuantas tienes ya de esa carta");
+}
+
+// --- el sobre de regalo ---
+{
+  // El color sale de sustituir --hot dentro del sobre, igual que las STRICKE
+  // hacen con --oro. Por eso no hay que repetir ni una regla del dibujo: lo
+  // que ya pintaba de blanco pasa a pintar de rosa.
+  vale(pagina.includes(".sobre.es-regalo{--hot:#f9ccff}"),
+    "el sobre de regalo cambia --hot por el rosa");
+  vale(pagina.includes('sobre.classList.toggle("es-regalo", (SESION.regalo || 0) > 0);'),
+    "y se pone solo mientras le queden de regalo por abrir");
+  vale(pagina.includes('if(d && typeof d.regalo === "number") SESION.regalo = d.regalo;'),
+    "esa cuenta llega del servidor, que es quien manda");
+
+  // La columna y su migracion. Sin ella el worker nuevo falla al abrir un
+  // sobre, asi que se aplica ANTES de desplegar.
+  vale(/regalo_abierto INTEGER NOT NULL DEFAULT 0/.test(readFileSync(join(RAIZ, "schema.sql"), "utf8")),
+    "la columna esta en el esquema");
+  let mig = "";
+  try { mig = readFileSync(join(RAIZ, "migraciones/2026-12-17-sobre-regalo.sql"), "utf8"); } catch {}
+  vale(/ALTER TABLE usuarios ADD COLUMN regalo_abierto/.test(mig),
+    "y su migracion existe");
+  // El relleno importa tanto como la columna: sin el, los 17 invitados que ya
+  // recibieron sobres verian el suyo de color por un regalo de la semana
+  // pasada. Se dan por gastados y solo cuenta lo que se regale desde ahora.
+  vale(/UPDATE usuarios SET regalo_abierto = regalo/.test(mig),
+    "y da por gastados los que ya estaban regalados");
 
   // La misma lista contesta las dos preguntas: quien tiene la que buscas, y
   // si al que elegiste le falta la que le vas a dar.

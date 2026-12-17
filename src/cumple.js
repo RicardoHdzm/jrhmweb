@@ -98,6 +98,28 @@ const KIT_DESDE = Date.UTC(2026, 11, 16, 9, 0, 0);  // 16 dic, 02:00 en Culiacan
 // pretendia evitar.
 const TOPE_SOBRES = 15;
 
+// Cuantas ofertas puedes tener en pie a la vez. Cuenta solo las que mandas
+// tu; las que recibes no tienen tope, que no las pides.
+//
+// Nacio en 10, cuando una oferta exigia tener la carta repetida y llegar a
+// diez costaba. Desde que basta con tener la carta se llega de buena fe,
+// repartiendo ofertas de tu unica copia a ver quien pica, asi que Rick lo
+// subio a 20. Solo frena el abuso: una oferta deja de ocupar sitio en
+// cuanto se acepta, se rechaza, se cancela o se cae sola.
+const TOPE_OFERTAS = 20;
+
+// Cuantos sobres de regalo le quedan a alguien por abrir.
+//
+// "regalo" cuenta los que le han dado en total y no baja nunca: es el
+// desplazamiento que lo adelanta esas ranuras, y bajarlo le quitaria los
+// sobres. Por eso los gastados se cuentan aparte, en regalo_abierto, y lo
+// que queda es la resta. Sin esta cuenta no se puede decir si el sobre que
+// tienes delante es de regalo o te tocaba igual: hasta ahora "regalo" era
+// solo un desplazamiento y un sobre de regalo no se podia señalar.
+function regaloPendiente(u) {
+  return Math.max(0, (u.regalo || 0) - (u.regalo_abierto || 0));
+}
+
 function estadoSobres(alta, abiertos, ahora, regalo = 0) {
   const actual = Math.min(ranuraDe(ahora), RANURA_TOPE);
   // El kit resta ranuras: adelanta a todo el mundo cinco posiciones, asi que
@@ -277,8 +299,8 @@ async function quienEs(request, env) {
   const jeton = galleta(request, COOKIE);
   if (!jeton) return null;
   const fila = await env.CUMPLE_DB.prepare(
-    `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.asiste, u.acomp,
-            u.platillo, u.platillo2, s.expira
+    `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.regalo_abierto,
+            u.asiste, u.acomp, u.platillo, u.platillo2, s.expira
        FROM sesiones s JOIN usuarios u ON u.id = s.usuario
       WHERE s.huella = ?`
   )
@@ -657,6 +679,9 @@ async function yo(request, env) {
     distintas: Object.keys(coleccion).length,
     esperan: esperan.n,
     total: CARTAS.length,
+    // Los de regalo que le quedan por abrir. La pagina solo mira si es
+    // mayor que cero, para pintar el sobre de otro color.
+    regalo: regaloPendiente(usuario),
     ...estado,
     ahora: Date.now(),
   });
@@ -775,6 +800,23 @@ async function abreSobre(request, env) {
     return mal('Ese sobre ya estaba abierto.', 409);
   }
 
+  // Si le quedaban de regalo, este lo era: se gastan primero. Va DESPUES del
+  // INSERT de arriba, que es el que decide de verdad si el sobre se abrio;
+  // ponerlo antes gastaria un regalo en una peticion repetida que luego
+  // choca y no reparte carta.
+  //
+  // El AND lo vuelve a comprobar en la base y no aqui: dos sobres a la vez
+  // no pueden gastar el mismo regalo dos veces.
+  const eraRegalo = regaloPendiente(usuario) > 0;
+  if (eraRegalo) {
+    await db.prepare(
+      'UPDATE usuarios SET regalo_abierto = regalo_abierto + 1 ' +
+      'WHERE id = ? AND regalo_abierto < regalo'
+    )
+      .bind(usuario.id)
+      .run();
+  }
+
   // La tirada del gold va aqui y no dentro de sortea(): sortea() la usa
   // tambien la prueba para contar como caen las rarezas, y mezclarle una
   // segunda tirada le cambiaria el sentido.
@@ -802,6 +844,8 @@ async function abreSobre(request, env) {
     golds,
     distintas: Object.keys(coleccion).length,
     total: CARTAS.length,
+    // Ya descontado el que se acaba de abrir, si este era de regalo.
+    regalo: regaloPendiente(usuario) - (eraRegalo ? 1 : 0),
     ...despues,
     ahora,
   });
@@ -995,7 +1039,7 @@ async function creaTrueque(request, env) {
   )
     .bind(usuario.id)
     .first();
-  if (abiertos.n >= 10) return mal('Tienes demasiadas ofertas sin responder.');
+  if (abiertos.n >= TOPE_OFERTAS) return mal('Tienes demasiadas ofertas sin responder.');
 
   const r = await db.prepare(
     `INSERT INTO trueques (de, para, ofrece, pide, estado, creado, gold)

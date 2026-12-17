@@ -761,6 +761,17 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 /* Cuando no toca sobre, el pack se queda apagado y debajo va la cuenta atras. */
 .sobre[disabled]{cursor:default}
 .sobre[disabled] .pack{opacity:.4;filter:grayscale(1)}
+/* El sobre de regalo. Dentro de el, --hot deja de ser blanca, y con eso se
+   vuelve rosa todo lo que ya pintaba con ella: el borde, las rayas, la
+   pestaña y las cuatro esquinas. En el sobre eso es todo. Es el mismo truco
+   que usan las cartas STRICKE con --oro, y por eso no hay que repetir aqui
+   ni una sola regla del dibujo.
+
+   Solo mientras le queden de regalo por abrir. Esa cuenta la lleva el
+   servidor en regalo_abierto: "regalo" a secas no baja nunca, que es el
+   desplazamiento de las ranuras, y con ella el sobre se quedaria rosa para
+   siempre en cuanto alguien recibiera uno. */
+.sobre.es-regalo{--hot:#f9ccff}
 /* La cuenta de sobres vivia colgada del sobre, asi que al abrir una carta
    desaparecia justo cuando quieres saber si te queda otro. Ahora va encima de
    los botones, que es donde se mira, y se ve siempre. */
@@ -2319,6 +2330,7 @@ function guardaSesion(d){
   if(d && typeof d.cerrado === "boolean") SESION.cerrado = d.cerrado;
   if(d && typeof d.kit === "number") SESION.kit = d.kit;
   if(d && typeof d.esperan === "number") SESION.esperan = d.esperan;
+  if(d && typeof d.regalo === "number") SESION.regalo = d.regalo;
   if(d && d.yo) SESION.yo = d.yo;
   if(d && typeof d.total === "number") SESION.total = d.total;
   if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
@@ -2377,6 +2389,9 @@ function pintaSobre(){
   if(!sobre || !pide) return;
   if(relojSobre){ clearInterval(relojSobre); relojSobre = null; }
   prox.textContent = "";
+  // Rosa mientras le queden sobres de regalo por abrir. El servidor manda:
+  // aqui solo se mira si queda alguno.
+  sobre.classList.toggle("es-regalo", (SESION.regalo || 0) > 0);
 
   if(SESION.listos > 0){
     sobre.disabled = false;
