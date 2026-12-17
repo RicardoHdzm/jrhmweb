@@ -2093,6 +2093,18 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // acabar ofreciendo una dorada de una lista por una normal de la otra.
   vale(pagina.includes("var suyasDe = function(g){ return (modoGold ? g.strickes : g.cartas) || {}; };"),
     "y cada version mira su propia lista");
+  // Las tres decisiones del historial preguntan antes de hacerse. Lo que
+  // guarda esto no es el texto, es que ningun boton llame a responde() de
+  // forma directa: los tres estan pegados y una pulsacion de mas cerraba una
+  // oferta sin vuelta atras.
+  vale(pagina.includes('id="tru-seguro"') && pagina.includes('id="tru-si"') &&
+    pagina.includes('id="tru-no"'), "existe el dialogo de confirmacion del trueque");
+  for (const q of ["ACEPTAR EL CAMBIO", "RECHAZAR", "CANCELAR LA OFERTA"]) {
+    vale(pagina.includes('pregunta("' + q + '"'), "y se pregunta antes de: " + q);
+  }
+  vale(!/boton2\("(ACEPTAR|NO|CANCELAR)", function\(\)\{ responde\(/.test(pagina),
+    "ningun boton del historial llama a responde() sin preguntar");
+
   // La misma lista contesta las dos preguntas: quien tiene la que buscas, y
   // si al que elegiste le falta la que le vas a dar.
   vale(pagina.includes("var suyas = suyasDe(g);") &&
@@ -2174,6 +2186,18 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
       vale(pagina.includes('<meta name="apple-mobile-web-app-capable" content="yes">') &&
         pagina.includes('<meta name="mobile-web-app-capable" content="yes">'),
         "y tambien en iOS, que para esto no mira el manifest");
+      // Lo que el modo aplicacion cambia de verdad en el dibujo: el inset de
+      // arriba deja de ser 0 y la barra crece de unos 28px a unos 81. Un
+      // degradado en porcentaje dentro de la barra se acaba entonces antes que
+      // el texto (65% de 81 son 53, y el rotulo va de 59 a 72) y el rotulo sale
+      // difuminado, con el fondo atravesandolo. Por eso la barra es solida y el
+      // desvanecido va aparte, con alto fijo.
+      vale(/\.barra\{[^}]*background:#060606;/.test(pagina),
+        "la barra de arriba es solida entera");
+      vale(!/\.barra\{[^}]*linear-gradient/.test(pagina),
+        "sin degradado por dentro, que en modo app se come el rotulo");
+      vale(/\.barra::after\{[^}]*height:14px/.test(pagina),
+        "y el desvanecido cuelga debajo con alto fijo");
       // iOS tampoco usa el short_name: se lo pone por su cuenta con esta meta.
       // Si cambia uno y no el otro, el icono sale con un nombre en el iPhone y
       // con otro en Android, y eso no lo ve nadie hasta tenerlo delante.

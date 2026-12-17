@@ -722,7 +722,20 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .barra{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;align-items:center;
   gap:8px;padding:9px max(12px,env(safe-area-inset-right)) 9px max(12px,env(safe-area-inset-left));
   padding-top:max(9px,env(safe-area-inset-top));
-  background:linear-gradient(#060606 65%,transparent);pointer-events:none}
+  background:#060606;pointer-events:none}
+/* El desvanecido cuelga por debajo de la barra, no dentro. Antes era un
+   degradado de la barra misma (#060606 65%, transparent), y el 65% se mide
+   sobre su alto: en el navegador la barra mide unos 28px y el rotulo cae en
+   la parte solida, pero en modo app el inset de arriba pasa de 0 a unos 59 y
+   la barra crece a 81. El 65% se acaba entonces en el pixel 53, con el texto
+   de 59 a 72: el rotulo entero quedaba dibujado sobre el degradado y se veia
+   difuminado, con el fondo atravesandolo.
+
+   Asi el alto del desvanecido no depende del alto de la barra, que es lo que
+   cambia entre un sitio y el otro. Si alguna vez vuelve a ser un porcentaje,
+   vuelve el problema. */
+.barra::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;
+  background:linear-gradient(#060606,transparent);pointer-events:none}
 .barra > *{pointer-events:auto}
 /* A la izquierda, como rotulo de la pantalla. Es lo unico que no cambia
    nunca, asi que es lo que puede ocupar sitio fijo; el margen automatico
@@ -2605,7 +2618,12 @@ function aplicaEstado(d){
   }
 
 
-  // Preguntar antes de mover nada. La funcion que de verdad hace el cambio
+  // Preguntar antes de cerrar nada. Las tres decisiones del historial pasan
+  // por aqui: aceptar mueve dos cartas y no se deshace, y rechazar y cancelar
+  // cierran una oferta que estaba en pie. Los tres botones estan pegados, asi
+  // que ninguno de los tres va suelto.
+  //
+  // La funcion que de verdad hace el cambio
   // se guarda aqui y solo corre si el jugador dice que si; si dice que no,
   // se tira y no queda nada pendiente.
   var tSeg = document.getElementById("tru-seguro");
@@ -2706,7 +2724,14 @@ function aplicaEstado(d){
       env.appendChild(fila(
         ["Le ofreces a ", fuerte(t.para_nombre), " tu ", cartaConEstrellas(t.ofrece, !!t.gold),
          " por su ", cartaConEstrellas(t.pide, !!t.gold)],
-        [boton2("CANCELAR", function(){ responde(t.id, false); })]
+        [boton2("CANCELAR", function(){
+           blip("tic");
+           pregunta("CANCELAR LA OFERTA",
+             ["Retiras la oferta que le hiciste a ", fuerte(t.para_nombre),
+              ". No pierdes ninguna carta y puedes volver a proponersela cuando" +
+              " quieras, pero esta deja de estar en pie."],
+             "CANCELAR", function(){ responde(t.id, false); });
+         })]
       ));
     });
 
