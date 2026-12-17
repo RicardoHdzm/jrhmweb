@@ -242,10 +242,18 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    que distinguirlas (--hot es blanco puro, igual que todo lo demas), asi que
    lo que las separa es el movimiento.
    Va por encima de la ilustracion y del rotulo, y no come clics. */
+/* El reflejo se cortaba: antes era un degradado de fondo al 260% de ancho
+   moviendo background-position de 0% a -260%. Esos porcentajes no miden lo
+   que uno cree cuando la imagen es mas ancha que la caja, asi que la banda
+   no entraba y salia a la misma velocidad y al reiniciar el bucle pegaba un
+   salto. Ahora es una banda de verdad que se desplaza: empieza fuera por la
+   izquierda y acaba fuera por la derecha, asi que en el momento de reiniciar
+   no se ve nada y el corte desaparece. El skew es lo que la deja diagonal. */
 .gold-luz{position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;
+  overflow:hidden}
+.gold-luz i{position:absolute;top:-30%;bottom:-30%;left:0;width:45%;display:block;
   mix-blend-mode:screen;
-  background:linear-gradient(115deg,transparent 30%,rgba(255,226,145,.55) 45%,transparent 62%);
-  background-size:260% 100%}
+  background:linear-gradient(90deg,transparent,rgba(255,226,145,.6),transparent)}
 /* Lo blanco de la carta pasa a dorado. Casi todo sale solo: la carta pinta
    el marco, el rotulo, las estrellas, el codigo de barras y la barra con
    var(--hot), asi que redefinirla aqui dentro los cambia todos a la vez.
@@ -254,9 +262,38 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    Solo la cara de delante. El dorso es el formulario, es igual en todas las
    cartas y no es parte de la ilustracion. */
 .frente.es-gold{--hot:var(--oro);
+  /* Las rayas de dentro (el filo del jefe, el marco de la ventana, la franja
+     y la caja de la barra) salian de --line, que es un blanco translucido.
+     Se cambia aqui y se van todas detras del dorado. */
+  --line:rgba(240,191,63,.32);
   box-shadow:0 0 0 4px #000,0 0 38px rgba(240,191,63,.24)}
 .frente.es-gold .quien{text-shadow:0 0 10px rgba(240,191,63,.55)}
-.frente.es-gold .gold-luz{opacity:1;animation:reflejo 3.9s linear infinite}
+/* La barra de experiencia tenia la mitad de abajo en un gris fijo, que al
+   lado del dorado se leia como un filo blanco. Pasa a ser el mismo dorado
+   apagado, que es lo que hace de sombra del de arriba. */
+.frente.es-gold .xp i.on{background:linear-gradient(var(--oro) 0 55%,#9c7c22 55%)}
+.frente.es-gold .xp i{background:rgba(240,191,63,.12)}
+/* Y el brillo que sigue al dedo, que tambien era blanco. */
+.frente.es-gold .brillo{
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),
+    rgba(240,191,63,.34),transparent 62%)}
+.frente.es-gold .gold-luz{opacity:1}
+.frente.es-gold .gold-luz i{animation:reflejo-gold 3.9s linear infinite}
+/* De lado a lado, y fuera de la carta por los dos extremos, que es lo que
+   hace que el reinicio del bucle no se vea.
+   Las cuentas, porque los numeros no se explican solos: la banda mide el 45%
+   del ancho, pero el skew la ensancha. Inclinar 18 grados un elemento que es
+   mas alto que la carta le añade tan(18) por su altura, y como la carta es
+   63:88 eso son otro 72% del ancho: la banda ocupa de verdad el 117%. Para
+   entrar y salir entera hay que recorrer 100 + 117 = 217%, y de -170% a 400%
+   se recorre el 256%. Sobra un 39%, que es el rato en que no se ve nada.
+   Con los numeros de antes (-140% a 362%) sobraba un 9%, y eso es demasiado
+   justo: cualquier retoque al skew o al alto lo deja en negativo y vuelve el
+   corte. */
+@keyframes reflejo-gold{
+  from{transform:translateX(-170%) skewX(-18deg)}
+  to{transform:translateX(400%) skewX(-18deg)}
+}
 /* Lo mismo que le pasaba a la punta de la barra: una animacion sube su
    elemento a una capa propia, y una capa propia deja de respetar el
    backface-visibility de la cara que la contiene, asi que al girar la carta
@@ -266,7 +303,7 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    lleva dos clases y gana por especificidad. Se veia bien igualmente, pero
    solo porque .sin-frente esconde la cara entera, que es la segunda linea de
    defensa y no esta: la animacion seguia corriendo. */
-.volteada .frente.es-gold .gold-luz{animation:none}
+.volteada .frente.es-gold .gold-luz i{animation:none}
 .brillo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;
   transition:opacity .3s ease;
   background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.3),transparent 62%)}
@@ -478,9 +515,20 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 /* La etiqueta de la carta recien abierta cuando salio brillante. */
 #cual.es-gold{color:var(--hot)}
 
-.col-bloque{display:grid;gap:7px;border:1px solid var(--line);padding:12px 13px}
-.col-bloque h3{margin:0;font-size:calc(1.9 * var(--u));color:var(--dim);
-  letter-spacing:.14em;line-height:2.2;font-weight:400}
+/* Las gold y la tabla iban en bloques apilados encima de la rejilla, y le
+   quitaban sitio a las 31, que es a lo que uno entra. Cada cosa en su
+   pestaña: la rejilla vuelve a tener la pantalla entera. */
+.col-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.col-tab{font-family:var(--pix);font-size:7px;letter-spacing:.1em;line-height:1;
+  padding:9px 11px;background:#0b0b0b;border:1px solid var(--line);color:var(--dim);
+  cursor:pointer}
+.col-tab:hover{background:#151515;color:var(--ink)}
+.col-tab.activa{color:#000;background:var(--hot);border-color:var(--hot)}
+/* La de gold va dorada tambien apagada: se ve que esta ahi sin entrar. */
+#col-tab-gold{color:var(--oro);border-color:rgba(240,191,63,.4)}
+#col-tab-gold:hover{color:var(--oro)}
+#col-tab-gold.activa{color:#000;background:var(--oro);border-color:var(--oro)}
+.col-pane{display:grid;gap:14px}
 .tabla-f{display:flex;gap:9px;align-items:baseline;font-size:calc(2 * var(--u));
   line-height:2.1;letter-spacing:.04em}
 .tabla-p{color:var(--dim2);flex:0 0 auto}
@@ -836,7 +884,7 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
         <!-- ---------- frente ---------- -->
         <div class="cara frente" id="frente">
-          <span class="gold-luz"></span>
+          <span class="gold-luz"><i></i></span>
           <div class="jefe">
             <div class="jefe-fila">
               <span class="quien" id="quien">RICK</span>
@@ -981,15 +1029,23 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
       <p class="col-num" id="col-num"></p>
       <button class="btn" id="col-cerrar" type="button">CERRAR</button>
     </div>
-    <div class="col-bloque" id="col-gold" hidden>
-      <h3>GOLD</h3>
+    <div class="col-tabs" id="col-tabs" role="tablist">
+      <button class="col-tab activa" type="button" role="tab" aria-selected="true"
+              data-pane="pane-cartas">CARTAS</button>
+      <button class="col-tab" type="button" role="tab" aria-selected="false"
+              id="col-tab-gold" data-pane="pane-gold">GOLD</button>
+      <button class="col-tab" type="button" role="tab" aria-selected="false"
+              data-pane="pane-tabla">TOP 5</button>
+    </div>
+    <div class="col-pane" id="pane-cartas">
+      <div class="col-rej" id="col-rej"></div>
+      <p class="col-pie">No podras ver las demas cartas hasta que te toquen. Abre otro sobre.</p>
+    </div>
+    <div class="col-pane" id="pane-gold" hidden>
       <div class="gold-rej" id="gold-rej"></div>
       <p class="gold-vacio" id="gold-nota"></p>
     </div>
-    <div class="col-rej" id="col-rej"></div>
-    <p class="col-pie">No podras ver las demas cartas hasta que te toquen. Abre otro sobre.</p>
-    <div class="col-bloque" id="col-tabla" hidden>
-      <h3>TOP 5</h3>
+    <div class="col-pane" id="pane-tabla" hidden>
       <div id="tabla-lista"></div>
       <p class="tabla-pie" id="tabla-pie"></p>
     </div>
@@ -1686,16 +1742,48 @@ var pedirGato = null;
   var rejilla = document.getElementById("col-rej");
   var cuenta = document.getElementById("col-num");
   var cerrar = document.getElementById("col-cerrar");
+  var pestanas = document.getElementById("col-tabs");
+  var tablaPedida = false;
 
-  // Las gold, arriba del todo: son pocas y son lo que uno quiere enseñar.
+  // Enseña un panel y apaga los otros. El aria-selected va a la par del
+  // aspecto: con lector de pantalla esto son tres pestañas de verdad, no
+  // tres botones sueltos.
+  function abrePestana(cual){
+    [].forEach.call(pestanas.children, function(b){
+      var suyo = b.dataset.pane === cual;
+      b.classList.toggle("activa", suyo);
+      b.setAttribute("aria-selected", suyo ? "true" : "false");
+      var panel = document.getElementById(b.dataset.pane);
+      if(panel) panel.hidden = !suyo;
+    });
+    // La tabla se pide la primera vez que se entra, no al abrir la
+    // coleccion: cambia cada vez que alguien abre un sobre y la mayoria de
+    // las veces nadie llega a mirarla.
+    if(cual === "pane-tabla" && !tablaPedida){
+      tablaPedida = true;
+      pintaTabla();
+    }
+  }
+
+  pestanas.addEventListener("click", function(e){
+    var b = e.target.closest(".col-tab");
+    if(!b) return;
+    abrePestana(b.dataset.pane);
+    if(window.blip) blip();
+  });
+
+  // Las gold viven en su pestaña. Quien decide si se ven es el pulsador de
+  // arriba, asi que aqui solo se pinta el contenido y se pone la cuenta en
+  // la pestaña, para saber que tienes alguna sin tener que entrar.
   function pintaGolds(){
     var caja = document.getElementById("gold-rej");
     var nota = document.getElementById("gold-nota");
-    var bloque = document.getElementById("col-gold");
     var mis = SESION.golds || {};
     var nums = Object.keys(mis).sort();
+    var cuantas = nums.reduce(function(s, n){ return s + mis[n]; }, 0);
+    var pesGold = document.getElementById("col-tab-gold");
+    if(pesGold) pesGold.textContent = cuantas ? "GOLD " + cuantas : "GOLD";
     caja.textContent = "";
-    bloque.hidden = false;
     if(!nums.length){
       nota.textContent = "Todavia ninguna. Cuanto mas rara es la carta, " +
         "mas cuesta que salga dorada.";
@@ -1726,12 +1814,10 @@ var pedirGato = null;
   // La tabla se pide al abrir y no se guarda: cambia cada vez que alguien
   // abre un sobre, y una copia vieja aqui dentro seria peor que no tenerla.
   async function pintaTabla(){
-    var bloque = document.getElementById("col-tabla");
     var caja = document.getElementById("tabla-lista");
     var pie = document.getElementById("tabla-pie");
     caja.textContent = "";
     pie.textContent = "Cargando...";
-    bloque.hidden = false;
     var d;
     try{
       var res = await fetch("/api/cumple/tabla");
@@ -1768,7 +1854,10 @@ var pedirGato = null;
   function pinta(){
     var tengo = SESION.coleccion || {};
     pintaGolds();
-    pintaTabla();
+    // Cada vez que se abre la coleccion se vuelve a empezar por las cartas y
+    // la tabla queda por pedir, para que no se enseñe una copia vieja.
+    tablaPedida = false;
+    abrePestana("pane-cartas");
     rejilla.innerHTML = "";
     // De la mas comun a la mas rara, y por numero dentro de cada grupo, asi
     // que la vista acaba en las cinco estrellas. Las estrellas de cada

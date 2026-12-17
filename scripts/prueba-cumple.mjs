@@ -931,24 +931,49 @@ vale(pagina.includes(".sin-frente .frente{visibility:hidden}"),
 // eso lleva su apagado, igual que la punta de la barra.
 // No vale con que el apagado este escrito: tiene que poder ganarle a la
 // regla que lo enciende. La primera version decia ".volteada .gold-luz" y no
-// apagaba nada, porque la de encender lleva dos clases. La guarda daba verde
+// apagaba nada, porque la de encender lleva mas clases. La guarda daba verde
 // mirando el texto, que es justo lo que no hay que hacer.
 {
-  const enciende = ".frente.es-gold .gold-luz{opacity:1;animation:reflejo";
-  const apaga = ".volteada .frente.es-gold .gold-luz{animation:none}";
+  const enciende = ".frente.es-gold .gold-luz i{animation:reflejo-gold";
+  const apaga = ".volteada .frente.es-gold .gold-luz i{animation:none}";
+  vale(pagina.includes(enciende), "el barrido solo corre en la carta que es gold");
   vale(pagina.includes(apaga),
     "el barrido de la gold se apaga mientras la carta esta girada");
   // Y que lo sea de verdad: se saca de la pagina el selector que apaga, no
   // se compara una constante contra otra. Contar clases es tosco, pero coge
   // el error que de verdad paso.
   const clases = (s) => (s.match(/\./g) || []).length;
-  const m = pagina.match(/([^{}\n]*)\.gold-luz\{animation:none\}/);
-  vale(pagina.includes(enciende) && m && clases(m[1] + ".gold-luz") > clases(enciende),
+  const m = pagina.match(/([^{}\n]*)\.gold-luz i\{animation:none\}/);
+  vale(m && clases(m[1] + ".gold-luz") > clases(enciende),
     "y el apagado de la pagina es mas especifico que el encendido: " +
-    (m ? m[1].trim() + ".gold-luz" : "no hay apagado"));
+    (m ? m[1].trim() + ".gold-luz i" : "no hay apagado"));
 }
-vale(pagina.includes(".frente.es-gold .gold-luz{opacity:1;animation:reflejo"),
-  "y solo corre en la carta que es gold");
+// El reflejo se cortaba al reiniciar el bucle. Se arreglo cambiando el
+// degradado de fondo que movia background-position por una banda que se
+// desplaza y sale entera por los dos lados. Si alguien vuelve a lo de antes,
+// vuelve el corte.
+{
+  const i = pagina.indexOf("@keyframes reflejo-gold");
+  // Ventana fija y no "hasta el primer }\n": el fichero esta en CRLF, asi
+  // que ahi no hay ningun "}\n" y la rebanada salia vacia. Una rebanada
+  // vacia no incluye nada, con lo que la guarda fallaba... y si alguien la
+  // hubiera escrito al reves (comprobando que NO incluye algo) habria dado
+  // verde para siempre sin mirar nada.
+  const marco = i >= 0 ? pagina.slice(i, i + 400) : "";
+  vale(marco.includes("translateX(-170%)") && marco.includes("translateX(400%)"),
+    "la banda del reflejo empieza y acaba fuera de la carta, asi el bucle no se ve");
+  // La cuenta esta en el comentario del CSS: con el skew la banda ocupa el
+  // 117% del ancho, hacen falta 217% de recorrido y hay 256%. Si alguien
+  // estrecha el recorrido por debajo de eso, vuelve el corte.
+  {
+    const pasos = [...marco.matchAll(/translateX\((-?[\d.]+)%\)/g)].map((m) => Number(m[1]));
+    const recorre = pasos.length === 2 ? (Math.max(...pasos) - Math.min(...pasos)) * 0.45 : 0;
+    vale(recorre > 217,
+      "y el recorrido (" + Math.round(recorre) + "% del ancho) pasa del 217% que hace falta");
+  }
+  vale(!/background-position/.test(marco),
+    "y no vuelve a moverse con background-position, que es lo que lo cortaba");
+}
 // En la rejilla el brillo va quieto: treinta y una miniaturas animadas a la
 // vez en un movil es justo lo que no queremos.
 {
@@ -1752,14 +1777,44 @@ vale(fuente.includes("INSERT INTO cartas (usuario, num, origen, obtenida, gold) 
     "y una base nueva ya nace con ella");
 }
 // --- la pagina ---
-vale(pagina.includes('id="col-gold"') && pagina.includes('id="gold-rej"'),
-  "la coleccion tiene su apartado de gold");
-vale(pagina.includes('id="col-tabla"') && pagina.includes("/api/cumple/tabla"),
-  "y la tabla, que se pide al abrirla");
+// Las gold en su propia pestaña: no le quitan sitio a la rejilla de las 31.
+vale(pagina.includes('id="pane-gold"') && pagina.includes('id="gold-rej"'),
+  "la coleccion tiene su pestaña de gold");
+vale(pagina.includes('id="col-tab-gold"') && pagina.includes('data-pane="pane-gold"'),
+  "con su pulsador para entrar");
+{
+  // Los tres paneles y sus tres pestañas, y que ninguno se quede suelto.
+  const paneles = (pagina.match(/class="col-pane"/g) || []).length;
+  const pulsa = (pagina.match(/class="col-tab[ "]/g) || []).length;
+  vale(paneles === 3 && pulsa === 3,
+    "son tres paneles y tres pestañas (" + paneles + " y " + pulsa + ")");
+  vale(pagina.includes('abrePestana("pane-cartas");'),
+    "y al abrir la coleccion se empieza por las cartas");
+}
+vale(pagina.includes('id="pane-tabla"') && pagina.includes("/api/cumple/tabla"),
+  "y la tabla tiene la suya");
+vale(pagina.includes("if(cual === \"pane-tabla\" && !tablaPedida){"),
+  "que se pide al entrar en ella y no antes");
 vale(pagina.includes("return mias[n] - (misGolds[n] || 0) > 1;"),
   "el intercambio no ofrece como repetida lo que es gold");
 vale(pagina.includes('cual.classList.toggle("es-gold", !!gold);'),
   "y al abrir el sobre se canta que salio gold");
+// --- que no quede nada blanco dentro de una carta gold ---
+// La barra de experiencia llevaba la mitad de abajo en un gris fijo y al
+// lado del dorado se leia como un filo blanco. Lo demas (las rayas de
+// dentro y el brillo que sigue al dedo) salia de --line y de un blanco a
+// pelo, y se arregla redefiniendo la variable dentro de la cara.
+vale(pagina.includes(".frente.es-gold .xp i.on{background:linear-gradient(var(--oro) 0 55%,#9c7c22 55%)}"),
+  "la barra de la gold es dorada tambien por abajo, sin el gris");
+vale(pagina.includes("--line:rgba(240,191,63,.32);"),
+  "y las rayas de dentro siguen al dorado");
+{
+  // Dentro de las reglas de la cara gold no puede quedar un blanco a pelo.
+  const reglas = pagina.match(/\.frente\.es-gold[^{]*\{[^}]*\}/g) || [];
+  const conBlanco = reglas.filter((x) => /255,\s*255,\s*255|#fff|#a3a3a3/i.test(x));
+  vale(reglas.length >= 4 && conBlanco.length === 0,
+    "ninguna de las " + reglas.length + " reglas de la cara gold deja un blanco suelto");
+}
 // --- las gold suben cinco escalones de estrellas ---
 vale(pagina.includes("var cuantas = gold ? a.rareza + 5 : a.rareza;"),
   "la carta gold se enseña con cinco estrellas mas: la de 1 con 6, la de 5 con 10");
