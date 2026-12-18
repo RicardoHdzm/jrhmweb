@@ -29,19 +29,24 @@ const POR_NUM = new Map(CARTAS.map((c) => [c.num, c]));
 const RANURA = 4 * 60 * 60 * 1000;
 
 // Las ranuras caen a las 02, 06, 10, 14, 18 y 22 de Culiacan, salvo el 23, que
-// va al doble y las reparte cada dos horas. El origen se pone
+// va al cuadruple y las reparte cada hora. El origen se pone
 // antes de que exista el primer invitado para que ningun indice salga negativo;
 // da igual lo lejos que este, porque los sobres se cuentan desde el alta de
 // cada quien, no desde aqui.
 const ORIGEN = Date.UTC(2026, 11, 1, 9, 0, 0);   // 1 dic, 02:00 en Culiacan
 
-// Hasta el cumpleaños. La ultima ranura que alcanza a abrir es la de las 22:00
+// Hasta el cumpleaños. La ultima ranura que alcanza a abrir es la de las 23:00
 // del 23, la noche de la fiesta.
 const FIN = Date.UTC(2026, 11, 24, 7, 0, 0);     // 24 dic, 00:00 en Culiacan
 
-// El dia de la fiesta los sobres caen al doble de rapido: cada dos horas en vez
+// El dia de la fiesta los sobres caen al cuadruple de rapido: cada hora en vez
 // de cada cuatro, para que la gente llegue al Country Club con cartas recien
 // abiertas y ganas de cambiarlas en persona.
+//
+// Empezo en cada dos horas y Rick lo subio a cada una el 18 de diciembre.
+// Subir el ritmo solo adelanta numeros de ranura del 23 en adelante, que
+// todavia no existen en la base; bajarlo otra vez una vez empezado el dia si
+// seria peligroso, porque moveria hacia atras ranuras ya gastadas.
 //
 // El corte se escribe como numero de ranura y no como fecha suelta a proposito.
 // La 132 es justo la primera del 23 con el ritmo de siempre (ORIGEN + 132 * 4h
@@ -50,7 +55,7 @@ const FIN = Date.UTC(2026, 11, 24, 7, 0, 0);     // 24 dic, 00:00 en Culiacan
 // invitado esta guardada como un numero de ranura, y si la numeracion de atras
 // se moviera, a cada quien le cambiaria el pasado y le saldrian sobres de mas
 // o de menos.
-const RANURA_FIESTA = 2 * 60 * 60 * 1000;
+const RANURA_FIESTA = 1 * 60 * 60 * 1000;
 const CORTE = 132;
 const CORTE_EN = ORIGEN + CORTE * RANURA;        // 23 dic, 02:00 en Culiacan
 
@@ -66,9 +71,9 @@ function empiezaRanura(r) {
 
 // La ultima que alcanza a empezar antes del cierre. Se le pregunta al propio
 // reloj en vez de dividir el tramo, porque con dos ritmos la division ya no
-// vale; asi el tope se recalcula solo si se mueve el corte. Son 142: las 22:00
-// del 23, la misma hora de cierre de siempre, solo que con once sobres ese dia
-// en lugar de seis.
+// vale; asi el tope se recalcula solo si se mueve el corte. Son 153: las 23:00
+// del 23, una hora antes del cierre, con veintidos sobres ese dia en lugar de
+// seis.
 const RANURA_TOPE = ranuraDe(FIN - 1);
 
 // El kit de bienvenida. A una semana del evento todo el mundo recibe cinco
@@ -96,7 +101,16 @@ const KIT_DESDE = Date.UTC(2026, 11, 16, 9, 0, 0);  // 16 dic, 02:00 en Culiacan
 // y lo que evita es que alguien desaparezca tres dias y vuelva con una pila
 // que abre de corrido, que es justo lo que el goteo cada cuatro horas
 // pretendia evitar.
-const TOPE_SOBRES = 15;
+//
+// Era 15 y subio a 25 el 18 de diciembre, junto con el ritmo de cada hora del
+// dia 23. Con 15 no servia de nada: un tope de 15 solo aguanta quince horas de
+// goteo por hora, asi que a las 18:00 del 23, que es cuando empieza la fiesta,
+// un jugador al dia tenia 15 sobres con el ritmo nuevo y 14 con el viejo. Todo
+// el regalo se perdia contra el tope justo a la hora que importaba.
+//
+// Medido sobre los 57 invitados de verdad: once estaban ya pegados al tope,
+// perdiendo un sobre cada cuatro horas sin enterarse.
+const TOPE_SOBRES = 25;
 
 // Cuantas ofertas puedes tener en pie a la vez. Cuenta solo las que mandas
 // tu; las que recibes no tienen tope, que no las pides.
@@ -700,7 +714,7 @@ async function yo(request, env) {
   const golds = await goldsDe(db, usuario.id);
   let estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), extrasDe(usuario));
   // Aqui es donde el tope muerde: en cuanto el sitio mira a esta persona, lo
-  // que se le paso de 15 ya no existe. Se hace en la lectura y no al abrir
+  // que se le paso de 25 ya no existe. Se hace en la lectura y no al abrir
   // porque si no, quien no entra en tres dias seguiria acumulando por detras
   // y el tope solo seria un numero pintado en la pantalla.
   if (estado.perdidos) {

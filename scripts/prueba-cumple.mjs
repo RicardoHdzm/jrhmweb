@@ -174,7 +174,7 @@ sql("UPDATE usuarios SET alta = 9999 WHERE correo = 'zoe@ejemplo.test'");
 vale((await zoe("sobre", {})).status === 409, "pasado el tope ya no hay sobres");
 
 console.log("\n--- el acelerón del 23 ---");
-// Ese día los sobres caen cada dos horas en vez de cada cuatro. Se comprueba
+// Ese día los sobres caen cada hora en vez de cada cuatro. Se comprueba
 // por la puerta de enfrente, moviéndole el alta y preguntando qué le queda: así
 // se mide el reloj que de verdad contesta, no una copia de la fórmula.
 //
@@ -182,7 +182,7 @@ console.log("\n--- el acelerón del 23 ---");
 // lleva abierto; por eso hay que descontarle los sobres que ya sacó, o todo
 // sale corrido por uno.
 const R23 = Date.UTC(2026, 11, 23, 9, 0, 0);   // 23 dic, 02:00 en Culiacán: el corte
-const DOS_H = 2 * 60 * 60 * 1000;
+const UNA_H = 60 * 60 * 1000;
 const yaAbrio = sql(`SELECT COUNT(*) AS n FROM sobres
   WHERE usuario = (SELECT id FROM usuarios WHERE correo = 'zoe@ejemplo.test')`)[0].n;
 async function enRanura(n) {
@@ -191,17 +191,18 @@ async function enRanura(n) {
 }
 
 let e = await enRanura(132);
-vale(e.quedan === 11, "desde la primera ranura del 23 quedan 11 sobres, no 6 (quedan " + e.quedan + ")");
+vale(e.quedan === 22, "desde la primera ranura del 23 quedan 22 sobres, no 6 (quedan " + e.quedan + ")");
 vale(e.proxima === R23, "y esa primera empieza a las 02:00 del 23, donde cae el corte");
 
 e = await enRanura(131);
-vale(e.quedan === 12, "la de las 22:00 del 22, la última de a cuatro horas, suma 12 (suma " + e.quedan + ")");
+vale(e.quedan === 23, "la de las 22:00 del 22, la última de a cuatro horas, suma 23 (suma " + e.quedan + ")");
 
 // Las horas del tramo rápido caen donde deben.
-vale((await enRanura(140)).proxima === R23 + 8 * DOS_H, "la ranura 140 empieza a las 18:00 del 23");
-vale((await enRanura(142)).proxima === R23 + 10 * DOS_H,
-  "y la última, la 142, a las 22:00 del 23: la hora de cierre de siempre");
-vale((await enRanura(143)).quedan === 0, "pasada la 142 ya no queda ninguno");
+vale((await enRanura(140)).proxima === R23 + 8 * UNA_H, "la ranura 140 empieza a las 10:00 del 23");
+vale((await enRanura(152)).proxima === R23 + 20 * UNA_H, "la 152, a las 22:00 del 23");
+vale((await enRanura(153)).proxima === R23 + 21 * UNA_H,
+  "y la última, la 153, a las 23:00 del 23: una hora antes del cierre");
+vale((await enRanura(154)).quedan === 0, "pasada la 153 ya no queda ninguno");
 vale((await zoe("sobre", {})).status === 409, "y pedir uno devuelve 409");
 
 // Y lo que no se puede romper: las ranuras de antes del corte conservan su hora,
@@ -1351,7 +1352,7 @@ vale(fuente.includes("plato: u.platillo || null,"), "y lo que pidio cada quien")
 // numeros en el texto: lo que importa es lo que calcula.
 {
   const T = reloj.TOPE_SOBRES;
-  vale(T === 15, "el tope son 15 sobres (es " + T + ")");
+  vale(T === 25, "el tope son 25 sobres (es " + T + ")");
 
   const ahora = Date.now();
   const actual = Math.min(reloj.ranuraDe(ahora), reloj.RANURA_TOPE);
@@ -1360,7 +1361,7 @@ vale(fuente.includes("plato: u.platillo || null,"), "y lo que pidio cada quien")
   // Alguien que no entra desde el primer dia: le tocarian muchisimos.
   const pila = reloj.estadoSobres(0, 0, ahora);
   const bruto = actual + kit + 1;
-  vale(bruto > T, "sin tope tendria " + bruto + ", que pasa de 15");
+  vale(bruto > T, "sin tope tendria " + bruto + ", que pasa de 25");
   vale(pila.listos === T, "con tope se queda en " + pila.listos);
   vale(pila.lleno === true, "y se sabe que esta al tope, para poder decirselo");
   vale(pila.perdidos === bruto - T,
@@ -1756,7 +1757,7 @@ vale(conKit === sinKit + reloj.KIT,
 // dia se quiere que los regalos entren por encima del tope, hay que cambiar
 // esto a proposito.
 vale(reloj.estadoSobres(0, 0, yaConKit, 20).listos === reloj.TOPE_SOBRES,
-  "ni con veinte sobres de regalo se pasa de 15");
+  "ni con veinte sobres de regalo se pasa de 25");
 
 // Y que el kit no regale ranuras infinitas: el total tambien sube cinco y no mas.
 const quedanConKit = reloj.estadoSobres(0, 0, yaConKit).quedan;
