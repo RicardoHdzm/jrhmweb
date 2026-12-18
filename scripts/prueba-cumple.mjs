@@ -2594,6 +2594,13 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
       e + " tiene cartas de rarezas variadas");
     vale(suyas.some((c) => c.rareza === 5), e + " tiene al menos una de cinco estrellas");
   }
+  // Y repartidas parejas. Ahora que la mano sale a ciegas de la coleccion, un
+  // elemento con bastantes menos cartas sale menos en las manos de todos, y
+  // el que le gana se vuelve el bueno sin que nadie lo haya decidido.
+  // Como mucho una de diferencia: hoy van 10 / 10 / 11.
+  const cuantas = ELS.map((e) => cat.filter((c) => c.elemento === e).length);
+  vale(Math.max(...cuantas) - Math.min(...cuantas) <= 1,
+    "y los tres elementos van parejos en numero (" + cuantas.join(" / ") + ")");
 
   // Quien gana la ronda, jugada de verdad.
   const ganaRonda = (a, b) => {

@@ -13,7 +13,7 @@
       "num": "002",
       "nombre": "24/7",
       "rareza": 1,
-      "elemento": "AGUA",
+      "elemento": "FUEGO",
       "img": "img/rick11.webp?v=d689b9c7",
       "alt": "Rick viendo un programa de telerrealidad con palomitas"
     },
@@ -117,7 +117,7 @@
       "num": "015",
       "nombre": "Barras",
       "rareza": 3,
-      "elemento": "PLANTA",
+      "elemento": "AGUA",
       "img": "img/rick10.webp?v=1da04164",
       "alt": "Rick rapeando con microfono en una batalla de gallos"
     },
@@ -173,7 +173,7 @@
       "num": "022",
       "nombre": "Tu padre fue un cerdo",
       "rareza": 4,
-      "elemento": "PLANTA",
+      "elemento": "AGUA",
       "img": "img/ravenclaw.webp?v=706f7448",
       "alt": "Rick en escuela magica"
     },
@@ -221,7 +221,7 @@
       "num": "028",
       "nombre": "SIUUUUUUUUU",
       "rareza": 5,
-      "elemento": "AGUA",
+      "elemento": "PLANTA",
       "img": "img/rick8.webp?v=706cfd34",
       "alt": "Rick celebrando en el campo con un futbolista de Portugal"
     },
