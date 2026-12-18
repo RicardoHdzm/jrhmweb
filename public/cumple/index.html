@@ -3143,7 +3143,21 @@ function aplicaEstado(d){
 
         function llenaQuien(){
           selQuien.textContent = "";
-          (quienTiene[selPide.value] || []).forEach(function(g){
+          var busco = selPide.value;
+          // De mas copias a menos. A quien lleva tres le sobran dos, asi que
+          // es a quien mas facil le sacas una; con la lista en el orden en
+          // que llegaron los invitados, un x1 podia salir antes que un x4 y
+          // el numero no servia de mucho.
+          //
+          // El desempate por nombre no es un adorno: sin el, dos que tengan
+          // las mismas copias quedan en el orden que diga la base, que puede
+          // cambiar entre una carga y otra, y la lista pareceria moverse
+          // sola. Y el slice() es para no revolver quienTiene, que es la
+          // misma lista para todas las cartas.
+          (quienTiene[busco] || []).slice().sort(function(a, b){
+            return (suyasDe(b)[busco] || 0) - (suyasDe(a)[busco] || 0) ||
+              (a.nombre < b.nombre ? -1 : a.nombre > b.nombre ? 1 : 0);
+          }).forEach(function(g){
             var o = document.createElement("option");
             o.value = g.id;
             // Cuantas tiene de la que buscas. Sin este numero las filas se ven
@@ -3152,7 +3166,7 @@ function aplicaEstado(d){
             // nada mas. Va en el texto de la opcion y no en una marca aparte
             // porque asi se sigue leyendo con la lista cerrada, que es como
             // se ve el que ya elegiste.
-            o.textContent = g.nombre + "  x" + (suyasDe(g)[selPide.value] || 0);
+            o.textContent = g.nombre + "  x" + (suyasDe(g)[busco] || 0);
             selQuien.appendChild(o);
           });
         }

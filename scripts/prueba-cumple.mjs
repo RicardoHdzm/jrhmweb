@@ -2189,8 +2189,15 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // buscas. A quien lleva tres le sobran dos, y sin el numero las filas de
   // A QUIEN se ven todas iguales. Va en el texto de la opcion a proposito,
   // que es lo unico que se sigue leyendo con la lista cerrada.
-  vale(pagina.includes('o.textContent = g.nombre + "  x" + (suyasDe(g)[selPide.value] || 0);'),
+  vale(pagina.includes('o.textContent = g.nombre + "  x" + (suyasDe(g)[busco] || 0);'),
     "y A QUIEN dice cuantas tiene cada uno de esa misma carta");
+  // Y los ordena por ese numero, que si no el x3 podia salir debajo del x1 y
+  // el dato no servia para decidir. El desempate por nombre evita que la
+  // lista parezca moverse sola entre cargas.
+  vale(pagina.includes("return (suyasDe(b)[busco] || 0) - (suyasDe(a)[busco] || 0) ||"),
+    "y los pone de mas copias a menos");
+  vale(pagina.includes("(quienTiene[busco] || []).slice().sort("),
+    "sin revolver la lista que comparten todas las cartas");
 }
 
 // --- el sobre de regalo ---
