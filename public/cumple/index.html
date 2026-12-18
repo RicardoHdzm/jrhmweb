@@ -1481,7 +1481,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
       <button class="btn" id="ver-col" type="button">VER COLECCION</button>
       <button class="btn" id="ver-tru" type="button">INTERCAMBIAR</button>
-      <button class="btn" id="ver-due" type="button">DUELO</button>
+      <button class="btn" id="ver-due" type="button">BATALLA</button>
       <button class="btn" id="ver-reglas" type="button">REGLAS</button>
       <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
       <button class="btn" id="refresca" type="button">ACTUALIZAR</button>
@@ -1594,9 +1594,9 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
      las secciones plegables, las fichas con ilustracion y la pregunta de
      confirmar. Lo unico suyo es la mesa. -->
 <div class="col" id="due" hidden>
-  <div class="col-in" role="dialog" aria-label="Duelo">
+  <div class="col-in" role="dialog" aria-label="Batalla">
     <div class="col-cab">
-      <p class="col-tit">DUELO</p>
+      <p class="col-tit">BATALLA</p>
       <p class="col-num" id="due-num"></p>
       <button class="btn" id="due-cerrar" type="button">CERRAR</button>
     </div>
@@ -3156,7 +3156,7 @@ function pintaSobre(){
   // pierde nada.
   var queEs = sobre.querySelector(".cuantas");
   if(queEs) queEs.textContent = esRegalo ? "Sobre de regalo"
-    : esDuelo ? "Sobre de DUELO"
+    : esDuelo ? "Sobre de BATALLA"
     : "Incluye 1 Carta";
 
   if(SESION.listos > 0){
@@ -4639,7 +4639,7 @@ var pideEsta = null;
     pie2.style.marginTop = "10px";
     pie2.appendChild(boton2("RENDIRSE", function(){
       blip("tic");
-      pregunta("RENDIRSE", "El duelo se acaba y gana " + d.rival + ". No se deshace.", async function(){
+      pregunta("RENDIRSE", "La batalla se acaba y gana " + d.rival + ". No se deshace.", async function(){
         var r = await manda("duelo-responder", { id: d.id, que: "rendirse" });
         if(r) await refresca(true);
       });
@@ -4738,8 +4738,8 @@ var pideEsta = null;
       var ya = document.createElement("p");
       ya.className = "due-t-pr es-gano";
       ya.textContent = sinAbrir === 1
-        ? "Tienes un sobre de duelo sin abrir."
-        : "Tienes " + sinAbrir + " sobres de duelo sin abrir.";
+        ? "Tienes un sobre de batalla sin abrir."
+        : "Tienes " + sinAbrir + " sobres de batalla sin abrir.";
       donde.appendChild(ya);
     }
 
@@ -4770,7 +4770,7 @@ var pideEsta = null;
     var gano = t.gane === true, perdio = t.gane === false;
     var tit = document.createElement("p");
     tit.className = "due-final " + (gano ? "es-bien" : perdio ? "es-mal" : "es-nada");
-    tit.textContent = gano ? "GANASTE" : perdio ? "PERDISTE" : "SE CAYO EL DUELO";
+    tit.textContent = gano ? "GANASTE" : perdio ? "PERDISTE" : "SE CAYO LA BATALLA";
     cuerpo.appendChild(tit);
 
     var quien = document.createElement("p");
@@ -4781,7 +4781,7 @@ var pideEsta = null;
     if(ganasteSobre){
       var premio = document.createElement("p");
       premio.className = "due-premio";
-      premio.textContent = "¡Y UN SOBRE DE DUELO!";
+      premio.textContent = "¡Y UN SOBRE DE BATALLA!";
       cuerpo.appendChild(premio);
       var premio2 = document.createElement("p");
       premio2.className = "due-premio-pie";
@@ -4876,7 +4876,7 @@ var pideEsta = null;
     nueva.appendChild(rueda());
     var c = document.createElement("p");
     c.className = "tru-de";
-    c.textContent = "Cada uno pone una carta a la vez. Gana la ronda el elemento que puede con el otro; si son el mismo, la de mas estrellas. Ganas el duelo con tres rondas de tres elementos distintos, o con tres del mismo.";
+    c.textContent = "Cada uno pone una carta a la vez. Gana la ronda el elemento que puede con el otro; si son el mismo, la de mas estrellas. Ganas la batalla con tres rondas de tres elementos distintos, o con tres del mismo.";
     nueva.appendChild(c);
 
     var gente = document.createElement("div");
@@ -4965,7 +4965,7 @@ var pideEsta = null;
         ? (t.gane ? "Le ganaste a " + t.rival : "Te gano " + t.rival)
         : t.estado === "rechazado" ? t.rival + " no quiso"
         : t.estado === "cancelado" ? "Cancelaste el reto a " + t.rival
-        : "Se cayo el duelo con " + t.rival;
+        : "Se cayo la batalla con " + t.rival;
       f.appendChild(txt);
       hist.appendChild(f);
     });

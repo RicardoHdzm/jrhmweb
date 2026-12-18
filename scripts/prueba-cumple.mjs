@@ -2787,7 +2787,7 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "y no pasa por aplicaEstado, que abriria cartas por detras del panel");
   vale(/var antes = SESION\.duelosobre \|\| 0;\s*refrescaSobres\(\)/.test(panelDue),
     "al cerrarse un duelo se vuelve a preguntar cuantos sobres llevas");
-  vale(panelDue.includes('premio.textContent = "¡Y UN SOBRE DE DUELO!";'),
+  vale(panelDue.includes('premio.textContent = "¡Y UN SOBRE DE BATALLA!";'),
     "y si ese duelo te dio uno, lo dice en la pantalla de como quedo");
   // Solo cuando sube de verdad: la cuarta victoria no da sobre, y el cartel
   // no debe salir por tener uno de antes sin abrir.
@@ -2987,7 +2987,7 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "y solo mientras le quede alguno por abrir");
   // El orden importa: el servidor gasta primero los de regalo, asi que el color
   // tiene que ser el del sobre que se va a abrir ahora y no el de otro.
-  vale(pagina.includes('? "Sobre de regalo"') && pagina.includes(': esDuelo ? "Sobre de DUELO"'),
+  vale(pagina.includes('? "Sobre de regalo"') && pagina.includes(': esDuelo ? "Sobre de BATALLA"'),
     "y lo dice con palabras, no solo con el color");
 
   // ---- la tabla de victorias ----
@@ -3027,7 +3027,7 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "el panel se acuerda del duelo que estabas jugando");
   vale(/if\(cerrado\)\{[\s\S]{0,1200}?final\(cerrado\);/.test(panelDue),
     "y al acabarse enseña como quedo en vez de volver solo a la sala");
-  vale(panelDue.includes('tit.textContent = gano ? "GANASTE" : perdio ? "PERDISTE" : "SE CAYO EL DUELO";'),
+  vale(panelDue.includes('tit.textContent = gano ? "GANASTE" : perdio ? "PERDISTE" : "SE CAYO LA BATALLA";'),
     "con un cartel que dice si ganaste o perdiste");
   vale(panelDue.includes('boton2("VOLVER", function(){') &&
     /viendo = null;[\s\S]{0,120}?pinta\(\);/.test(panelDue),

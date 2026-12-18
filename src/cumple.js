@@ -1486,7 +1486,7 @@ async function creaDuelo(request, env) {
     .bind(usuario.id, usuario.id, contra, contra)
     .all();
   for (const d of jugando.results || []) {
-    if (ahora - d.movido < DUELO_CADUCA) return mal('Uno de los dos ya esta en un duelo.');
+    if (ahora - d.movido < DUELO_CADUCA) return mal('Uno de los dos ya esta en una batalla.');
     await db
       .prepare("UPDATE duelos SET estado = 'caducado', resuelto = ? WHERE id = ? AND estado = 'jugando'")
       .bind(ahora, d.id)
@@ -1540,14 +1540,14 @@ async function respondeDuelo(request, env) {
 
   const id = parseInt(cuerpo.id, 10);
   const que = String(cuerpo.que || '');
-  if (!Number.isInteger(id)) return mal('Ese duelo no existe.');
+  if (!Number.isInteger(id)) return mal('Esa batalla no existe.');
   if (['aceptar', 'rechazar', 'cancelar', 'rendirse'].indexOf(que) < 0) return mal('Peticion invalida.');
 
   const db = env.CUMPLE_DB;
   const ahora = Date.now();
   let d = await db.prepare('SELECT * FROM duelos WHERE id = ?').bind(id).first();
-  if (!d) return mal('Ese duelo no existe.');
-  if (d.reta !== usuario.id && d.contra !== usuario.id) return mal('Ese duelo no es tuyo.');
+  if (!d) return mal('Esa batalla no existe.');
+  if (d.reta !== usuario.id && d.contra !== usuario.id) return mal('Esa batalla no es tuya.');
   d = await caducaSiToca(db, d, ahora);
 
   if (que === 'cancelar') {
@@ -1569,7 +1569,7 @@ async function respondeDuelo(request, env) {
   }
 
   if (que === 'rendirse') {
-    if (d.estado !== 'jugando') return mal('Ese duelo ya termino.');
+    if (d.estado !== 'jugando') return mal('Esa batalla ya termino.');
     const otro = d.reta === usuario.id ? d.contra : d.reta;
     const r = await db
       .prepare("UPDATE duelos SET estado = 'hecho', gana = ?, resuelto = ? WHERE id = ? AND estado = 'jugando'")
@@ -1591,7 +1591,7 @@ async function respondeDuelo(request, env) {
     )
     .bind(ahora - DUELO_CADUCA, d.reta, d.contra, d.reta, d.contra)
     .first();
-  if (otroJuega) return mal('Uno de los dos ya esta en un duelo.');
+  if (otroJuega) return mal('Uno de los dos ya esta en una batalla.');
 
   const manoReta = await reparte(db, d.reta, [], MANO);
   const manoContra = await reparte(db, d.contra, [], MANO);
@@ -1624,16 +1624,16 @@ async function poneDuelo(request, env) {
 
   const id = parseInt(cuerpo.id, 10);
   const num = String(cuerpo.carta || '');
-  if (!Number.isInteger(id)) return mal('Ese duelo no existe.');
+  if (!Number.isInteger(id)) return mal('Esa batalla no existe.');
   if (!POR_NUM.has(num)) return mal('Esa carta no existe.');
 
   const db = env.CUMPLE_DB;
   const ahora = Date.now();
   let d = await db.prepare('SELECT * FROM duelos WHERE id = ?').bind(id).first();
-  if (!d) return mal('Ese duelo no existe.');
-  if (d.reta !== usuario.id && d.contra !== usuario.id) return mal('Ese duelo no es tuyo.');
+  if (!d) return mal('Esa batalla no existe.');
+  if (d.reta !== usuario.id && d.contra !== usuario.id) return mal('Esa batalla no es tuya.');
   d = await caducaSiToca(db, d, ahora);
-  if (d.estado !== 'jugando') return mal('Ese duelo ya termino.');
+  if (d.estado !== 'jugando') return mal('Esa batalla ya termino.');
 
   const soyReta = d.reta === usuario.id;
   const mano = leeLista(soyReta ? d.mano_reta : d.mano_contra);
