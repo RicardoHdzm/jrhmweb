@@ -205,7 +205,7 @@
       "num": "026",
       "nombre": "Coleccionista",
       "rareza": 4,
-      "elemento": "AGUA",
+      "elemento": "PLANTA",
       "img": "img/rick15.webp?v=9f3d02ec",
       "alt": "Rick convertido en figura de coleccion dentro de su caja"
     },
@@ -237,7 +237,7 @@
       "num": "030",
       "nombre": "Mejor que nadie mas",
       "rareza": 5,
-      "elemento": "PLANTA",
+      "elemento": "AGUA",
       "img": "img/rick.webp?v=d0a6f52f",
       "alt": "Rick en el estadio rodeado de su equipo de criaturas"
     },
