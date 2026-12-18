@@ -4616,6 +4616,11 @@ var pideEsta = null;
 
   // ---- la sala ----
 
+    // La tabla de victorias. Cerrada de entrada: es para mirarla cuando te
+    // apetece, no algo que haya que apartar para llegar a lo de jugar.
+    var vic = sec("TABLA DE LIDERES", 0, false);
+    pintaTabla(vic);
+
   function sala(){
     var rec = sec("TE RETAN", mios.recibidos.length, mios.recibidos.length > 0);
     if(!mios.recibidos.length) vacio(rec, "Nadie te ha retado.");
@@ -4713,11 +4718,6 @@ var pideEsta = null;
       else buscado = "";
       nueva.appendChild(gente);
     }
-
-    // La tabla de victorias. Cerrada de entrada: es para mirarla cuando te
-    // apetece, no algo que haya que apartar para llegar a lo de jugar.
-    var vic = sec("TABLA DE LIDERES", 0, false);
-    pintaTabla(vic);
 
     var cerrados = mios.historial || [];
     // Sin la cuenta al lado: son siempre los ultimos diez como mucho, asi que
