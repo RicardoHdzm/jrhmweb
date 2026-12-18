@@ -125,6 +125,26 @@ p{margin:0}
   padding-bottom:28px;
   grid-template-rows:1fr auto;perspective:1100px;position:relative}
 .defs{position:absolute;width:0;height:0;overflow:hidden}
+/* ===== la pantalla de carga =====
+   Por encima de todo, inicio de sesion incluido (ese va en 60). */
+.carga{position:fixed;inset:0;z-index:70;display:grid;place-items:center;
+  background:var(--bg);transition:opacity .28s ease}
+.carga[hidden]{display:none}
+.carga.se-va{opacity:0;pointer-events:none}
+.carga-in{display:grid;gap:18px;justify-items:center}
+/* pixelated: el logo son pixeles de verdad y al agrandarlo el navegador lo
+   emborrona por defecto, que al lado de la fuente canta mucho. */
+.carga-logo{width:96px;height:96px;display:block;image-rendering:pixelated}
+.carga-barra{width:150px;height:9px;border:1px solid var(--line);
+  background:#0b0b0b;padding:2px}
+/* Arranca con algo puesto: el ancho lo maneja el JS, pero entre que llega la
+   pagina y corre el script la barra se veria del todo vacia. */
+.carga-barra i{display:block;height:100%;width:8%;background:var(--hot);
+  transition:width .25s ease}
+@media (prefers-reduced-motion: reduce){
+  .carga,.carga-barra i{transition:none}
+}
+
 .ruido{position:fixed;inset:0;pointer-events:none;z-index:40;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
 
@@ -1013,6 +1033,10 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 /* La mesa */
 .due-mesa{display:grid;gap:12px}
 .due-rival{font-size:7px;color:var(--hot);letter-spacing:.14em;line-height:2.4}
+/* En la pantalla de como quedo va todo centrado bajo el cartel. El resto de
+   la linea ya lo estaba, y el nombre y el boton se quedaban a la izquierda. */
+.due-rival.es-centro{text-align:center}
+.tru-b.es-centro{justify-content:center}
 .due-marca{display:grid;grid-template-columns:1fr auto 1fr;gap:4px 8px;
   border:1px solid var(--line);padding:10px 8px;background:#0b0b0b}
 .due-m-tit{font-size:6px;color:var(--dim);letter-spacing:.1em;line-height:2}
@@ -1062,6 +1086,12 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .due-final.es-bien{color:var(--bien)}
 .due-final.es-mal{color:var(--mal)}
 .due-final.es-nada{color:var(--dim)}
+/* El naranja es el mismo del sobre de duelo: el cartel y el sobre que te
+   espera en el inicio son la misma cosa, y asi se reconoce sin leer. */
+.due-premio{font-size:7.5px;letter-spacing:.12em;line-height:2.2;text-align:center;
+  color:#f58a20}
+.due-premio-pie{font-size:6px;letter-spacing:.08em;line-height:2;text-align:center;
+  color:var(--dim)}
 .due-fallo{font-size:6.5px;letter-spacing:.08em;line-height:2.2;text-align:center}
 .due-fallo.es-bien{color:var(--bien)}
 .due-fallo.es-mal{color:var(--mal)}
@@ -1132,6 +1162,17 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 </style>
 </head>
 <body>
+
+<!-- La pantalla de carga. Esta en el HTML y no se crea desde JS a proposito:
+     lo que tapa es el rato que va desde que llega la pagina hasta que el
+     servidor contesta quien eres, y para eso tiene que estar pintada antes de
+     que corra ningun script. Empieza visible; cargaFin() le pone hidden. -->
+<div class="carga" id="carga" role="status" aria-label="Cargando">
+  <div class="carga-in">
+    <img class="carga-logo" src="/logo.gif" alt="JRHM" width="96" height="96" decoding="async">
+    <div class="carga-barra"><i id="carga-i"></i></div>
+  </div>
+</div>
 
 <div class="ruido"></div>
 
@@ -3004,6 +3045,53 @@ async function pideYo(){
   return r.json();
 }
 
+// Vuelve a preguntar cuantos sobres llevas y repinta esa parte del inicio.
+//
+// No pasa por aplicaEstado a proposito: esa ademas decide si te abre una carta
+// en pantalla, y aqui se llama con el panel del duelo delante, asi que estaria
+// abriendo cosas por detras sin que nadie lo vea.
+/* ===== la pantalla de carga =====
+   La barra va por hitos de verdad y no con una animacion a tiempo fijo: se
+   mueve cuando llega el catalogo, cuando el servidor dice quien eres y cuando
+   la ilustracion que vas a ver esta descargada. Una barra inventada que acaba
+   antes que la pagina es justo lo que hace dudar de si se colgo. */
+var cargaCaja = document.getElementById("carga");
+var cargaRaya = document.getElementById("carga-i");
+var cargaDesde = Date.now();
+var cargaIda = false;
+
+function cargaVa(pct){
+  if(cargaRaya) cargaRaya.style.width = Math.max(0, Math.min(100, pct)) + "%";
+}
+
+function cargaFin(){
+  if(cargaIda || !cargaCaja) return;
+  cargaIda = true;
+  cargaVa(100);
+  // Un minimo en pantalla. Con la pagina ya en cache esto acaba en cincuenta
+  // milisegundos, y un parpadeo se ve peor que no poner nada.
+  var falta = Math.max(0, 420 - (Date.now() - cargaDesde));
+  setTimeout(function(){
+    cargaCaja.classList.add("se-va");
+    setTimeout(function(){ cargaCaja.hidden = true; }, 300);
+  }, falta);
+}
+
+// Red de seguridad. Pase lo que pase se quita: quedarse tapado por la pantalla
+// de carga es peor que cualquier fallo, y los fallos ya se cuentan debajo.
+setTimeout(cargaFin, 8000);
+
+async function refrescaSobres(){
+  try {
+    var d = await pideYo();
+    if(!d || !d.dentro) return false;
+    guardaSesion(d);
+    pintaSobre();
+    pintaBarra();
+    return true;
+  } catch(e){ return false; }
+}
+
 function avisa(texto){
   var e = document.getElementById("estado");
   if(e) e.textContent = texto;
@@ -4230,6 +4318,9 @@ var pideEsta = null;
   var tabla = null;
   // Para que el aviso de como quedo suene una sola vez y no en cada sondeo.
   var sonado = null;
+  // Si el duelo que acabas de ver te dio sobre. Es solo para el cartel: quien
+  // manda de verdad es SESION.duelosobre.
+  var ganasteSobre = false;
 
   // Secciones plegables, las mismas que el intercambio.
   function sec(titulo, cuantas, abre){
@@ -4670,9 +4761,20 @@ var pideEsta = null;
     cuerpo.appendChild(tit);
 
     var quien = document.createElement("p");
-    quien.className = "due-rival";
+    quien.className = "due-rival es-centro";
     quien.textContent = "Contra " + t.rival;
     cuerpo.appendChild(quien);
+
+    if(ganasteSobre){
+      var premio = document.createElement("p");
+      premio.className = "due-premio";
+      premio.textContent = "¡Y UN SOBRE DE DUELO!";
+      cuerpo.appendChild(premio);
+      var premio2 = document.createElement("p");
+      premio2.className = "due-premio-pie";
+      premio2.textContent = "Te espera en el inicio.";
+      cuerpo.appendChild(premio2);
+    }
 
     var rondas = t.rondas || [];
     if(rondas.length){
@@ -4708,11 +4810,12 @@ var pideEsta = null;
     }
 
     var bot = document.createElement("div");
-    bot.className = "tru-b";
+    bot.className = "tru-b es-centro";
     bot.style.marginTop = "12px";
     bot.appendChild(boton2("VOLVER", function(){
       blip("tic");
       viendo = null;
+      ganasteSobre = false;
       pinta();
     }));
     cuerpo.appendChild(bot);
@@ -4904,7 +5007,22 @@ var pideEsta = null;
         // Acaba de cerrarse uno: la tabla ya no vale, que puede haber cambiado
         // justo ahora. Se pide de nuevo sin esperar, que el cartel no depende
         // de ella.
-        if(sonado !== cerrado.id) traeTabla();
+        if(sonado !== cerrado.id){
+          traeTabla();
+          // Ganar el tercero te da un sobre, y hasta ahora nadie se enteraba
+          // hasta recargar la pagina a mano: el contador del inicio se
+          // quedaba como estaba y el duelo no decia nada.
+          var antes = SESION.duelosobre || 0;
+          refrescaSobres().then(function(hubo){
+            if(!hubo) return;
+            if((SESION.duelosobre || 0) <= antes) return;
+            ganasteSobre = true;
+            blip("moneda");
+            // Repintar para que salga el cartel. No se repite: final() ya
+            // dejo sonado puesto, asi que esta rama no se vuelve a entrar.
+            pinta();
+          });
+        }
         final(cerrado);
         return;
       }
@@ -5112,8 +5230,12 @@ var arrancarMusica;
     try{
       var cat = await (await fetch("cartas.json")).json();
       guardaCatalogo(cat.cartas);
+      cargaVa(45);
     }catch(e){
       est.textContent = "No se pudo cargar el set. Recarga la pagina.";
+      // Antes del return: si no, el aviso se queda detras del cartel y la
+      // pantalla parece colgada hasta que salta la red de seguridad.
+      cargaFin();
       return;
     }
 
@@ -5123,6 +5245,21 @@ var arrancarMusica;
       aplicaEstado({ dentro: false });
       est.textContent = "Sin conexion con el servidor.";
     }
+    cargaVa(80);
+
+    // Lo ultimo es la ilustracion que se va a ver. Quitando el cartel antes,
+    // lo que aparece es el marco de la carta con el hueco en negro.
+    try{
+      var arte = document.getElementById("arte");
+      if(arte && arte.getAttribute("src") && !arte.complete){
+        await new Promise(function(ok){
+          arte.addEventListener("load", ok, { once: true });
+          arte.addEventListener("error", ok, { once: true });
+          setTimeout(ok, 2500);
+        });
+      }
+    }catch(e){}
+    cargaFin();
   })();
 })();
 </script>

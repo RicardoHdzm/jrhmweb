@@ -2758,6 +2758,51 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(panelDue.split('classList.add("due-pierde")').length - 1 === 4,
     "y se apaga en los dos sitios donde se ve una ronda: la mesa y el final");
 
+  // ---- el sobre ganado se ve sin recargar ----
+  // Ganar el tercer duelo te da un sobre. Antes no habia ni rastro: el
+  // contador del inicio seguia igual hasta darle a ACTUALIZAR, que recarga
+  // la pagina entera.
+  vale(pagina.includes("async function refrescaSobres(){"),
+    "hay un refresco corto de los sobres");
+  // Por aplicaEstado no, que ademas decide si abrirte una carta en pantalla,
+  // y esto corre con el panel del duelo delante.
+  vale(!/async function refrescaSobres\(\)\{[\s\S]{0,420}?aplicaEstado\(/.test(pagina),
+    "y no pasa por aplicaEstado, que abriria cartas por detras del panel");
+  vale(/var antes = SESION\.duelosobre \|\| 0;\s*refrescaSobres\(\)/.test(panelDue),
+    "al cerrarse un duelo se vuelve a preguntar cuantos sobres llevas");
+  vale(panelDue.includes('premio.textContent = "¡Y UN SOBRE DE DUELO!";'),
+    "y si ese duelo te dio uno, lo dice en la pantalla de como quedo");
+  // Solo cuando sube de verdad: la cuarta victoria no da sobre, y el cartel
+  // no debe salir por tener uno de antes sin abrir.
+  vale(panelDue.includes("if((SESION.duelosobre || 0) <= antes) return;"),
+    "solo cuando el numero sube, no por tener uno viejo sin abrir");
+  vale(panelDue.includes("ganasteSobre = false;"),
+    "y el cartel se olvida al volver a la sala");
+
+  // ---- la pantalla de carga ----
+  // En el HTML y no creada desde JS: lo que tapa es el rato entre que llega
+  // la pagina y contesta el servidor, asi que tiene que estar pintada antes
+  // de que corra ningun script.
+  vale(/<div class="carga" id="carga"[\s\S]{0,400}?carga-barra/.test(pagina),
+    "la pantalla de carga viene en el HTML, no la monta el JS");
+  vale(pagina.includes('<img class="carga-logo" src="/logo.gif"'),
+    "con el logo de JRHM");
+  vale(pagina.includes(".carga-logo{width:96px;height:96px;display:block;image-rendering:pixelated}"),
+    "sin emborronarle los pixeles");
+  // Los tres hitos, en orden: catalogo, quien eres, y la ilustracion que se
+  // va a ver. Una barra a tiempo fijo que acaba antes que la pagina es justo
+  // lo que hace dudar de si se colgo.
+  vale(pagina.includes("cargaVa(45);") && pagina.includes("cargaVa(80);") &&
+    pagina.includes("function cargaFin(){"),
+    "y la barra avanza con hitos de verdad");
+  vale(pagina.indexOf("cargaVa(45);") < pagina.indexOf("cargaVa(80);"),
+    "en orden: primero el catalogo y luego la sesion");
+  // Quedarse tapado por la pantalla de carga es peor que cualquier fallo.
+  vale(pagina.includes("setTimeout(cargaFin, 8000);"),
+    "hay red de seguridad: pase lo que pase el cartel se va");
+  vale(/est\.textContent = "No se pudo cargar el set[\s\S]{0,260}?cargaFin\(\);/.test(pagina),
+    "y si el catalogo falla se quita antes de rendirse, que si no el aviso queda detras");
+
   // ---- el sello del elemento en la carta y en la coleccion ----
   // Los dos ayudantes viven en global. Estaban dentro del IIFE del duelo y
   // pintaCarta, que es global, no los alcanzaba: daba ReferenceError al abrir
@@ -2959,12 +3004,12 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(panelDue.includes("var viendo = null;") &&
     panelDue.includes("viendo = mios.duelo.id;"),
     "el panel se acuerda del duelo que estabas jugando");
-  vale(/if\(cerrado\)\{[\s\S]{0,400}?final\(cerrado\);/.test(panelDue),
+  vale(/if\(cerrado\)\{[\s\S]{0,1200}?final\(cerrado\);/.test(panelDue),
     "y al acabarse enseña como quedo en vez de volver solo a la sala");
   vale(panelDue.includes('tit.textContent = gano ? "GANASTE" : perdio ? "PERDISTE" : "SE CAYO EL DUELO";'),
     "con un cartel que dice si ganaste o perdiste");
   vale(panelDue.includes('boton2("VOLVER", function(){') &&
-    /viendo = null;\s*pinta\(\);/.test(panelDue),
+    /viendo = null;[\s\S]{0,120}?pinta\(\);/.test(panelDue),
     "y solo se sale de ahi dandole a VOLVER");
 
   // La ultima ronda es la que se juega y cierra el duelo en el mismo
