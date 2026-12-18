@@ -120,7 +120,18 @@ const TOPE_DIARIO = 3;
 // Solo cuentan para el tope los duelos que llegaron a empezar. Un reto
 // rechazado no gasta turno: si gastara, cualquiera podria dejarte sin partidas
 // del dia a base de retarte y que tu dijeras que no.
-const CUENTAN_HOY = "('jugando', 'hecho', 'caducado')";
+//
+// Y tampoco gasta uno que se cayo sin empezar. Un reto que nadie acepta caduca
+// solo a los diez minutos, y antes contaba: retabas a alguien que no estaba
+// mirando el telefono y ya te habias quedado sin una de las tres. Se distingue
+// por la mano, que se reparte al aceptar: un duelo caducado que sigue con la
+// mano vacia es uno que nunca llego a jugarse. Vacia y no nula: la columna
+// nace con '[]' puesto. Y aceptar sin cartas no se puede, asi que una mano con
+// algo dentro significa que la partida empezo de verdad. Uno que si empezo y se
+// quedo a medias si cuenta, que si no, abandonar seria la manera de saltarse el
+// tope.
+const CUENTA_HOY =
+  "(estado IN ('jugando', 'hecho') OR (estado = 'caducado' AND mano_reta <> '[]'))";
 
 // La fiesta es en Culiacan, que va en UTC-7 todo el año: Sinaloa no cambia la
 // hora. El dia del tope tiene que empezar a medianoche de alla y no a
@@ -1361,13 +1372,13 @@ async function apuntaVictorias(db, id) {
     .run();
 }
 
-// Cuantas veces han jugado hoy estos dos. Solo los que empezaron: ver CUENTAN_HOY.
+// Cuantas veces han jugado hoy estos dos. Solo los que empezaron: ver CUENTA_HOY.
 async function partidasDeHoy(db, a, b, ahora) {
   const f = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM duelos
         WHERE ((reta = ? AND contra = ?) OR (reta = ? AND contra = ?))
-          AND estado IN ${CUENTAN_HOY}
+          AND ${CUENTA_HOY}
           AND creado >= ?`
     )
     .bind(a, b, b, a, arrancaElDia(ahora))
@@ -1389,13 +1400,35 @@ async function reparte(db, usuario, mano, cuantas) {
     if (i >= 0) quedan.splice(i, 1);
   }
 
+  // Los elementos que ya hay en la mano.
+  const tengo = new Set();
+  for (const n of mano) {
+    const c = POR_NUM.get(n);
+    if (c) tengo.add(c.elemento);
+  }
+
   const sale = [];
   for (let i = 0; i < cuantas; i++) {
     const bolsa = quedan.length ? quedan : todas.slice();
     if (!bolsa.length) break;
-    const j = Math.floor(Math.random() * bolsa.length);
-    sale.push(bolsa[j]);
-    if (quedan.length) quedan.splice(j, 1);
+
+    // Si a la mano le falta un elemento y hay con que taparlo, sale eso antes
+    // que nada. Repartiendo a ciegas, con cinco cartas sacadas de una coleccion
+    // repartida en tres elementos te quedas sin uno de ellos casi una de cada
+    // dos veces, y entonces solo te queda ir a por tres iguales: media partida
+    // jugandose sola. Esto no regala cartas, solo elige cual de las tuyas sale.
+    let eleg = bolsa.filter((n) => {
+      const c = POR_NUM.get(n);
+      return c && !tengo.has(c.elemento);
+    });
+    if (!eleg.length) eleg = bolsa;
+
+    const n = eleg[Math.floor(Math.random() * eleg.length)];
+    sale.push(n);
+    const c = POR_NUM.get(n);
+    if (c) tengo.add(c.elemento);
+    const j = quedan.indexOf(n);
+    if (j >= 0) quedan.splice(j, 1);
   }
   return sale;
 }
@@ -1780,7 +1813,7 @@ async function misDuelos(request, env) {
     .prepare(
       `SELECT reta, contra, COUNT(*) AS n FROM duelos
         WHERE (reta = ? OR contra = ?)
-          AND estado IN ${CUENTAN_HOY}
+          AND ${CUENTA_HOY}
           AND creado >= ?
         GROUP BY reta, contra`
     )

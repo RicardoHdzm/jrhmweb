@@ -2749,6 +2749,18 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(panelDue.split('classList.add("due-pierde")').length - 1 === 4,
     "y se apaga en los dos sitios donde se ve una ronda: la mesa y el final");
 
+  // ---- lo ganado, apilado por elemento ----
+  // En una fila seguida no se veia lo unico que importa mirando el marcador:
+  // cuanto te falta para cerrar, que es tres iguales o una de cada.
+  vale(pagina.includes(".due-m-pila{display:flex;flex-direction:column"),
+    "cada elemento ganado tiene su columna");
+  vale(/if\(!porEl\[x\]\)\{ porEl\[x\] = 0; orden\.push\(x\); \}/.test(panelDue),
+    "y las repetidas se apilan debajo de la suya");
+  // Por orden de primera victoria: en un orden fijo, ganar un elemento nuevo
+  // meteria una columna por delante y las de antes se moverian de sitio.
+  vale(panelDue.includes('pila.className = "due-m-pila";'),
+    "con la columna puesta por orden de primera victoria");
+
   // ---- el simbolo del elemento, pegado a su palabra ----
   // Centrado por flex. Con vertical-align habia que acertar un desplazamiento
   // en pixeles contra la linea base de la fuente, y a seis pixeles fallar por
@@ -2800,10 +2812,33 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
 
   // ---- el tope de partidas al dia ----
   vale(fuente.includes("const TOPE_DIARIO = 3;"), "hay tope de partidas al dia");
-  vale(fuente.includes("const CUENTAN_HOY = \"('jugando', 'hecho', 'caducado')\";"),
+  vale(fuente.includes("\"(estado IN ('jugando', 'hecho') OR (estado = 'caducado' AND mano_reta <> '[]'))\""),
     "y solo cuentan las que empezaron, que si no te dejan sin dia a base de retarte");
-  vale(!/const CUENTAN_HOY = [^;]*abierto/.test(fuente),
+  vale(!/const CUENTA_HOY = [^;]*'abierto'/.test(fuente),
     "un reto sin responder no gasta turno");
+  // Un reto que nadie acepta caduca solo a los diez minutos. Si eso gastara
+  // partida, retar a alguien que no mira el telefono te costaria una de las
+  // tres sin haber jugado nada. Se distingue por la mano, que solo se
+  // reparte al aceptar; la columna nace con '[]', no con NULL.
+  vale(!/caducado' AND mano_reta IS NOT NULL/.test(fuente),
+    "y un duelo caducado se mide por la mano repartida, no por NULL");
+  vale(!fuente.includes("CUENTAN_HOY"),
+    "sin rastros del nombre viejo, que dejaria una consulta rota");
+  vale((fuente.match(/AND \$\{CUENTA_HOY\}/g) || []).length === 2,
+    "y la misma regla en los dos sitios que cuentan partidas");
+
+  // ---- la mano no te deja sin un elemento ----
+  // Repartiendo a ciegas, una de cada tres manos venia sin uno de los tres
+  // elementos, y con una coleccion torcida eran ocho de cada diez. Entonces
+  // lo de "una de cada" es inalcanzable y media partida se juega sola.
+  vale(fuente.includes("const tengo = new Set();") &&
+    /return c && !tengo\.has\(c\.elemento\);/.test(fuente),
+    "al repartir sale antes un elemento que te falte");
+  vale(fuente.includes("if (!eleg.length) eleg = bolsa;"),
+    "y si no hay con que taparlo, se reparte como siempre");
+  // Elige cual de TUS cartas sale, no saca ninguna de la nada.
+  vale(fuente.includes("SELECT num FROM cartas WHERE usuario = ? AND gold = 0"),
+    "siempre de tu propia coleccion");
   vale(fuente.includes("async function partidasDeHoy(db, a, b, ahora)") &&
     fuente.includes("if (hoy >= TOPE_DIARIO)"),
     "retar por encima del tope se para en el servidor");

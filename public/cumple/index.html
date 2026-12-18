@@ -1016,7 +1016,8 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .due-marca{display:grid;grid-template-columns:1fr auto 1fr;gap:4px 8px;
   border:1px solid var(--line);padding:10px 8px;background:#0b0b0b}
 .due-m-tit{font-size:6px;color:var(--dim);letter-spacing:.1em;line-height:2}
-.due-m-el{display:flex;gap:4px;flex-wrap:wrap;min-height:12px}
+.due-m-el{display:flex;gap:4px;flex-wrap:wrap;min-height:12px;align-items:flex-start}
+.due-m-pila{display:flex;flex-direction:column;gap:3px}
 .due-m-el b{font-size:6px;letter-spacing:.08em;line-height:2;font-weight:normal}
 .due-m-vs{font-size:6px;color:var(--dim2);align-self:center}
 
@@ -4348,7 +4349,23 @@ var pideEsta = null;
       e.className = "due-m-el";
       e.style.gridColumn = col;
       e.style.gridRow = "2";
-      if(lista.length) lista.forEach(function(x){ e.appendChild(etiquetaEl(x)); });
+      // Agrupadas por elemento: cada elemento abre su columna y las que se
+      // repiten se apilan debajo de la suya. En fila seguida no se veia lo
+      // unico que importa, que es cuanto te falta para cerrar: tres iguales o
+      // una de cada. Por orden de primera victoria y no en un orden fijo, que
+      // asi una columna nueva se añade a la derecha y las de antes no bailan.
+      var orden = [];
+      var porEl = {};
+      lista.forEach(function(x){
+        if(!porEl[x]){ porEl[x] = 0; orden.push(x); }
+        porEl[x]++;
+      });
+      if(orden.length) orden.forEach(function(nombre){
+        var pila = document.createElement("div");
+        pila.className = "due-m-pila";
+        for(var i = 0; i < porEl[nombre]; i++) pila.appendChild(etiquetaEl(nombre));
+        e.appendChild(pila);
+      });
       else {
         var g = document.createElement("b");
         g.style.color = "var(--dim2)";
