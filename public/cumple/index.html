@@ -3146,7 +3146,13 @@ function aplicaEstado(d){
           (quienTiene[selPide.value] || []).forEach(function(g){
             var o = document.createElement("option");
             o.value = g.id;
-            o.textContent = g.nombre;
+            // Cuantas tiene de la que buscas. Sin este numero las filas se ven
+            // todas iguales, y no lo son: a quien lleva tres le sobran dos, y
+            // es mucho mas probable que suelte una que quien tiene la suya y
+            // nada mas. Va en el texto de la opcion y no en una marca aparte
+            // porque asi se sigue leyendo con la lista cerrada, que es como
+            // se ve el que ya elegiste.
+            o.textContent = g.nombre + "  x" + (suyasDe(g)[selPide.value] || 0);
             selQuien.appendChild(o);
           });
         }

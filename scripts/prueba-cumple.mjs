@@ -2185,6 +2185,12 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "y las opciones tambien van de color donde el navegador lo pinta");
   vale(pagina.includes('" x" + mias[n] + "  ') && pagina.includes("ya la tienes"),
     "y QUE BUSCAS dice cuantas tienes ya de esa carta");
+  // Y al otro lado del trato lo mismo: cuantas tiene cada uno de la que
+  // buscas. A quien lleva tres le sobran dos, y sin el numero las filas de
+  // A QUIEN se ven todas iguales. Va en el texto de la opcion a proposito,
+  // que es lo unico que se sigue leyendo con la lista cerrada.
+  vale(pagina.includes('o.textContent = g.nombre + "  x" + (suyasDe(g)[selPide.value] || 0);'),
+    "y A QUIEN dice cuantas tiene cada uno de esa misma carta");
 }
 
 // --- el sobre de regalo ---
