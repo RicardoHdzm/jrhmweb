@@ -4482,8 +4482,24 @@ var pideEsta = null;
     pinta();
   }
 
-  function arranca(){ para(); reloj = setInterval(function(){ refresca(false); }, 2000); }
-  function para(){ if(reloj) clearInterval(reloj); reloj = null; }
+  // Dos ritmos. Dentro de una batalla se pregunta cada dos segundos, que ahi
+  // esperas la jugada del otro y el retraso se nota. Fuera, mirando la lista
+  // de rivales o tus retos, cada cinco: no cambia nada que no puedas esperar
+  // y son mas de la mitad de las preguntas del dia.
+  //
+  // Sin esto el panel abierto preguntaba cada dos segundos siempre, y era con
+  // diferencia lo que mas veces tocaba la base de datos de todo el sitio.
+  var ritmo = 0;
+  function arranca(ms){
+    ms = ms || 5000;
+    // Si ya va a ese ritmo se deja en paz: esto se llama en cada pintada, y
+    // reiniciar el reloj cada vez retrasaria la siguiente pregunta siempre.
+    if(reloj && ritmo === ms) return;
+    para();
+    ritmo = ms;
+    reloj = setInterval(function(){ refresca(false); }, ms);
+  }
+  function para(){ if(reloj) clearInterval(reloj); reloj = null; ritmo = 0; }
 
   // ---- la mesa ----
 
@@ -5024,9 +5040,11 @@ var pideEsta = null;
       // Suena la de batalla mientras haya una en marcha delante. Se llama en
       // cada sondeo, pero musicaBatalla se sale sola si ya estaba puesta.
       if(window.musicaBatalla) musicaBatalla(true);
+      arranca(2000);
       mesa(mios.duelo);
       return;
     }
+    arranca(5000);
     if(window.musicaBatalla) musicaBatalla(false);
     // Se acabo uno que estabas jugando: primero como quedo, y a la sala solo
     // cuando lo diga la persona.

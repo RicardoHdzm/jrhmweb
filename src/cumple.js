@@ -1008,15 +1008,16 @@ async function gente(request, env) {
 
   // Quien tiene que, para poder pedirle. Se enseña el nombre y el conteo, no
   // el correo de nadie.
+  // Solo los nombres. Antes esto hacia LEFT JOIN con cartas y agrupaba, o sea
+  // que leia la tabla entera de cartas en cada llamada para sacar tres numeros:
+  // copias, distintas y tiene. De esos, distintas y tiene no los usaba nadie, y
+  // copias sale de la consulta de abajo sumando. Con 57 invitados y 1133 cartas
+  // eran 1190 filas leidas por llamada en vez de 57, y esto solo era el 34% del
+  // gasto diario de D1 de la cuenta.
   const { results } = await env.CUMPLE_DB.prepare(
-    `SELECT u.id, u.nombre,
-            COUNT(c.id)                                   AS copias,
-            COUNT(DISTINCT c.num)                         AS distintas,
-            SUM(CASE WHEN c.id IS NULL THEN 0 ELSE 1 END) AS tiene
-       FROM usuarios u LEFT JOIN cartas c ON c.usuario = u.id
-      WHERE u.id <> ?
-      GROUP BY u.id
-      ORDER BY u.nombre COLLATE NOCASE`
+    `SELECT id, nombre FROM usuarios
+      WHERE id <> ?
+      ORDER BY nombre COLLATE NOCASE`
   )
     .bind(usuario.id)
     .all();
@@ -1042,9 +1043,14 @@ async function gente(request, env) {
   // pero cada una solo con las de su clase, asi que mezclarlas aqui acabaria
   // ofreciendo una dorada por una normal.
   const suCarta = {}, suGold = {};
+  // copias es cuantas tiene en total, contando repetidas y doradas. La pagina
+  // solo mira si pasa de cero, para no ofrecerle un cambio a quien no tiene
+  // nada todavia.
+  const cuantas = {};
   for (const f of suyas) {
     const golds = f.golds || 0;
     const normales = f.copias - golds;
+    cuantas[f.usuario] = (cuantas[f.usuario] || 0) + f.copias;
     if (normales > 0) (suCarta[f.usuario] ||= {})[f.num] = normales;
     if (golds > 0) (suGold[f.usuario] ||= {})[f.num] = golds;
   }
@@ -1053,8 +1059,7 @@ async function gente(request, env) {
     gente: results.map((u) => ({
       id: u.id,
       nombre: u.nombre,
-      copias: u.copias,
-      distintas: u.distintas,
+      copias: cuantas[u.id] || 0,
       cartas: suCarta[u.id] || {},
       strickes: suGold[u.id] || {},
     })),
@@ -1742,14 +1747,28 @@ async function misDuelos(request, env) {
 
   const filas = await db
     .prepare(
-      `SELECT d.*, r.nombre AS reta_nombre, c.nombre AS contra_nombre
+      // Esto se pregunta cada dos segundos con el panel abierto, asi que es
+      // la consulta mas repetida del sitio con diferencia y cada fila que lee
+      // se multiplica por mucho.
+      //
+      // Un solo JOIN, el del rival. Antes se traian los dos nombres, el tuyo y
+      // el suyo, y el tuyo se tiraba a la linea siguiente: de cada duelo salian
+      // tres filas leidas en vez de dos. Tu nombre ya lo sabemos sin preguntar.
+      //
+      // Y el IN con UNION en vez de "reta = ? OR contra = ?". El OR tampoco
+      // estaba mal: SQLite lo resuelve con MULTI-INDEX OR y usa los dos
+      // indices. Pero asi las dos mitades entran por indice de cobertura, que
+      // se lee entero sin tocar la tabla.
+      `SELECT d.*, o.nombre AS rival_nombre
          FROM duelos d
-         JOIN usuarios r ON r.id = d.reta
-         JOIN usuarios c ON c.id = d.contra
-        WHERE d.reta = ? OR d.contra = ?
+         JOIN usuarios o
+           ON o.id = CASE WHEN d.reta = ?1 THEN d.contra ELSE d.reta END
+        WHERE d.id IN (SELECT id FROM duelos WHERE reta = ?1
+                       UNION
+                       SELECT id FROM duelos WHERE contra = ?1)
         ORDER BY d.id DESC LIMIT 40`
     )
-    .bind(usuario.id, usuario.id)
+    .bind(usuario.id)
     .all();
 
   const recibidos = [];
@@ -1760,7 +1779,7 @@ async function misDuelos(request, env) {
   for (let d of filas.results || []) {
     d = await caducaSiToca(db, d, ahora);
     const soyReta = d.reta === usuario.id;
-    const rival = soyReta ? d.contra_nombre : d.reta_nombre;
+    const rival = d.rival_nombre;
     const rivalId = soyReta ? d.contra : d.reta;
 
     if (d.estado === 'abierto') {

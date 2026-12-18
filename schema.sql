@@ -58,6 +58,10 @@ CREATE TABLE IF NOT EXISTS ligas (
   usado   INTEGER
 );
 CREATE INDEX IF NOT EXISTS ligas_expira ON ligas (expira);
+-- El panel de admin cuenta las ligas de cada invitado, una consulta por fila.
+-- Sin este indice eso es recorrerse las ligas enteras 57 veces, y era la carga
+-- mas cara de todo el sitio: unas 9000 filas leidas por cada vez que se abre.
+CREATE INDEX IF NOT EXISTS ligas_correo ON ligas (correo);
 
 -- Sesiones abiertas. Mismo trato que las ligas: solo la huella.
 CREATE TABLE IF NOT EXISTS sesiones (

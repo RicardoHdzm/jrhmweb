@@ -2691,6 +2691,11 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "con una columna por carta puesta, que es donde vive el boca abajo");
   vale(/movido\s+INTEGER NOT NULL/.test(esq),
     "y con la marca del ultimo movimiento, para que un duelo abandonado caduque");
+  // Sin este indice el panel de admin se recorre las ligas enteras una vez
+  // por invitado: era la carga mas cara del sitio, unas 9000 filas por
+  // apertura con 57 invitados.
+  vale(/CREATE INDEX IF NOT EXISTS ligas_correo ON ligas \(correo\);/.test(esq),
+    "las ligas se buscan por correo con indice");
 
   // Lo que NUNCA puede salir del servidor: la carta que el rival acaba de
   // poner. Si viajara, bastaria mirar la red para ganar siempre. En misDuelos
@@ -2737,9 +2742,18 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "y el propio panel lo apaga cuando ya no queda nada");
   // El sondeo solo corre con el panel abierto. Cerrado no pregunta: cincuenta
   // telefonos llamando cada dos segundos toda la noche no hacen falta.
-  vale(pagina.includes("reloj = setInterval(function(){ refresca(false); }, 2000);") &&
-    pagina.includes("function para(){ if(reloj) clearInterval(reloj); reloj = null; }"),
-    "el panel pregunta cada dos segundos solo mientras esta abierto");
+  //
+  // Y abierto va a dos ritmos: deprisa dentro de una batalla, donde esperas
+  // la jugada del otro, y despacio fuera, que es donde se pasa la mayor parte
+  // del tiempo. Preguntar cada dos segundos siempre era lo que mas veces
+  // tocaba la base de datos de todo el sitio.
+  vale(pagina.includes("reloj = setInterval(function(){ refresca(false); }, ms);") &&
+    pagina.includes("function para(){ if(reloj) clearInterval(reloj); reloj = null; ritmo = 0; }"),
+    "el panel pregunta solo mientras esta abierto");
+  vale(pagina.includes("arranca(2000);") && pagina.includes("arranca(5000);"),
+    "y a dos ritmos: deprisa en la batalla, despacio fuera");
+  vale(pagina.includes("if(reloj && ritmo === ms) return;"),
+    "sin reiniciar el reloj en cada pintada, que retrasaria la siguiente");
   vale(/function cierraPanel\(\)\{\s*para\(\);\s*capa\.hidden = true;/.test(pagina),
     "y deja de preguntar al cerrarlo");
   vale(pagina.includes("if(!fuerza && f === ultima) return;"),
@@ -3015,6 +3029,22 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(/SELECT DISTINCT num FROM cartas WHERE usuario = \? AND gold = 0/.test(fuente) &&
     !/SELECT num FROM cartas WHERE usuario = \? AND gold = 0/.test(fuente),
     "y cada carta pesa una vez, tengas una copia o diez");
+
+  // ---- lo que D1 llega a leer ----
+  //
+  // La cuenta gratis da cinco millones de filas leidas al dia, y el 18 de
+  // diciembre se llego al 78% con el sitio a medio gas. Estas son las dos
+  // consultas que se lo comian; si vuelven, vuelve el problema, y la noche
+  // de la fiesta hay mucha mas gente a la vez que en cualquier prueba.
+  vale(!/FROM usuarios u LEFT JOIN cartas c/.test(fuente),
+    "la lista de invitados no arrastra la tabla de cartas entera");
+  vale(/SELECT id, nombre FROM usuarios/.test(fuente),
+    "sino que pide los nombres y ya");
+  vale(!/reta_nombre|contra_nombre/.test(fuente) &&
+    /o\.nombre AS rival_nombre/.test(fuente),
+    "el sondeo trae un solo nombre, el del rival, y no los dos");
+  vale(!/JOIN usuarios r ON r\.id = d\.reta/.test(fuente),
+    "o sea un JOIN por duelo en vez de dos");
   vale(fuente.includes("async function partidasDeHoy(db, a, b, ahora)") &&
     fuente.includes("if (hoy >= TOPE_DIARIO)"),
     "retar por encima del tope se para en el servidor");
