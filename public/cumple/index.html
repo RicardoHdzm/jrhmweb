@@ -1662,10 +1662,10 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
      entera al abrir la pagina, 2.3 MB, que eran el 98% de todo lo que
      descargaba un invitado y el 100% de lo que descargaba sin pedirlo. Casi
      nadie pulsa MUSICA, y quien la pulsa puede esperar a que empiece. -->
-<audio id="audio" preload="none" src="audio/theme.mp3" loop></audio>
+<audio id="audio" preload="none" src="audio/theme.mp3?v=93e5fb48" loop></audio>
 <!-- La de la batalla. preload="none" como la otra: son tres megas y no se
      bajan hasta que hacen falta, que mucha gente entra con datos. -->
-<audio id="audio-bat" preload="none" src="audio/battle.mp3" loop></audio>
+<audio id="audio-bat" preload="none" src="audio/battle.mp3?v=84610864" loop></audio>
 
 <script>
 /* ===== datos de la fiesta — cambia solo esto ===== */
@@ -3365,10 +3365,20 @@ var pideEsta = null;
     return v;
   }
 
+  // Lo que te quedaria si das esa carta. En condicional a proposito: "TE
+  // QUEDAN 1" se leia como cuantas tienes ahora, que es justo la cuenta
+  // contraria a la que importa con el dedo sobre el boton. Y de paso "quedan
+  // 1" estaba mal de numero.
+  //
+  // Sin acentos: la fuente no trae vocales acentuadas en mayuscula.
+  function loQueTeQueda(n){
+    return n === 1 ? "TE QUEDARIA 1" : "TE QUEDARIAN " + n;
+  }
+
   // El pie de una ventana: nombre, estrellas, y una linea que dice que
   // significa esa carta para ti.
   // Las marcas son una lista y no una sola: debajo de la carta que das caben
-  // dos cosas distintas, lo que te cuesta a ti (TE QUEDAN 2) y lo que le vale
+  // dos cosas distintas, lo que te cuesta a ti (TE QUEDARIAN 2) y lo que le vale
   // a el (LE FALTA). Las dos hacen falta y hablan de personas distintas, asi
   // que ninguna puede comerse a la otra.
   function pieCarta(num, oro, marcas){
@@ -3442,7 +3452,7 @@ var pideEsta = null;
     // De la que das se dice lo que te queda despues, no lo que tienes ahora:
     // esa es la cuenta que importa con el dedo sobre el boton.
     var pd = pieCarta(das, oro, sinMarcas ? [] :
-      [[quedan === 1 ? "ES TU UNICA" : "TE QUEDAN " + (quedan - 1),
+      [[quedan === 1 ? "ES TU UNICA" : loQueTeQueda(quedan - 1),
         quedan === 1 ? "es-mal" : ""]]);
     pi.classList.add("tru-p-izq");
     pd.classList.add("tru-p-der");
@@ -3943,7 +3953,7 @@ var pideEsta = null;
             var sola = mias[n] === 1;
             return ficha(n, modoGold, [
               [suyas[n] ? "YA LA TIENE" : "LE FALTA", suyas[n] ? "es-mal" : "es-bien"],
-              [sola ? "ES TU UNICA" : "TE QUEDAN " + (mias[n] - 1), sola ? "es-mal" : ""]
+              [sola ? "ES TU UNICA" : loQueTeQueda(mias[n] - 1), sola ? "es-mal" : ""]
             ], function(){
               blip("sel");
               cierraElector();
@@ -3983,7 +3993,7 @@ var pideEsta = null;
           var sola2 = mias[leDoy] === 1;
           var pd = pieCarta(leDoy, modoGold, [
             [suyas[leDoy] ? "YA LA TIENE" : "LE FALTA", suyas[leDoy] ? "es-mal" : "es-bien"],
-            [sola2 ? "ES TU UNICA" : "TE QUEDAN " + (mias[leDoy] - 1), sola2 ? "es-mal" : ""]
+            [sola2 ? "ES TU UNICA" : loQueTeQueda(mias[leDoy] - 1), sola2 ? "es-mal" : ""]
           ]);
           pd.classList.add("tru-p-der");
           tr.appendChild(pd);

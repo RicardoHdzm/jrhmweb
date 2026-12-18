@@ -61,10 +61,34 @@ export function versiona() {
   return cambiadas;
 }
 
+// Las dos pistas de musica van en index.html y no en el catalogo, pero el
+// problema es el mismo y aqui peor: el audio se sirve con
+// "max-age=31536000, immutable", asi que un navegador que ya tenga theme.mp3
+// no lo vuelve a pedir NUNCA en un año. Sin marca, cambiar los bytes no le
+// llega a nadie que ya haya entrado una vez.
+export const PAGINA = join(RAIZ, "public/cumple/index.html");
+
+export function versionaAudio() {
+  const crudo = readFileSync(PAGINA, "utf8");
+  const cambiadas = [];
+  // Se escribe de vuelta la misma cadena con los src sustituidos, asi que los
+  // fines de linea del archivo se quedan como estaban.
+  const salida = crudo.replace(
+    /src="(audio\/[^"?]+\.mp3)(\?v=[0-9a-f]{8})?"/g,
+    (todo, ruta) => {
+      const nuevo = 'src="' + marcaEsperada(ruta) + '"';
+      if (todo !== nuevo) cambiadas.push({ num: ruta, antes: todo, ahora: nuevo });
+      return nuevo;
+    }
+  );
+  if (salida !== crudo) writeFileSync(PAGINA, salida);
+  return cambiadas;
+}
+
 // Solo corre si se le llama directamente, para que la prueba pueda importar
 // marcaEsperada sin que esto reescriba el catalogo de paso.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const cambiadas = versiona();
+  const cambiadas = versiona().concat(versionaAudio());
   if (cambiadas.length === 0) {
     console.log("las marcas ya estaban al dia; no se toco el catalogo");
   } else {

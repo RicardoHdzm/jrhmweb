@@ -1704,6 +1704,24 @@ const desfasadas = cat.filter((c) => c.img !== marcaEsperada(c.img));
 vale(desfasadas.length === 0,
   `ninguna marca se quedo vieja${desfasadas.length ? ": " + desfasadas.map((c) => c.num + " (" + c.nombre + ")").join(", ") + " -- corre: node scripts/versiona-imagenes.mjs" : ""}`);
 
+// Las dos pistas de musica, por lo mismo y con mas motivo: el audio se sirve
+// con "max-age=31536000, immutable", asi que quien ya tenga theme.mp3 no lo
+// vuelve a pedir en un año. Cambiar los bytes sin cambiar la marca no le llega
+// a nadie que haya entrado una sola vez.
+const htmlCumple = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+const pistas = [...htmlCumple.matchAll(/src="(audio\/[^"?]+\.mp3)(\?v=[0-9a-f]{8})?"/g)];
+vale(pistas.length === 2, "las dos pistas de musica estan declaradas (hay " + pistas.length + ")");
+const pistasSinMarca = pistas.filter((m) => !m[2]);
+vale(pistasSinMarca.length === 0,
+  "toda pista lleva marca de version" +
+    (pistasSinMarca.length ? ": " + pistasSinMarca.map((m) => m[1]).join(", ") : ""));
+const pistasViejas = pistas.filter((m) => m[1] + (m[2] || "") !== marcaEsperada(m[1]));
+vale(pistasViejas.length === 0,
+  "ninguna marca de audio se quedo vieja" +
+    (pistasViejas.length
+      ? ": " + pistasViejas.map((m) => m[1]).join(", ") + " -- corre: node scripts/versiona-imagenes.mjs"
+      : ""));
+
 // El kit de bienvenida tiene fecha, asi que no se puede comprobar con el reloj
 // de hoy: se recorta el calculo de sobres del propio worker y se le pregunta
 // con dos relojes, uno antes del dia y otro despues. Se recorta en vez de
@@ -2192,7 +2210,7 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "una oferta se dibuja como las dos cartas que cambian de sitio");
   vale(pagina.includes('tengo ? "YA LA TIENES x" + tengo : "TE FALTA"'),
     "y dice si la que te dan te falta");
-  vale(pagina.includes('quedan === 1 ? "ES TU UNICA" : "TE QUEDAN " + (quedan - 1)'),
+  vale(pagina.includes('quedan === 1 ? "ES TU UNICA" : loQueTeQueda(quedan - 1)'),
     "y lo que te queda de la que te piden, que es la cuenta que importa ahi");
   vale(pagina.includes(".tru-cm.es-bien{color:var(--bien)}") &&
     pagina.includes(".tru-cm.es-mal{color:var(--mal)}"),
@@ -2248,8 +2266,19 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // cuesta a ti. Hablan de personas distintas, asi que ninguna sobra.
   vale(pagina.includes('[suyas[leDoy] ? "YA LA TIENE" : "LE FALTA", suyas[leDoy] ? "es-mal" : "es-bien"],'),
     "y dice bajo su ilustracion si al otro le sirve");
-  vale(pagina.includes('[sola2 ? "ES TU UNICA" : "TE QUEDAN " + (mias[leDoy] - 1), sola2 ? "es-mal" : ""]'),
+  vale(pagina.includes('[sola2 ? "ES TU UNICA" : loQueTeQueda(mias[leDoy] - 1), sola2 ? "es-mal" : ""]'),
     "y ahi mismo lo que te cuesta a ti");
+  // En condicional: "TE QUEDAN 1" se leia como cuantas tienes ahora, que es la
+  // cuenta contraria a la que importa con el dedo sobre el boton. Y en una sola
+  // funcion, que la regla de singular y plural se usa en tres sitios.
+  vale(pagina.includes('return n === 1 ? "TE QUEDARIA 1" : "TE QUEDARIAN " + n;'),
+    "lo que te quedaria se dice en condicional y cuadra en singular");
+  vale((pagina.match(/loQueTeQueda\(/g) || []).length === 4 &&
+    !pagina.includes('"TE QUEDAN "'),
+    "y la frase vive en un solo sitio, no repetida en tres");
+  // La fuente no trae vocales acentuadas en mayuscula: QUEDARIA sin tilde.
+  vale(!/QUEDAR[ÍÁÉÓÚ]/.test(pagina),
+    "sin vocales acentuadas en mayuscula, que la fuente no las trae");
 
   // ---- las secciones se pliegan ----
   // Con dos ofertas, una propuesta tuya y dos en el historial esto ya medía
@@ -2765,8 +2794,10 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     vale(readdirSync(join(RAIZ, "public/cumple/audio")).includes(f.split("/")[1]),
       "existe " + f);
   });
-  vale(/<audio id="audio-bat"[^>]*src="audio\/battle\.mp3"[^>]*loop><\/audio>/.test(pagina),
+  vale(/<audio id="audio-bat"[^>]*src="audio\/battle\.mp3\?v=[0-9a-f]{8}"[^>]*loop><\/audio>/.test(pagina),
     "la pista de batalla esta puesta y en bucle");
+  // La marca de version de las pistas se comprueba arriba, junto a la de las
+  // ilustraciones: es el mismo asunto y alli marcaEsperada esta a mano.
   // preload="none" las dos: son tres megas cada una y mucha gente entra con
   // datos. Bajarlas al abrir la pagina seria regalarle seis megas a todos.
   vale(/<audio id="audio-bat"[^>]*preload="none"/.test(pagina),
