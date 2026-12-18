@@ -2236,6 +2236,38 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // existe, que es donde estaba el problema.
   const escapes = (pagina.match(/ev\.key === "Escape"\) capa\.hidden = true/g) || []).length;
   vale(escapes === 4, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
+}
+
+// --- la hoja de la coleccion ---
+{
+  // Una imagen con el set entero para compartir: lo que tienes, lo que te
+  // falta, la rareza de cada una y cuantas copias llevas de ella.
+  vale(pagina.includes('id="col-share"'), "la coleccion tiene su boton de compartir");
+  vale(pagina.includes('comparteLienzo(hoja(), "mi-coleccion.png"'),
+    "y genera su propia imagen, con su nombre de archivo");
+  vale(pagina.includes(".col-bots{display:flex;gap:9px;margin-left:auto}"),
+    "y sus dos botones bajan juntos y a la derecha en un telefono");
+
+  // Lo que pidio Rick que dijera de cada carta.
+  vale(pagina.includes("fila(gr.r, MARGEN, y + 6, 1.9"),
+    "cada grupo de la hoja lleva sus estrellas dibujadas");
+  vale(pagina.includes('var t = "x" + n;') && pagina.includes('pon("FALTA"'),
+    "y cada carta dice cuantas llevas, o que te falta");
+  // Sin ilustraciones, y no por descuido.
+  vale(pagina.includes("saldria a parches"),
+    "y queda dicho por que la hoja va sin ilustraciones");
+
+  // Lo comun con la carta suelta vive fuera de las dos. Esto es lo unico
+  // que impide que cada una acabe con su copia de la misma fontaneria: el
+  // lienzo a blob, la hoja del telefono, la capa de respaldo y la estrella.
+  vale(/^var comparteLienzo = null;$/m.test(pagina) && /^function esperaPix\(\)\{$/m.test(pagina),
+    "el camino de lienzo a imagen compartida esta fuera de las dos");
+  const estrellas = (pagina.match(/function estrella\(c, x, y, s\)\{/g) || []).length;
+  vale(estrellas === 1, "y la estrella del lienzo se dibuja en un solo sitio (" + estrellas + ")");
+  const shares = (pagina.match(/navigator\.share\(/g) || []).length;
+  vale(shares === 1, "igual que la hoja de compartir del telefono (" + shares + ")");
+  vale(pagina.includes('comparteLienzo(dibuja(), "carta-de-rick.png"'),
+    "y la carta suelta tira del mismo camino");
 
   // La misma lista contesta las dos preguntas: quien tiene la que buscas, y
   // si al que elegiste le falta la que le vas a dar.
