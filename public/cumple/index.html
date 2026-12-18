@@ -954,6 +954,71 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .tru-gn{flex:1 1 auto;min-width:0}
 .tru-gc{flex:0 0 auto;color:var(--dim)}
 .tru-g.puesta .tru-gc{color:var(--hot)}
+/* ---- el duelo ---- */
+/* Los tres elementos, con el color que cada uno pide. Son tonos aparte de los
+   que ya significan algo en el resto del sitio: el verde de planta no es el
+   verde menta de "bien", y el naranja de fuego no es el rojo apagado de "mal".
+   Y el nombre va siempre escrito al lado, asi que el color acompaña pero no es
+   lo unico que lo dice. */
+.el-PLANTA{color:#8fd44a}
+.el-FUEGO{color:#f0813f}
+.el-AGUA{color:#55b8f0}
+.due-el{font-size:6px;letter-spacing:.12em;line-height:2}
+
+/* La rueda, dibujada una vez arriba del todo. Es la regla entera del juego y
+   cabe en tres lineas, asi que se enseña en vez de explicarse. */
+.due-rueda{display:flex;align-items:center;justify-content:center;gap:6px;
+  flex-wrap:wrap;border:1px solid var(--line);padding:10px 8px;background:#0b0b0b}
+.due-rueda span{font-size:6px;letter-spacing:.1em;line-height:2}
+.due-rueda svg{height:5px;width:auto;display:block;fill:var(--dim)}
+
+/* La mesa */
+.due-mesa{display:grid;gap:12px}
+.due-rival{font-size:7px;color:var(--hot);letter-spacing:.14em;line-height:2.4}
+.due-marca{display:grid;grid-template-columns:1fr auto 1fr;gap:4px 8px;
+  border:1px solid var(--line);padding:10px 8px;background:#0b0b0b}
+.due-m-tit{font-size:6px;color:var(--dim);letter-spacing:.1em;line-height:2}
+.due-m-el{display:flex;gap:4px;flex-wrap:wrap;min-height:12px}
+.due-m-el b{font-size:6px;letter-spacing:.08em;line-height:2;font-weight:normal}
+.due-m-vs{font-size:6px;color:var(--dim2);align-self:center}
+
+/* El centro: las dos cartas de la ronda. Mientras el otro no pone, su hueco
+   esta tapado; eso es todo el "boca abajo" que hace falta enseñar. */
+.due-centro{display:grid;grid-template-columns:1fr auto 1fr;gap:6px 8px;
+  align-items:start}
+.due-v-izq{grid-column:1;grid-row:1}
+.due-v-der{grid-column:3;grid-row:1}
+.due-p-izq{grid-column:1;grid-row:2}
+.due-p-der{grid-column:3;grid-row:2}
+.due-flecha{grid-column:2;grid-row:1;align-self:center}
+.due-flecha svg{height:10px;width:auto;display:block;fill:var(--dim)}
+.due-tapada{display:grid;place-items:center;aspect-ratio:1;background:#000;
+  border:1px solid var(--line);position:relative;overflow:hidden}
+.due-tapada span{font-size:6px;color:var(--dim2);letter-spacing:.1em;
+  text-align:center;line-height:1.9;padding:0 6px}
+.due-tapada::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
+
+.due-fallo{font-size:6.5px;letter-spacing:.08em;line-height:2.2;text-align:center}
+.due-fallo.es-bien{color:var(--bien)}
+.due-fallo.es-mal{color:var(--mal)}
+.due-fallo.es-nada{color:var(--dim)}
+
+/* La mano */
+.due-mano{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.due-mano .tru-ficha:disabled{opacity:.45;cursor:default}
+.due-mano .tru-ficha:disabled:hover{background:#0b0b0b;border-color:var(--line)}
+.due-espera{font-size:6.5px;color:var(--dim);letter-spacing:.08em;line-height:2.2;
+  text-align:center}
+
+/* El historial de rondas, plegado */
+.due-r{display:flex;align-items:center;gap:8px;font-size:6px;color:var(--dim);
+  line-height:2.2;border:1px solid var(--line);padding:6px 8px}
+.due-r b{font-weight:normal}
+.due-r svg{height:5px;width:auto;display:block;flex:0 0 auto}
+.due-r .si{fill:var(--bien)}
+.due-r .no{fill:var(--mal)}
+
 
 /* ---------------- la capa de compartir ---------------- */
 .capa{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);
@@ -1238,6 +1303,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
       <button class="btn" id="ver-col" type="button">VER COLECCION</button>
       <button class="btn" id="ver-tru" type="button">INTERCAMBIAR</button>
+      <button class="btn" id="ver-due" type="button">DUELO</button>
       <button class="btn" id="ver-reglas" type="button">REGLAS</button>
       <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
       <button class="btn" id="refresca" type="button">ACTUALIZAR</button>
@@ -1345,6 +1411,36 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     </div>
   </div>
 </div>
+
+<!-- El duelo. Va despues del intercambio porque comparte con el casi todo:
+     las secciones plegables, las fichas con ilustracion y la pregunta de
+     confirmar. Lo unico suyo es la mesa. -->
+<div class="col" id="due" hidden>
+  <div class="col-in" role="dialog" aria-label="Duelo">
+    <div class="col-cab">
+      <p class="col-tit">DUELO</p>
+      <p class="col-num" id="due-num"></p>
+      <button class="btn" id="due-cerrar" type="button">CERRAR</button>
+    </div>
+    <div id="due-cuerpo"></div>
+    <p class="estado" id="due-estado" role="status"></p>
+  </div>
+</div>
+
+<!-- Rendirse y rechazar no se deshacen, asi que preguntan. La misma caja que
+     usa el intercambio, con su propio id para que las dos puedan existir sin
+     pisarse. -->
+<div class="col pregunta" id="due-seguro" hidden>
+  <div class="col-in caja" role="dialog" aria-modal="true" aria-labelledby="due-seguro-tit">
+    <p class="col-tit" id="due-seguro-tit"></p>
+    <p class="pregunta-txt" id="due-seguro-txt"></p>
+    <div class="pregunta-bot">
+      <button class="btn" id="due-no" type="button">VOLVER</button>
+      <button class="btn lleno" id="due-si" type="button">SI</button>
+    </div>
+  </div>
+</div>
+
 
 <!-- Forjar no se deshace, asi que se pregunta. El texto lo rellena el
      manejador con la carta y las copias de verdad: un aviso generico aqui
@@ -2726,6 +2822,8 @@ function guardaSesion(d){
   if(d && typeof d.cerrado === "boolean") SESION.cerrado = d.cerrado;
   if(d && typeof d.kit === "number") SESION.kit = d.kit;
   if(d && typeof d.esperan === "number") SESION.esperan = d.esperan;
+  if(d && typeof d.retan === "number") SESION.retan = d.retan;
+  if(d && typeof d.duelo === "boolean") SESION.duelo = d.duelo;
   if(d && typeof d.regalo === "number") SESION.regalo = d.regalo;
   if(d && d.yo) SESION.yo = d.yo;
   if(d && typeof d.total === "number") SESION.total = d.total;
@@ -2879,6 +2977,11 @@ function aplicaEstado(d){
   // tiene que llegar sin abrirlo.
   var verTru = document.getElementById("ver-tru");
   if(verTru) verTru.classList.toggle("avisa", SESION.esperan > 0);
+  // DUELO parpadea si te retaron o si tienes uno a medias. Lo segundo importa
+  // tanto como lo primero: un duelo en juego es alguien esperando tu carta al
+  // otro lado, y nadie va a abrir el panel por si acaso.
+  var verDue = document.getElementById("ver-due");
+  if(verDue) verDue.classList.toggle("avisa", SESION.retan > 0 || !!SESION.duelo);
   // Si no hay sobre que abrir pero ya sacaste alguna, se enseña la ultima en
   // vez de un sobre apagado con una carta en blanco detras. Sin animacion de
   // rasgado: esa es para cuando lo abres tu.
@@ -3710,6 +3813,578 @@ var pideEsta = null;
     capa.hidden = true;
   });
 })();
+
+// ---------------------------------------------------------------------------
+// EL DUELO
+//
+// Dos invitados, carta a carta. El panel se sondea cada dos segundos mientras
+// esta abierto y nada mas: cerrado no pregunta, que si no serian cincuenta
+// telefonos llamando toda la noche por una partida que no existe.
+(function(){
+  var boton = document.getElementById("ver-due");
+  var capa = document.getElementById("due");
+  if(!boton || !capa) return;
+  var cuerpo = document.getElementById("due-cuerpo");
+  var estado = document.getElementById("due-estado");
+  var cuenta = document.getElementById("due-num");
+  var cerrar = document.getElementById("due-cerrar");
+  var dSeg = document.getElementById("due-seguro");
+  var dSegTit = document.getElementById("due-seguro-tit");
+  var dSegTxt = document.getElementById("due-seguro-txt");
+  var dSegNo = document.getElementById("due-no");
+  var dSegSi = document.getElementById("due-si");
+
+  var GANA_A = { PLANTA: "AGUA", AGUA: "FUEGO", FUEGO: "PLANTA" };
+  var mios = { recibidos: [], enviados: [], duelo: null, historial: [] };
+  var reloj = null;
+  var ultima = "";
+  // La lista de invitados se pide al abrir y se guarda. No entra en el sondeo:
+  // cambia cuando alguien se apunta, no cada dos segundos.
+  var gentes = [];
+  var haciendo = false;
+
+  function dilo(t){ estado.textContent = t || ""; }
+  function el(n){ var c = PORNUM[n]; return c ? c.elemento : ""; }
+
+  // ---- piezas sueltas ----
+
+  function fuerte(t){ var b = document.createElement("b"); b.textContent = t; return b; }
+
+  function boton2(texto, alPulsar){
+    var b = document.createElement("button");
+    b.className = "btn";
+    b.type = "button";
+    b.textContent = texto;
+    b.addEventListener("click", alPulsar);
+    return b;
+  }
+
+  function flecha(){
+    var d = document.createElement("div");
+    d.className = "due-flecha";
+    d.innerHTML = '<svg viewBox="0 0 9 5" aria-hidden="true"><use href="#cambio"/></svg>';
+    return d;
+  }
+
+  // La ilustracion de una carta. Misma caja que la del intercambio: aqui no
+  // hay nada que elegir tocandola, asi que siempre es un div.
+  function ventana(n){
+    var v = document.createElement("div");
+    v.className = "tru-vent";
+    var a = PORNUM[n];
+    if(a){
+      var im = document.createElement("img");
+      im.src = a.img;
+      im.alt = "";
+      im.loading = "lazy";
+      v.appendChild(im);
+    } else {
+      var q = document.createElement("span");
+      q.className = "cerrada";
+      q.textContent = "?";
+      v.appendChild(q);
+    }
+    return v;
+  }
+
+  // El hueco del rival mientras no ha puesto. No es una carta que no tengas:
+  // es una carta que hay pero no se ve, y tiene que leerse distinto.
+  function tapada(texto){
+    var d = document.createElement("div");
+    d.className = "due-tapada";
+    var s = document.createElement("span");
+    s.textContent = texto;
+    d.appendChild(s);
+    return d;
+  }
+
+  // Nombre, estrellas y elemento. El elemento va con su color, que es lo que
+  // de verdad se mira para saber quien gana la ronda.
+  function pie(n, clase){
+    var a = PORNUM[n];
+    var p = document.createElement("div");
+    p.className = "tru-cel" + (clase ? " " + clase : "");
+    if(!a) return p;
+    var t = document.createElement("p");
+    t.className = "tru-cn";
+    t.textContent = "No." + a.num + " " + a.nombre.toUpperCase();
+    p.appendChild(t);
+    var e = document.createElement("p");
+    e.className = "tru-ce";
+    var estrellas = "";
+    for(var i = 0; i < a.rareza; i++) estrellas += '<svg viewBox="0 0 9 9" aria-hidden="true"><use href="#e5"/></svg>';
+    e.innerHTML = estrellas;
+    p.appendChild(e);
+    var m = document.createElement("p");
+    m.className = "due-el el-" + a.elemento;
+    m.textContent = a.elemento;
+    p.appendChild(m);
+    return p;
+  }
+
+  function etiquetaEl(e){
+    var b = document.createElement("b");
+    b.className = "el-" + e;
+    b.textContent = e;
+    return b;
+  }
+
+  function vacio(donde, texto){
+    var p = document.createElement("p");
+    p.className = "tru-vacio";
+    p.textContent = texto;
+    donde.appendChild(p);
+  }
+
+  // Secciones plegables, las mismas que el intercambio.
+  function sec(titulo, cuantas, abre){
+    var d = document.createElement("div");
+    d.className = "tru-sec";
+    var h = document.createElement("button");
+    h.className = "tru-h";
+    h.type = "button";
+    var signo = document.createElement("span");
+    signo.className = "tru-hs";
+    var tit = document.createElement("span");
+    tit.textContent = titulo;
+    var n = document.createElement("span");
+    n.className = "tru-hn";
+    n.textContent = cuantas ? String(cuantas) : "";
+    h.appendChild(signo); h.appendChild(tit); h.appendChild(n);
+    var caja = document.createElement("div");
+    caja.className = "tru-sec";
+    caja.style.marginBottom = "0";
+    function pon(abierta){
+      caja.hidden = !abierta;
+      signo.textContent = abierta ? "-" : "+";
+      h.setAttribute("aria-expanded", abierta ? "true" : "false");
+    }
+    pon(!!abre);
+    h.addEventListener("click", function(){ blip("tic"); pon(caja.hidden); });
+    d.appendChild(h); d.appendChild(caja);
+    cuerpo.appendChild(d);
+    return caja;
+  }
+
+  function fila(cabecera, cuerpoFila, botones){
+    var f = document.createElement("div");
+    f.className = "tru-f tru-trato";
+    var c = document.createElement("p");
+    c.className = "tru-de";
+    (cabecera || []).forEach(function(x){
+      c.appendChild(typeof x === "string" ? document.createTextNode(x) : x);
+    });
+    f.appendChild(c);
+    if(cuerpoFila) f.appendChild(cuerpoFila);
+    if(botones && botones.length){
+      var b = document.createElement("div");
+      b.className = "tru-b";
+      botones.forEach(function(x){ b.appendChild(x); });
+      f.appendChild(b);
+    }
+    return f;
+  }
+
+  // ---- la pregunta ----
+
+  var alSi = null;
+  function pregunta(titulo, texto, haz){
+    dSegTit.textContent = titulo;
+    dSegTxt.textContent = texto;
+    alSi = haz;
+    dSeg.hidden = false;
+  }
+  function cierraPregunta(){ dSeg.hidden = true; alSi = null; }
+  dSegNo.addEventListener("click", function(){ blip("tic"); cierraPregunta(); });
+  dSegSi.addEventListener("click", function(){
+    blip("sel");
+    var h = alSi;
+    cierraPregunta();
+    if(h) h();
+  });
+
+  // ---- el servidor ----
+
+  async function manda(ruta, datos){
+    if(haciendo) return null;
+    haciendo = true;
+    try {
+      var r = await fetch("/api/cumple/" + ruta, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(datos)
+      });
+      var d = await r.json();
+      if(!r.ok){ dilo(d.error || "No se pudo."); return null; }
+      dilo("");
+      return d;
+    } catch(e){
+      dilo("No se pudo. Revisa la conexion.");
+      return null;
+    } finally {
+      haciendo = false;
+    }
+  }
+
+  // Sin cartas no se puede jugar, asi que esos no salen en la lista: retarlos
+  // solo daria un error despues de haber elegido.
+  async function traeGente(){
+    try {
+      var r = await fetch("/api/cumple/gente");
+      if(!r.ok) return;
+      var d = await r.json();
+      gentes = (d.gente || []).filter(function(g){ return g.copias > 0; });
+    } catch(e){}
+  }
+
+  async function trae(){
+    try {
+      var r = await fetch("/api/cumple/duelos", { headers: { accept: "application/json" } });
+      if(!r.ok) return null;
+      return await r.json();
+    } catch(e){ return null; }
+  }
+
+  async function refresca(fuerza){
+    var d = await trae();
+    if(!d) return;
+    var f = JSON.stringify(d);
+    // Solo se repinta si algo cambio. Repintar cada dos segundos pase lo que
+    // pase le arrancaria la carta de debajo del dedo a quien esta eligiendo.
+    if(!fuerza && f === ultima) return;
+    ultima = f;
+    mios = d;
+    pinta();
+  }
+
+  function arranca(){ para(); reloj = setInterval(function(){ refresca(false); }, 2000); }
+  function para(){ if(reloj) clearInterval(reloj); reloj = null; }
+
+  // ---- la mesa ----
+
+  function marcador(d){
+    var mias = [], suyas = [];
+    (d.rondas || []).forEach(function(x){
+      if(x.gane === true) mias.push(el(x.mia));
+      else if(x.gane === false) suyas.push(el(x.suya));
+    });
+    var m = document.createElement("div");
+    m.className = "due-marca";
+    function lado(titulo, lista, col){
+      var t = document.createElement("p");
+      t.className = "due-m-tit";
+      t.style.gridColumn = col;
+      t.textContent = titulo;
+      m.appendChild(t);
+      var e = document.createElement("div");
+      e.className = "due-m-el";
+      e.style.gridColumn = col;
+      if(lista.length) lista.forEach(function(x){ e.appendChild(etiquetaEl(x)); });
+      else {
+        var g = document.createElement("b");
+        g.style.color = "var(--dim2)";
+        g.textContent = "-";
+        e.appendChild(g);
+      }
+      m.appendChild(e);
+      return e;
+    }
+    lado("GANASTE", mias, "1");
+    var vs = document.createElement("p");
+    vs.className = "due-m-vs";
+    vs.style.gridColumn = "2";
+    vs.style.gridRow = "1 / span 2";
+    vs.textContent = "VS";
+    m.appendChild(vs);
+    lado("GANO", suyas, "3");
+    return m;
+  }
+
+  function centro(d){
+    var c = document.createElement("div");
+    c.className = "due-centro";
+    var ult = (d.rondas || []).length ? d.rondas[d.rondas.length - 1] : null;
+    var vi, vd, pi, pd, aviso = null, tono = "es-nada";
+
+    if(d.puse){
+      // Ya puse: se ve la mia y el hueco del otro sigue tapado.
+      vi = ventana(d.puse);
+      pi = pie(d.puse);
+      vd = tapada(d.puso ? "RESOLVIENDO" : "SIN PONER");
+      pd = null;
+      aviso = d.puso ? "RESOLVIENDO" : "ESPERANDO A " + d.rival;
+    } else if(ult){
+      // La ronda que acaba de pasar, con quien la gano.
+      vi = ventana(ult.mia);
+      pi = pie(ult.mia);
+      vd = ventana(ult.suya);
+      pd = pie(ult.suya);
+      aviso = ult.gane === null ? "EMPATE" : ult.gane ? "GANASTE LA RONDA" : "LA GANO " + d.rival;
+      tono = ult.gane === null ? "es-nada" : ult.gane ? "es-bien" : "es-mal";
+    } else {
+      vi = tapada("ELIGE ABAJO");
+      vd = tapada(d.puso ? "YA PUSO" : "SIN PONER");
+      pi = null; pd = null;
+      aviso = "ELIGE TU CARTA";
+    }
+
+    vi.classList.add("due-v-izq");
+    vd.classList.add("due-v-der");
+    c.appendChild(vi);
+    c.appendChild(flecha());
+    c.appendChild(vd);
+    if(pi){ pi.classList.add("due-p-izq"); c.appendChild(pi); }
+    if(pd){ pd.classList.add("due-p-der"); c.appendChild(pd); }
+
+    var caja = document.createElement("div");
+    caja.className = "due-mesa";
+    caja.appendChild(c);
+    if(aviso){
+      var a = document.createElement("p");
+      a.className = "due-fallo " + tono;
+      a.textContent = aviso;
+      caja.appendChild(a);
+    }
+    return caja;
+  }
+
+  function mano(d){
+    var m = document.createElement("div");
+    m.className = "due-mano";
+    (d.mano || []).forEach(function(n, i){
+      var a = PORNUM[n];
+      if(!a) return;
+      var b = document.createElement("button");
+      b.className = "tru-ficha";
+      b.type = "button";
+      b.disabled = !!d.puse;
+      b.appendChild(ventana(n));
+      b.appendChild(pie(n));
+      b.addEventListener("click", function(){
+        if(d.puse) return;
+        blip("sel");
+        pon(d.id, n);
+      });
+      m.appendChild(b);
+    });
+    return m;
+  }
+
+  async function pon(id, carta){
+    dilo("");
+    var r = await manda("duelo-pone", { id: id, carta: carta });
+    if(!r) return;
+    blip(r.cerro ? "bien" : "tic");
+    await refresca(true);
+  }
+
+  function mesa(d){
+    var t = document.createElement("p");
+    t.className = "due-rival";
+    t.textContent = "Contra " + d.rival;
+    cuerpo.appendChild(t);
+    cuerpo.appendChild(marcador(d));
+    cuerpo.appendChild(centro(d));
+
+    if(d.puse){
+      var e = document.createElement("p");
+      e.className = "due-espera";
+      e.textContent = "Tu carta ya esta puesta. No se le enseña hasta que ponga la suya.";
+      cuerpo.appendChild(e);
+    }
+    cuerpo.appendChild(mano(d));
+
+    var pie2 = document.createElement("div");
+    pie2.className = "tru-b";
+    pie2.style.marginTop = "10px";
+    pie2.appendChild(boton2("RENDIRSE", function(){
+      blip("tic");
+      pregunta("RENDIRSE", "El duelo se acaba y gana " + d.rival + ". No se deshace.", async function(){
+        var r = await manda("duelo-responder", { id: d.id, que: "rendirse" });
+        if(r) await refresca(true);
+      });
+    }));
+    cuerpo.appendChild(pie2);
+
+    // La rueda al pie: mientras se juega es consulta, no presentacion.
+    var r = sec("COMO SE GANA", 0, false);
+    r.appendChild(rueda());
+    var c = document.createElement("p");
+    c.className = "tru-de";
+    c.textContent = "Ganas con tres rondas de tres elementos distintos, o con tres del mismo. Mismo elemento: manda la carta con mas estrellas.";
+    r.appendChild(c);
+  }
+
+  function rueda(){
+    var d = document.createElement("div");
+    d.className = "due-rueda";
+    ["PLANTA", "AGUA", "FUEGO"].forEach(function(e, i){
+      var s = document.createElement("span");
+      s.className = "el-" + e;
+      s.textContent = e;
+      d.appendChild(s);
+      var g = document.createElement("span");
+      g.textContent = ">";
+      g.style.color = "var(--dim2)";
+      d.appendChild(g);
+    });
+    // La rueda se cierra repitiendo el primero al final: sin eso se lee como
+    // una lista de tres y no como un circulo, y lo que importa es justo que da
+    // la vuelta.
+    var v = document.createElement("span");
+    v.className = "el-PLANTA";
+    v.textContent = "PLANTA";
+    d.appendChild(v);
+    return d;
+  }
+
+  // ---- la sala ----
+
+  function sala(){
+    var rec = sec("TE RETAN", mios.recibidos.length, mios.recibidos.length > 0);
+    if(!mios.recibidos.length) vacio(rec, "Nadie te ha retado.");
+    mios.recibidos.forEach(function(t){
+      rec.appendChild(fila([fuerte(t.rival), " te reta"], null, [
+        boton2("ACEPTAR", function(){
+          blip("sel");
+          responde(t.id, "aceptar");
+        }),
+        boton2("NO", function(){
+          blip("tic");
+          pregunta("RECHAZAR", "Le dices que no a " + t.rival + ".", function(){
+            responde(t.id, "rechazar");
+          });
+        })
+      ]));
+    });
+
+    var env = sec("TUS RETOS", mios.enviados.length, false);
+    if(!mios.enviados.length) vacio(env, "No has retado a nadie.");
+    mios.enviados.forEach(function(t){
+      env.appendChild(fila(["Retaste a ", fuerte(t.rival)], null, [
+        boton2("CANCELAR", function(){
+          blip("tic");
+          responde(t.id, "cancelar");
+        })
+      ]));
+    });
+
+    var nueva = sec("RETAR", 0, !mios.recibidos.length);
+    nueva.appendChild(rueda());
+    var c = document.createElement("p");
+    c.className = "tru-de";
+    c.textContent = "Cada uno pone una carta a la vez. Gana la ronda el elemento que puede con el otro; si son el mismo, la de mas estrellas. Ganas el duelo con tres rondas de tres elementos distintos, o con tres del mismo.";
+    nueva.appendChild(c);
+
+    var gente = document.createElement("div");
+    gente.className = "tru-gente";
+    var yaRetados = {};
+    mios.enviados.forEach(function(t){ yaRetados[t.rival_id] = true; });
+    mios.recibidos.forEach(function(t){ yaRetados[t.rival_id] = true; });
+    var hay = 0;
+    gentes.forEach(function(g){
+      if(SESION.yo && g.id === SESION.yo.id) return;
+      if(yaRetados[g.id]) return;
+      hay++;
+      var b = document.createElement("button");
+      b.className = "tru-g";
+      b.type = "button";
+      var n = document.createElement("span");
+      n.className = "tru-gn";
+      n.textContent = g.nombre;
+      b.appendChild(n);
+      var cc = document.createElement("span");
+      cc.className = "tru-gc";
+      cc.textContent = "RETAR";
+      b.appendChild(cc);
+      b.addEventListener("click", function(){
+        blip("sel");
+        reta(g.id);
+      });
+      gente.appendChild(b);
+    });
+    if(!hay) vacio(nueva, "No hay a quien retar ahora mismo.");
+    else nueva.appendChild(gente);
+
+    var cerrados = mios.historial || [];
+    var hist = sec("HISTORIAL", cerrados.length, false);
+    if(!cerrados.length) vacio(hist, "Todavia no has jugado ninguno.");
+    cerrados.forEach(function(t){
+      var f = document.createElement("div");
+      f.className = "due-r";
+      var icono = document.createElement("span");
+      if(t.gane === true || t.gane === false){
+        icono.innerHTML = '<svg viewBox="0 0 9 7" class="' + (t.gane ? "si" : "no") +
+          '" aria-hidden="true"><use href="#' + (t.gane ? "si" : "no") + '"/></svg>';
+      }
+      f.appendChild(icono);
+      var txt = document.createElement("b");
+      txt.textContent = t.estado === "hecho"
+        ? (t.gane ? "Le ganaste a " + t.rival : "Te gano " + t.rival)
+        : t.estado === "rechazado" ? t.rival + " no quiso"
+        : t.estado === "cancelado" ? "Cancelaste el reto a " + t.rival
+        : "Se cayo el duelo con " + t.rival;
+      f.appendChild(txt);
+      hist.appendChild(f);
+    });
+  }
+
+  async function reta(id){
+    var r = await manda("duelo", { contra: id });
+    if(!r) return;
+    dilo("Reto mandado. Te avisamos cuando conteste.");
+    await refresca(true);
+  }
+
+  async function responde(id, que){
+    var r = await manda("duelo-responder", { id: id, que: que });
+    if(!r) return;
+    await refresca(true);
+  }
+
+  // ---- pintar ----
+
+  function pinta(){
+    cuerpo.textContent = "";
+    // El boton deja de avisar en cuanto el panel ve que no queda nada. /yo no
+    // se vuelve a pedir al acabar un duelo, asi que sin esto el boton seguiria
+    // parpadeando por una partida que termino hace rato.
+    SESION.retan = mios.recibidos.length;
+    SESION.duelo = !!mios.duelo;
+    boton.classList.toggle("avisa", mios.recibidos.length > 0 || !!mios.duelo);
+    cuenta.textContent = !mios.duelo && mios.recibidos.length
+      ? mios.recibidos.length + (mios.recibidos.length === 1 ? " reto" : " retos")
+      : "";
+    if(mios.duelo) mesa(mios.duelo);
+    else sala();
+  }
+
+  boton.addEventListener("click", async function(){
+    blip("sel");
+    dilo("");
+    capa.hidden = false;
+    cuerpo.textContent = "";
+    vacio(cuerpo, "Cargando...");
+    ultima = "";
+    await traeGente();
+    await refresca(true);
+    arranca();
+  });
+
+  function cierraPanel(){
+    para();
+    capa.hidden = true;
+  }
+  cerrar.addEventListener("click", function(){ blip("tic"); cierraPanel(); });
+  // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
+  addEventListener("keydown", function(ev){
+    if(ev.key !== "Escape") return;
+    if(capa.hidden) return;
+    if(dSeg && !dSeg.hidden){ cierraPregunta(); return; }
+    cierraPanel();
+  });
+})();
+
 
 /* ===== musica =====
    Arranca al rasgar el sobre: ese toque es el gesto que el navegador exige. */

@@ -112,3 +112,34 @@ CREATE TABLE IF NOT EXISTS trueques (
 );
 CREATE INDEX IF NOT EXISTS trueques_para ON trueques (para, estado);
 CREATE INDEX IF NOT EXISTS trueques_de   ON trueques (de, estado);
+
+-- Duelos entre invitados. Un duelo se juega carta a carta: cada uno pone una
+-- boca abajo y se resuelven las dos juntas cuando han puesto los dos.
+--
+-- Las manos y las rondas se guardan como JSON en una columna y no en tablas
+-- aparte. Son listas cortas que solo se leen enteras y solo las escribe este
+-- duelo: una tabla de rondas daria consultas mas limpias y aqui no comprarian
+-- nada, y en cambio abriria la puerta a leer media ronda a medio escribir.
+--
+-- pone_reta y pone_contra son el secreto: mientras una de las dos esta en NULL
+-- la otra no sale de aqui. Esa es toda la mecanica de "boca abajo", y por eso
+-- la carta puesta nunca viaja al navegador del rival hasta que se resuelve.
+CREATE TABLE IF NOT EXISTS duelos (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  reta        INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  contra      INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  estado      TEXT    NOT NULL,   -- 'abierto' | 'jugando' | 'hecho' | 'rechazado' | 'cancelado' | 'caducado'
+  mano_reta   TEXT    NOT NULL DEFAULT '[]',
+  mano_contra TEXT    NOT NULL DEFAULT '[]',
+  pone_reta   TEXT,
+  pone_contra TEXT,
+  rondas      TEXT    NOT NULL DEFAULT '[]',
+  gana        INTEGER,
+  creado      INTEGER NOT NULL,
+  -- Ultimo movimiento. Un duelo que nadie toca caduca solo: si no, quien se
+  -- guarda el telefono a media partida deja al otro esperando para siempre.
+  movido      INTEGER NOT NULL,
+  resuelto    INTEGER
+);
+CREATE INDEX IF NOT EXISTS duelos_reta   ON duelos (reta, estado);
+CREATE INDEX IF NOT EXISTS duelos_contra ON duelos (contra, estado);

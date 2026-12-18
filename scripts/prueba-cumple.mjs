@@ -207,9 +207,24 @@ vale((await zoe("sobre", {})).status === 409, "y pedir uno devuelve 409");
 // Y lo que no se puede romper: las ranuras de antes del corte conservan su hora,
 // porque el alta de cada invitado está guardada como uno de esos números y si se
 // movieran le cambiaría el pasado a todo el mundo.
+//
+// La ranura se saca de la hora real y no se escribe a pelo. Antes aqui habia un
+// 101, y la prueba se cayo sola a las 05:00 UTC del 18 de diciembre, en cuanto
+// el reloj alcanzo esa ranura: quien esta en una ranura ya pasada tiene el
+// sobre listo, y entonces proxima vale null en vez de una hora. La prueba no se
+// habia roto, se habia quedado en el pasado.
 const ORIGEN_RANURAS = Date.UTC(2026, 11, 1, 9, 0, 0);
-vale((await enRanura(101)).proxima === ORIGEN_RANURAS + 101 * 4 * 60 * 60 * 1000,
-  "la 101 sigue empezando donde siempre, cada cuatro horas desde el origen");
+const CUATRO_H = 4 * 60 * 60 * 1000;
+const laDeAhora = Math.floor((Date.now() - ORIGEN_RANURAS) / CUATRO_H);
+const futura = laDeAhora + 2;
+if (futura < 132) {
+  vale((await enRanura(futura)).proxima === ORIGEN_RANURAS + futura * CUATRO_H,
+    "una ranura de antes del corte empieza donde siempre, cada cuatro horas desde el origen");
+} else {
+  // Pasado el corte ya no queda ninguna de a cuatro horas por venir, asi que no
+  // hay nada que mirar: las de antes son todas pasado.
+  console.log("  --     la hora ya paso el corte: no quedan ranuras de a cuatro horas por venir");
+}
 
 console.log("\n--- trueques ---");
 for (const t of TABLAS) sql(`DELETE FROM ${t}`);
@@ -1570,8 +1585,8 @@ vale(/\.mini-c\.repe \.mini-x\{color:var\(--hot\)\}/.test(pagina),
 // tienen que ser el mismo patron y no uno parecido.
 {
   const rayas = "repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)";
-  vale((pagina.split(rayas).length - 1) === 3,
-    "el patron de lineas esta escrito en tres sitios: la capa, la miniatura y la ventana del trato");
+  vale((pagina.split(rayas).length - 1) === 4,
+    "el patron de lineas esta escrito en cuatro sitios: la capa, la miniatura, la ventana del trato y la carta tapada del duelo");
   // Y cada uno en su regla. Se busca el selector y se mira si el patron cae
   // dentro de sus llaves, que sale mas claro que armar una expresion regular
   // con un gradiente entero dentro.
@@ -2299,10 +2314,9 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // click sobre la capa.
   vale(!/capa\.addEventListener\("click"/.test(pagina),
     "ninguna ventana se cierra tocando fuera");
-  // Cinco desde que elegir carta tiene su propia ventana: coleccion, reglas,
-  // compartir, intercambiar y elegir.
+  // Seis: coleccion, reglas, compartir, intercambiar, elegir carta y duelo.
   const avisos = (pagina.match(/Tocar fuera no cierra: solo el boton/g) || []).length;
-  vale(avisos === 5, "y las cinco lo dicen donde estaba el cierre (" + avisos + ")");
+  vale(avisos === 6, "y las seis lo dicen donde estaba el cierre (" + avisos + ")");
   // Escape si sigue valiendo: no se pulsa sin querer, y en el telefono ni
   // existe, que es donde estaba el problema.
   const escapes = (pagina.match(/ev\.key === "Escape"\) capa\.hidden = true/g) || []).length;
@@ -2547,6 +2561,168 @@ vale(rarezas.every((r, i) => i === 0 || r >= rarezas[i - 1]),
 // ella, sino que el numero suba con las estrellas de punta a punta.
 vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...rarezas),
   "la 001 es de las mas comunes y la 031 de las mas raras");
+
+
+// ---------------------------------------------------------------------------
+// EL DUELO
+//
+// Las reglas se comprueban aqui de verdad, jugandolas, y no mirando si el
+// texto esta escrito. Una rueda de tres se rompe sola en cuanto alguien mueve
+// un elemento de sitio, y entonces hay uno que gana a todos.
+{
+  const GANA_A = { PLANTA: "AGUA", AGUA: "FUEGO", FUEGO: "PLANTA" };
+  const ELS = Object.keys(GANA_A);
+  const porNum = new Map(cat.map((c) => [c.num, c]));
+  const esq = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+
+  vale(cat.every((c) => ELS.indexOf(c.elemento) >= 0),
+    "las 31 cartas tienen uno de los tres elementos");
+
+  // La rueda cierra y nadie gana a dos. Si alguien tocara GANA_A para que
+  // PLANTA ganara a los otros dos, esto salta.
+  vale(ELS.every((e) => GANA_A[e] !== e), "ningun elemento se gana a si mismo");
+  vale(new Set(ELS.map((e) => GANA_A[e])).size === 3, "y cada uno pierde contra uno solo");
+  vale(GANA_A[GANA_A[GANA_A.PLANTA]] === "PLANTA", "la rueda cierra en tres");
+
+  // Reparto. Si un elemento se quedara con todas las de cinco estrellas,
+  // ganaria todos los desempates que importan y la rueda seria decorado.
+  for (const e of ELS) {
+    const suyas = cat.filter((c) => c.elemento === e);
+    vale(suyas.length >= 8, e + " tiene suficientes cartas (" + suyas.length + ")");
+    vale(new Set(suyas.map((c) => c.rareza)).size >= 4,
+      e + " tiene cartas de rarezas variadas");
+    vale(suyas.some((c) => c.rareza === 5), e + " tiene al menos una de cinco estrellas");
+  }
+
+  // Quien gana la ronda, jugada de verdad.
+  const ganaRonda = (a, b) => {
+    const ca = porNum.get(a), cb = porNum.get(b);
+    if (ca.elemento !== cb.elemento) return GANA_A[ca.elemento] === cb.elemento ? "a" : "b";
+    if (ca.rareza === cb.rareza) return null;
+    return ca.rareza > cb.rareza ? "a" : "b";
+  };
+  const deR = (e, r) => cat.find((c) => c.elemento === e && c.rareza === r);
+  const de = (e) => cat.find((c) => c.elemento === e).num;
+
+  for (const e of ELS) {
+    vale(ganaRonda(de(e), de(GANA_A[e])) === "a", e + " gana a " + GANA_A[e]);
+    vale(ganaRonda(de(GANA_A[e]), de(e)) === "b", "y " + GANA_A[e] + " pierde contra " + e);
+  }
+
+  // Lo que hace que el catalogo entero siga sirviendo: una de una estrella
+  // gana a una de cinco si el elemento acompaña. Sin esto el duelo seria
+  // "quien abrio mas sobres" y media coleccion no se sacaria de la mano.
+  {
+    const flojaGana = ELS.map((e) => {
+      const pierde = GANA_A[e];
+      const uno = cat.find((c) => c.elemento === e && c.rareza === Math.min(...cat.filter((x) => x.elemento === e).map((x) => x.rareza)));
+      const cinco = cat.find((c) => c.elemento === pierde && c.rareza === 5);
+      return uno && cinco ? ganaRonda(uno.num, cinco.num) === "a" : false;
+    });
+    vale(flojaGana.every(Boolean), "la carta mas floja gana a una de cinco si el elemento acompaña");
+  }
+
+  // Mismo elemento: manda la rareza, y empatan las iguales.
+  const dosDe = ELS.map((e) => cat.filter((c) => c.elemento === e)).find((l) => new Set(l.map((c) => c.rareza)).size > 1);
+  const alta = dosDe.reduce((a, b) => (b.rareza > a.rareza ? b : a));
+  const baja = dosDe.reduce((a, b) => (b.rareza < a.rareza ? b : a));
+  vale(ganaRonda(alta.num, baja.num) === "a", "mismo elemento: gana la de mas estrellas");
+  vale(ganaRonda(baja.num, alta.num) === "b", "y pierde la de menos");
+  const iguales = dosDe.filter((c) => c.rareza === alta.rareza);
+  if (iguales.length > 1) vale(ganaRonda(iguales[0].num, iguales[1].num) === null,
+    "mismo elemento y mismas estrellas: empate");
+
+  // La condicion de victoria. El dos-y-uno es lo unico que no cierra, y es la
+  // regla entera: tres rondas no bastan, tienen que ganarse repartidas. Sin
+  // esto, el que junta seis cartas de un elemento no necesita cambiar ninguna.
+  const cierra = (nums) => {
+    const n = { PLANTA: 0, AGUA: 0, FUEGO: 0 };
+    for (const x of nums) n[porNum.get(x).elemento]++;
+    return Object.values(n).some((v) => v >= 3) || Object.values(n).every((v) => v >= 1);
+  };
+  const tresDe = (e) => cat.filter((c) => c.elemento === e).slice(0, 3).map((c) => c.num);
+  vale(cierra(tresDe("PLANTA")), "tres del mismo elemento cierran");
+  vale(cierra(ELS.map(de)), "una de cada elemento cierra");
+  vale(!cierra([tresDe("PLANTA")[0], tresDe("PLANTA")[1], de("AGUA")]),
+    "dos de uno y una de otro NO cierra: esa es la regla");
+  vale(!cierra([de("PLANTA"), de("AGUA")]), "dos rondas no bastan");
+  vale(!cierra(tresDe("PLANTA").slice(0, 2)), "ni dos del mismo");
+
+  // ---- el servidor ----
+  vale(/CREATE TABLE IF NOT EXISTS duelos/.test(esq), "la tabla duelos esta en el esquema");
+  vale(/pone_reta\s+TEXT/.test(esq) && /pone_contra\s+TEXT/.test(esq),
+    "con una columna por carta puesta, que es donde vive el boca abajo");
+  vale(/movido\s+INTEGER NOT NULL/.test(esq),
+    "y con la marca del ultimo movimiento, para que un duelo abandonado caduque");
+
+  // Lo que NUNCA puede salir del servidor: la carta que el rival acaba de
+  // poner. Si viajara, bastaria mirar la red para ganar siempre. En misDuelos
+  // solo se lee la propia, y la del otro se resume en un booleano.
+  const iDuelos = fuente.indexOf("async function misDuelos(");
+  const finDuelos = fuente.indexOf("\n}", iDuelos);
+  const cuerpoDuelos = fuente.slice(iDuelos, finDuelos);
+  vale(iDuelos > 0, "misDuelos existe");
+  vale(cuerpoDuelos.includes("puse: (soyReta ? d.pone_reta : d.pone_contra) || null,"),
+    "de las cartas puestas solo sale la tuya");
+  vale(cuerpoDuelos.includes("puso: !!(soyReta ? d.pone_contra : d.pone_reta),"),
+    "y la del rival se resume en si la puso o no, nunca en cual es");
+  vale(!/puso:\s*\(soyReta\s*\?\s*d\.pone_contra/.test(cuerpoDuelos),
+    "la carta del rival no sale ni por error");
+
+  // Las STRICKES no juegan. Valen de 6 a 10 y ganarian todos los desempates
+  // de su elemento sin que el otro pueda hacer nada.
+  vale(fuente.includes("'SELECT num FROM cartas WHERE usuario = ? AND gold = 0'"),
+    "las manos se reparten solo con cartas normales");
+  const iGana = fuente.indexOf("function ganaRonda(");
+  const finGana = fuente.indexOf("\n}", iGana);
+  vale(!/\+\s*5/.test(fuente.slice(iGana, finGana)),
+    "y en el duelo la rareza nunca lleva los cinco de la version dorada");
+
+  // Poner dos veces en la misma ronda, y resolverla dos veces, los para la
+  // base y no el navegador: dos telefonos llegan a la vez de verdad.
+  vale(fuente.includes("AND ${col} IS NULL`"),
+    "no se puede poner dos cartas en la misma ronda");
+  vale(fuente.includes("AND pone_reta IS NOT NULL AND pone_contra IS NOT NULL`"),
+    "y una ronda solo la resuelve quien llega segundo, aunque lleguen juntos");
+
+  for (const r of ["duelos", "duelo", "duelo-responder", "duelo-pone"]) {
+    vale(fuente.includes("ruta === '" + r + "'"), "la ruta " + r + " esta puesta");
+  }
+  vale(fuente.includes("retan: retan.n,") && fuente.includes("duelo: enJuego.n > 0,"),
+    "y /yo dice si te retaron o si tienes un duelo a medias");
+
+  // ---- la pantalla ----
+  vale(pagina.includes('id="ver-due"') && pagina.includes('id="due"'),
+    "la pagina tiene el boton y el panel del duelo");
+  vale(pagina.includes('verDue.classList.toggle("avisa", SESION.retan > 0 || !!SESION.duelo)'),
+    "el boton parpadea si te retan o si tienes un duelo a medias");
+  vale(pagina.includes('boton.classList.toggle("avisa", mios.recibidos.length > 0 || !!mios.duelo);'),
+    "y el propio panel lo apaga cuando ya no queda nada");
+  // El sondeo solo corre con el panel abierto. Cerrado no pregunta: cincuenta
+  // telefonos llamando cada dos segundos toda la noche no hacen falta.
+  vale(pagina.includes("reloj = setInterval(function(){ refresca(false); }, 2000);") &&
+    pagina.includes("function para(){ if(reloj) clearInterval(reloj); reloj = null; }"),
+    "el panel pregunta cada dos segundos solo mientras esta abierto");
+  vale(/function cierraPanel\(\)\{\s*para\(\);\s*capa\.hidden = true;/.test(pagina),
+    "y deja de preguntar al cerrarlo");
+  vale(pagina.includes("if(!fuerza && f === ultima) return;"),
+    "y no repinta si nada cambio, que si no te arranca la carta de debajo del dedo");
+  // Los nombres de la gente, siempre con textContent.
+  const iDue = pagina.indexOf('var boton = document.getElementById("ver-due");');
+  const finDue = pagina.indexOf("\n})();", iDue);
+  const panelDue = pagina.slice(iDue, finDue);
+  vale(iDue > 0, "el panel del duelo esta en la pagina");
+  vale(!/innerHTML\s*=\s*[^;]*(rival|nombre)/.test(panelDue),
+    "ningun nombre de invitado se escribe con innerHTML");
+  vale(panelDue.includes('t.textContent = "Contra " + d.rival;'),
+    "el del rival va con textContent");
+  // Los tres colores existen y son distintos entre si.
+  for (const e of ELS) vale(pagina.includes(".el-" + e + "{color:"), "el color de " + e + " esta puesto");
+  {
+    const cols = ELS.map((e) => (pagina.match(new RegExp("\\.el-" + e + "\\{color:(#[0-9a-f]{6})")) || [])[1]);
+    vale(new Set(cols).size === 3 && cols.every(Boolean), "y los tres son distintos");
+  }
+}
 
 console.log("\n" + (fallos === 0 ? "TODO BIEN" : fallos + " FALLAS"));
 process.exit(fallos === 0 ? 0 : 1);

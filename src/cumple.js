@@ -631,6 +631,19 @@ async function yo(request, env) {
   )
     .bind(usuario.id)
     .first();
+  // Lo mismo para el duelo: retos sin responder, y si hay uno en juego. Las
+  // dos cuentas van aqui y no en /duelos porque el boton tiene que avisar sin
+  // que nadie abra el panel, igual que INTERCAMBIAR.
+  const retan = await db.prepare(
+    "SELECT COUNT(*) AS n FROM duelos WHERE contra = ? AND estado = 'abierto'"
+  )
+    .bind(usuario.id)
+    .first();
+  const enJuego = await db.prepare(
+    "SELECT COUNT(*) AS n FROM duelos WHERE estado = 'jugando' AND movido > ? AND (reta = ? OR contra = ?)"
+  )
+    .bind(Date.now() - DUELO_CADUCA, usuario.id, usuario.id)
+    .first();
   const coleccion = await coleccionDe(db, usuario.id);
   const golds = await goldsDe(db, usuario.id);
   let estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), usuario.regalo || 0);
@@ -678,6 +691,8 @@ async function yo(request, env) {
     golds,
     distintas: Object.keys(coleccion).length,
     esperan: esperan.n,
+    retan: retan.n,
+    duelo: enJuego.n > 0,
     total: CARTAS.length,
     // Los de regalo que le quedan por abrir. La pagina solo mira si es
     // mayor que cero, para pintar el sobre de otro color.
@@ -1187,6 +1202,454 @@ async function respondeTrueque(request, env) {
 // recogen los rastreadores de spam en cuestion de dias. Comparar el hash hace
 // exactamente lo mismo y se puede auditar en git sin publicar nada.
 //
+// ---------------------------------------------------------------------------
+// EL DUELO
+//
+// Rueda de tres, la de toda la vida: la planta puede con el agua, el agua
+// apaga el fuego y el fuego quema la planta. Cada elemento gana a uno y pierde
+// contra otro, asi que ninguno es el bueno.
+//
+// Se eligio esta y no una inventada por una razon sola: no hay que explicarla.
+// Quien llega a la fiesta y abre el panel ya sabe quien gana a quien.
+//
+// Esto es lo que hace que una carta de una estrella pueda con una de cinco: el
+// numero solo decide cuando los dos elementos son el mismo. Si el poder
+// mandara siempre, el que abrio mas sobres ganaria sin jugar, y la mitad del
+// catalogo no se sacaria nunca de la mano.
+const GANA_A = { PLANTA: 'AGUA', AGUA: 'FUEGO', FUEGO: 'PLANTA' };
+
+// Cartas en la mano y rondas que hay que ganar.
+const MANO = 5;
+const DUELO_GANA = 3;
+
+// Un duelo que nadie toca en diez minutos se cae solo. Sin esto, quien se
+// guarda el telefono a media partida deja al otro mirando la pantalla, y
+// ademas bloqueado: solo se puede tener un duelo en juego a la vez.
+const DUELO_CADUCA = 10 * 60 * 1000;
+
+// Retos sin responder que puedes tener a la vez. Mas bajo que el de las
+// ofertas porque un reto se contesta en el momento, no se deja para luego.
+const TOPE_RETOS = 5;
+
+// Quien gana la ronda: 'a', 'b' o null si es empate.
+//
+// Solo se juega con normales. Una STRICKE vale de 6 a 10 y ganaria todos los
+// desempates de su elemento sin que el rival pueda hacer nada; dejarlas fuera
+// mantiene el duelo entre cartas comparables y les deja su papel, que es ser
+// la pieza de coleccion. Por eso aqui la rareza es la del catalogo y nunca se
+// le suman los cinco de la version dorada.
+function ganaRonda(a, b) {
+  const ca = POR_NUM.get(a);
+  const cb = POR_NUM.get(b);
+  if (!ca || !cb) return null;
+  if (ca.elemento !== cb.elemento) {
+    return GANA_A[ca.elemento] === cb.elemento ? 'a' : 'b';
+  }
+  if (ca.rareza === cb.rareza) return null;
+  return ca.rareza > cb.rareza ? 'a' : 'b';
+}
+
+// Si entre las cartas ganadas hay tres que cierran la partida: tres del mismo
+// elemento, o una de cada uno.
+//
+// Lo que queda fuera es justo el dos-y-uno, y es la regla entera del juego:
+// ganar tres rondas no basta, tienen que ganarse repartidas. Sin esto, el que
+// tiene seis cartas de un elemento arrasa y nadie necesita cambiar ninguna.
+function cierra(nums) {
+  const cuenta = { PLANTA: 0, AGUA: 0, FUEGO: 0 };
+  for (const n of nums) {
+    const c = POR_NUM.get(n);
+    if (c) cuenta[c.elemento]++;
+  }
+  const hayTresIguales = Object.values(cuenta).some((n) => n >= DUELO_GANA);
+  const hayUnaDeCada = Object.values(cuenta).every((n) => n >= 1);
+  return hayTresIguales || hayUnaDeCada;
+}
+
+// Reparte cartas de la coleccion de alguien, sin repetir copia: si tienes
+// cuatro Desayunos puedes llevar hasta cuatro en la mano, y si tienes una sola
+// carta llevas esa sola. Las que ya estan en la mano no se vuelven a sacar.
+//
+// Se roba de la coleccion entera y no de un mazo que se gaste: la coleccion no
+// se toca, no se pierde nada jugando. Si se acaba lo que queda fuera de la
+// mano, se vuelve a barajar desde el principio, que un duelo largo no se
+// quede sin cartas.
+async function reparte(db, usuario, mano, cuantas) {
+  const filas = await db
+    .prepare('SELECT num FROM cartas WHERE usuario = ? AND gold = 0')
+    .bind(usuario)
+    .all();
+  const todas = (filas.results || []).map((f) => f.num);
+  if (!todas.length) return [];
+
+  const quedan = todas.slice();
+  for (const n of mano) {
+    const i = quedan.indexOf(n);
+    if (i >= 0) quedan.splice(i, 1);
+  }
+
+  const sale = [];
+  for (let i = 0; i < cuantas; i++) {
+    const bolsa = quedan.length ? quedan : todas.slice();
+    if (!bolsa.length) break;
+    const j = Math.floor(Math.random() * bolsa.length);
+    sale.push(bolsa[j]);
+    if (quedan.length) quedan.splice(j, 1);
+  }
+  return sale;
+}
+
+function leeLista(t) {
+  try {
+    const v = JSON.parse(t || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+// Un duelo que lleva mucho parado se da por caducado en cuanto alguien lo mira.
+// No hay tarea de fondo que los barra: se limpian al pasar por aqui, que es la
+// unica vez que le importan a alguien.
+async function caducaSiToca(db, d, ahora) {
+  if (d.estado !== 'abierto' && d.estado !== 'jugando') return d;
+  if (ahora - d.movido < DUELO_CADUCA) return d;
+  await db
+    .prepare("UPDATE duelos SET estado = 'caducado', resuelto = ? WHERE id = ? AND estado = ?")
+    .bind(ahora, d.id, d.estado)
+    .run();
+  return { ...d, estado: 'caducado', resuelto: ahora };
+}
+
+// Retar a alguien. El reto no reparte cartas: las manos se echan al aceptar,
+// que si no, un reto que se queda ahi dos horas llega con una mano hecha de
+// una coleccion que ya no es la que tienes.
+async function creaDuelo(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('Peticion invalida.');
+  }
+
+  const contra = parseInt(cuerpo.contra, 10);
+  if (!Number.isInteger(contra) || contra === usuario.id) return mal('Elige a quien retas.');
+
+  const db = env.CUMPLE_DB;
+  const otro = await db.prepare('SELECT id, nombre FROM usuarios WHERE id = ?').bind(contra).first();
+  if (!otro) return mal('Ese invitado no existe.');
+
+  const ahora = Date.now();
+
+  // Sin cartas no hay duelo, ni tuyo ni suyo. Se mira antes de escribir nada
+  // para no dejar un reto que al aceptarse no se podria repartir.
+  const mias = await db
+    .prepare('SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND gold = 0')
+    .bind(usuario.id)
+    .first();
+  if (mias.n < 1) return mal('Abre un sobre antes de retar a nadie.');
+  const suyas = await db
+    .prepare('SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND gold = 0')
+    .bind(contra)
+    .first();
+  if (suyas.n < 1) return mal('Esa persona todavia no tiene cartas.');
+
+  // Uno en juego a la vez, por cabeza. Dos duelos abiertos en la misma mano
+  // seria un lio en la pantalla y, en una fiesta, en la mesa.
+  const jugando = await db
+    .prepare(
+      "SELECT id, movido FROM duelos WHERE estado = 'jugando' AND (reta = ? OR contra = ? OR reta = ? OR contra = ?)"
+    )
+    .bind(usuario.id, usuario.id, contra, contra)
+    .all();
+  for (const d of jugando.results || []) {
+    if (ahora - d.movido < DUELO_CADUCA) return mal('Uno de los dos ya esta en un duelo.');
+    await db
+      .prepare("UPDATE duelos SET estado = 'caducado', resuelto = ? WHERE id = ? AND estado = 'jugando'")
+      .bind(ahora, d.id)
+      .run();
+  }
+
+  // Un reto por pareja, venga de quien venga: dos retos cruzados entre los
+  // mismos dos acabarian en dos duelos y solo cabe uno.
+  const yaRetado = await db
+    .prepare(
+      "SELECT id FROM duelos WHERE estado = 'abierto' AND ((reta = ? AND contra = ?) OR (reta = ? AND contra = ?))"
+    )
+    .bind(usuario.id, contra, contra, usuario.id)
+    .first();
+  if (yaRetado) return mal('Ya hay un reto entre ustedes dos.');
+
+  const abiertos = await db
+    .prepare("SELECT COUNT(*) AS n FROM duelos WHERE reta = ? AND estado = 'abierto'")
+    .bind(usuario.id)
+    .first();
+  if (abiertos.n >= TOPE_RETOS) return mal('Tienes demasiados retos sin responder.');
+
+  const r = await db
+    .prepare(
+      `INSERT INTO duelos (reta, contra, estado, creado, movido)
+       VALUES (?, ?, 'abierto', ?, ?) RETURNING id`
+    )
+    .bind(usuario.id, contra, ahora, ahora)
+    .first();
+
+  return json({ id: r.id, hecho: true });
+}
+
+// Aceptar, rechazar, cancelar o rendirse. Las cuatro caben aqui porque las
+// cuatro son lo mismo visto desde la base: cerrar o abrir una fila, y nada mas.
+async function respondeDuelo(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('Peticion invalida.');
+  }
+
+  const id = parseInt(cuerpo.id, 10);
+  const que = String(cuerpo.que || '');
+  if (!Number.isInteger(id)) return mal('Ese duelo no existe.');
+  if (['aceptar', 'rechazar', 'cancelar', 'rendirse'].indexOf(que) < 0) return mal('Peticion invalida.');
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  let d = await db.prepare('SELECT * FROM duelos WHERE id = ?').bind(id).first();
+  if (!d) return mal('Ese duelo no existe.');
+  if (d.reta !== usuario.id && d.contra !== usuario.id) return mal('Ese duelo no es tuyo.');
+  d = await caducaSiToca(db, d, ahora);
+
+  if (que === 'cancelar') {
+    if (d.estado !== 'abierto' || d.reta !== usuario.id) return mal('Ese reto ya no se puede cancelar.');
+    await db
+      .prepare("UPDATE duelos SET estado = 'cancelado', resuelto = ? WHERE id = ? AND estado = 'abierto'")
+      .bind(ahora, id)
+      .run();
+    return json({ hecho: true });
+  }
+
+  if (que === 'rechazar') {
+    if (d.estado !== 'abierto' || d.contra !== usuario.id) return mal('Ese reto ya no esta.');
+    await db
+      .prepare("UPDATE duelos SET estado = 'rechazado', resuelto = ? WHERE id = ? AND estado = 'abierto'")
+      .bind(ahora, id)
+      .run();
+    return json({ hecho: true });
+  }
+
+  if (que === 'rendirse') {
+    if (d.estado !== 'jugando') return mal('Ese duelo ya termino.');
+    const otro = d.reta === usuario.id ? d.contra : d.reta;
+    await db
+      .prepare("UPDATE duelos SET estado = 'hecho', gana = ?, resuelto = ? WHERE id = ? AND estado = 'jugando'")
+      .bind(otro, ahora, id)
+      .run();
+    return json({ hecho: true });
+  }
+
+  // Aceptar: aqui se echan las dos manos.
+  if (d.estado !== 'abierto' || d.contra !== usuario.id) return mal('Ese reto ya no esta.');
+
+  const otroJuega = await db
+    .prepare(
+      "SELECT id FROM duelos WHERE estado = 'jugando' AND movido > ? AND (reta IN (?, ?) OR contra IN (?, ?))"
+    )
+    .bind(ahora - DUELO_CADUCA, d.reta, d.contra, d.reta, d.contra)
+    .first();
+  if (otroJuega) return mal('Uno de los dos ya esta en un duelo.');
+
+  const manoReta = await reparte(db, d.reta, [], MANO);
+  const manoContra = await reparte(db, d.contra, [], MANO);
+  if (!manoReta.length || !manoContra.length) return mal('Alguno de los dos se quedo sin cartas.');
+
+  const puesto = await db
+    .prepare(
+      `UPDATE duelos SET estado = 'jugando', mano_reta = ?, mano_contra = ?, movido = ?
+       WHERE id = ? AND estado = 'abierto'`
+    )
+    .bind(JSON.stringify(manoReta), JSON.stringify(manoContra), ahora, id)
+    .run();
+  if (!puesto.meta || puesto.meta.changes !== 1) return mal('Ese reto ya no esta.');
+
+  return json({ hecho: true });
+}
+
+// Poner una carta. Se queda boca abajo hasta que el otro pone la suya; la
+// ronda la resuelve quien llega segundo.
+async function poneDuelo(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return mal('Peticion invalida.');
+  }
+
+  const id = parseInt(cuerpo.id, 10);
+  const num = String(cuerpo.carta || '');
+  if (!Number.isInteger(id)) return mal('Ese duelo no existe.');
+  if (!POR_NUM.has(num)) return mal('Esa carta no existe.');
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  let d = await db.prepare('SELECT * FROM duelos WHERE id = ?').bind(id).first();
+  if (!d) return mal('Ese duelo no existe.');
+  if (d.reta !== usuario.id && d.contra !== usuario.id) return mal('Ese duelo no es tuyo.');
+  d = await caducaSiToca(db, d, ahora);
+  if (d.estado !== 'jugando') return mal('Ese duelo ya termino.');
+
+  const soyReta = d.reta === usuario.id;
+  const mano = leeLista(soyReta ? d.mano_reta : d.mano_contra);
+  if (mano.indexOf(num) < 0) return mal('Esa carta no esta en tu mano.');
+
+  // El WHERE con el IS NULL es lo que impide poner dos veces en la misma
+  // ronda: si ya hay carta puesta, esta no cambia nada y se sabe aqui mismo.
+  const col = soyReta ? 'pone_reta' : 'pone_contra';
+  const puesto = await db
+    .prepare(`UPDATE duelos SET ${col} = ?, movido = ? WHERE id = ? AND estado = 'jugando' AND ${col} IS NULL`)
+    .bind(num, ahora, id)
+    .run();
+  if (!puesto.meta || puesto.meta.changes !== 1) return mal('Ya pusiste carta en esta ronda.');
+
+  d = await db.prepare('SELECT * FROM duelos WHERE id = ?').bind(id).first();
+  if (!d.pone_reta || !d.pone_contra) return json({ hecho: true, espera: true });
+
+  // Los dos han puesto: se resuelve. El UPDATE lleva los dos IS NOT NULL para
+  // que solo una de las dos peticiones resuelva la ronda aunque lleguen a la
+  // vez; la que pierda la carrera vera changes = 0 y no toca nada.
+  const quien = ganaRonda(d.pone_reta, d.pone_contra);
+  const rondas = leeLista(d.rondas);
+  rondas.push({ r: d.pone_reta, c: d.pone_contra, g: quien === 'a' ? 'reta' : quien === 'b' ? 'contra' : null });
+
+  // Sale la carta jugada (una copia, no todas las iguales) y entra una nueva.
+  const nuevaR = quitaUna(leeLista(d.mano_reta), d.pone_reta);
+  const nuevaC = quitaUna(leeLista(d.mano_contra), d.pone_contra);
+  nuevaR.push(...(await reparte(db, d.reta, nuevaR, 1)));
+  nuevaC.push(...(await reparte(db, d.contra, nuevaC, 1)));
+
+  const ganaReta = rondas.filter((x) => x.g === 'reta').map((x) => x.r);
+  const ganaContra = rondas.filter((x) => x.g === 'contra').map((x) => x.c);
+  let fin = null;
+  if (cierra(ganaReta)) fin = d.reta;
+  else if (cierra(ganaContra)) fin = d.contra;
+
+  const cerrado = await db
+    .prepare(
+      `UPDATE duelos SET rondas = ?, pone_reta = NULL, pone_contra = NULL,
+         mano_reta = ?, mano_contra = ?, movido = ?,
+         estado = ?, gana = ?, resuelto = ?
+       WHERE id = ? AND estado = 'jugando' AND pone_reta IS NOT NULL AND pone_contra IS NOT NULL`
+    )
+    .bind(
+      JSON.stringify(rondas),
+      JSON.stringify(nuevaR),
+      JSON.stringify(nuevaC),
+      ahora,
+      fin ? 'hecho' : 'jugando',
+      fin,
+      fin ? ahora : null,
+      id
+    )
+    .run();
+  if (!cerrado.meta || cerrado.meta.changes !== 1) return json({ hecho: true, espera: false });
+
+  return json({ hecho: true, espera: false, cerro: !!fin });
+}
+
+function quitaUna(lista, num) {
+  const fuera = lista.slice();
+  const i = fuera.indexOf(num);
+  if (i >= 0) fuera.splice(i, 1);
+  return fuera;
+}
+
+// Lo que ve una persona de sus duelos. Lo pide la pantalla cada pocos segundos
+// mientras el panel esta abierto, asi que devuelve poco y nada que no sea suyo.
+//
+// Lo que NUNCA sale de aqui: la mano del rival y su carta de esta ronda si
+// todavia no han puesto los dos. Eso no es un detalle de intimidad, es la
+// mecanica: si la carta boca abajo viajara, bastaria mirar la red para ganar
+// siempre.
+async function misDuelos(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+
+  const filas = await db
+    .prepare(
+      `SELECT d.*, r.nombre AS reta_nombre, c.nombre AS contra_nombre
+         FROM duelos d
+         JOIN usuarios r ON r.id = d.reta
+         JOIN usuarios c ON c.id = d.contra
+        WHERE d.reta = ? OR d.contra = ?
+        ORDER BY d.id DESC LIMIT 40`
+    )
+    .bind(usuario.id, usuario.id)
+    .all();
+
+  const recibidos = [];
+  const enviados = [];
+  const historial = [];
+  let duelo = null;
+
+  for (let d of filas.results || []) {
+    d = await caducaSiToca(db, d, ahora);
+    const soyReta = d.reta === usuario.id;
+    const rival = soyReta ? d.contra_nombre : d.reta_nombre;
+    const rivalId = soyReta ? d.contra : d.reta;
+
+    if (d.estado === 'abierto') {
+      const fila = { id: d.id, rival, rival_id: rivalId, creado: d.creado };
+      if (soyReta) enviados.push(fila);
+      else recibidos.push(fila);
+      continue;
+    }
+
+    if (d.estado === 'jugando' && !duelo) {
+      const rondas = leeLista(d.rondas).map((x) => ({
+        mia: soyReta ? x.r : x.c,
+        suya: soyReta ? x.c : x.r,
+        gane: x.g === null ? null : (x.g === 'reta') === soyReta
+      }));
+      duelo = {
+        id: d.id,
+        rival,
+        rival_id: rivalId,
+        mano: leeLista(soyReta ? d.mano_reta : d.mano_contra),
+        // La mia la puedo ver, que ya la puse yo. La suya no sale hasta que
+        // la ronda se resuelve y pasa a rondas.
+        puse: (soyReta ? d.pone_reta : d.pone_contra) || null,
+        puso: !!(soyReta ? d.pone_contra : d.pone_reta),
+        rondas,
+        movido: d.movido
+      };
+      continue;
+    }
+
+    if (d.estado !== 'jugando') {
+      historial.push({
+        id: d.id,
+        rival,
+        estado: d.estado,
+        gane: d.gana === null || d.gana === undefined ? null : d.gana === usuario.id,
+        resuelto: d.resuelto
+      });
+    }
+  }
+
+  return json({ recibidos, enviados, duelo, historial: historial.slice(0, 10) });
+}
+
 // Los correos se guardan siempre en minusculas (entrar() los pasa por
 // toLowerCase), asi que el hash es el de la forma en minusculas.
 const ADMIN_HUELLA = '54edb4dcfa8180c1d06a75a1db6e2c8a290f4a5d7ff6e34a87f76b7d16eb9ef6';
@@ -1594,6 +2057,10 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);
   if (ruta === 'responder' && post) return respondeTrueque(request, env);
+  if (ruta === 'duelos' && get) return misDuelos(request, env);
+  if (ruta === 'duelo' && post) return creaDuelo(request, env);
+  if (ruta === 'duelo-responder' && post) return respondeDuelo(request, env);
+  if (ruta === 'duelo-pone' && post) return poneDuelo(request, env);
 
   // El panel. Cada uno comprueba el admin por su cuenta.
   if (ruta === 'admin/gente'  && get)  return adminGente(request, env);
