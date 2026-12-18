@@ -2716,6 +2716,92 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "ningun nombre de invitado se escribe con innerHTML");
   vale(panelDue.includes('t.textContent = "Contra " + d.rival;'),
     "el del rival va con textContent");
+  // ---- como quedo el duelo ----
+  //
+  // Un duelo terminado deja de venir en "duelo" y pasa al historial, asi que el
+  // panel volvia solo a la sala en cuanto caia la ultima ronda. El que la
+  // perdia no llegaba a ver que habia perdido: la pantalla cambiaba sola.
+  vale(panelDue.includes("var viendo = null;") &&
+    panelDue.includes("viendo = mios.duelo.id;"),
+    "el panel se acuerda del duelo que estabas jugando");
+  vale(/if\(cerrado\)\{\s*final\(cerrado\);/.test(panelDue),
+    "y al acabarse enseña como quedo en vez de volver solo a la sala");
+  vale(panelDue.includes('tit.textContent = gano ? "GANASTE" : perdio ? "PERDISTE" : "SE CAYO EL DUELO";'),
+    "con un cartel que dice si ganaste o perdiste");
+  vale(panelDue.includes('boton2("VOLVER", function(){') &&
+    /viendo = null;\s*pinta\(\);/.test(panelDue),
+    "y solo se sale de ahi dandole a VOLVER");
+
+  // La ultima ronda es la que se juega y cierra el duelo en el mismo
+  // movimiento: el navegador del que la pierde nunca la llega a tener, asi que
+  // tiene que venir con el historial o no hay nada que enseñar.
+  vale(fuente.includes("rondas: leeLista(d.rondas).map((x) => ({"),
+    "el historial trae las rondas, la ultima incluida");
+  vale(fuente.includes("          mia: soyReta ? x.r : x.c,") &&
+    fuente.includes("          suya: soyReta ? x.c : x.r,"),
+    "y cada uno las ve desde su lado");
+  vale(panelDue.includes("var u = rondas[rondas.length - 1];"),
+    "la pantalla enseña esa ultima ronda");
+  vale(panelDue.includes('t.estado === "rechazado" ? "No quiso jugar."'),
+    "y si no se llego a jugar lo dice con palabras, que no hay rondas que poner");
+
+  // El aviso suena una vez, no en cada sondeo: el panel sigue preguntando cada
+  // dos segundos mientras esta abierto.
+  vale(panelDue.includes("if(sonado !== t.id){"),
+    "el aviso del final suena una sola vez");
+  vale(!/blip\("(bien|mal)"\)/.test(pagina),
+    "y con sonidos que existen de verdad, que blip() no conoce bien ni mal");
+
+  // ---- el buscador de la lista de invitados ----
+  //
+  // Con cincuenta y tantos invitados la lista de a quien retar no cabe de un
+  // vistazo. Lo fragil de un buscador aqui no es buscar: es que el panel se
+  // repinta solo cada dos segundos, y todo lo que el dedo estaba haciendo
+  // tiene que sobrevivir a eso.
+  vale(panelDue.includes('busca.className = "due-busca-in";') &&
+    pagina.includes(".due-busca-in{"),
+    "la lista de invitados tiene buscador");
+  vale(panelDue.includes('b.dataset.busca = plano(g.nombre);'),
+    "cada fila lleva su nombre aplanado, calculado una vez y no en cada tecla");
+  vale(panelDue.includes('.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()'),
+    "y se busca sin acentos y sin mayusculas, asi que \"jose\" encuentra a Jose con tilde");
+
+  // Lo escrito, el foco y el cursor viven fuera de pinta(). Si vivieran en la
+  // caja, un reto que te entra mientras escribes te borraria la palabra.
+  vale(panelDue.includes("var buscado = \"\";") &&
+    panelDue.includes("busca.value = buscado;"),
+    "lo escrito sobrevive al repintado");
+  vale(panelDue.includes('var cajaVieja = cuerpo.querySelector(".due-busca-in");') &&
+    panelDue.includes("buscaEnfocada = !!cajaVieja && document.activeElement === cajaVieja;"),
+    "y el foco se lee del documento, no de un oyente de focus");
+  // Esto no es un capricho: con la ventana del navegador en segundo plano
+  // Chrome no dispara focus ni blur aunque activeElement si cambie, asi que un
+  // oyente deja la bandera en false y el foco no vuelve nunca.
+  vale(!/busca\.addEventListener\("(focus|blur)"/.test(panelDue),
+    "no hay oyentes de focus ni de blur, que no se disparan siempre");
+  vale(panelDue.includes("if(cajaVieja) buscaCursor = cajaVieja.selectionStart || 0;"),
+    "y el cursor vuelve donde estaba");
+
+  // Las secciones las decide el panel la primera vez y nadie mas despues. Sin
+  // esto, un reto que entra mientras miras la lista te la cierra en las narices.
+  vale(panelDue.includes("if(!(titulo in desplegadas)) desplegadas[titulo] = !!abre;") &&
+    panelDue.includes("pon(desplegadas[titulo]);"),
+    "las secciones solo se deciden solas la primera vez");
+  vale(panelDue.includes("desplegadas[titulo] = caja.hidden;"),
+    "y lo que abres a mano se queda abierto");
+  vale(/desplegadas = \{\};\s*buscado = "";/.test(panelDue),
+    "al abrir y al cerrar el panel se empieza de cero");
+
+  // Escape limpia lo escrito antes de cerrar nada. El que cierra el panel esta
+  // en la ventana, asi que el de la caja tiene que pararlo.
+  vale(panelDue.includes("e.stopPropagation();"),
+    "Escape sobre el buscador limpia y no cierra el panel");
+
+  // El buscador solo sale cuando estorba no tenerlo.
+  vale(panelDue.includes("if(hay > TOPE_SIN_BUSCADOR)") &&
+    /var TOPE_SIN_BUSCADOR = \d+;/.test(panelDue),
+    "y con pocos invitados no sale, que una caja de buscar para cinco estorba");
+
   // Los tres colores existen y son distintos entre si.
   for (const e of ELS) vale(pagina.includes(".el-" + e + "{color:"), "el color de " + e + " esta puesto");
   {

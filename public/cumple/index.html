@@ -999,6 +999,13 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .due-tapada::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
 
+/* Como quedo. Grande y centrado: es lo unico que importa de esa pantalla, y
+   hasta ahora no se veia porque el panel volvia solo a la sala. */
+.due-final{font-size:14px;letter-spacing:.18em;line-height:2.2;text-align:center;
+  padding:6px 0 2px}
+.due-final.es-bien{color:var(--bien)}
+.due-final.es-mal{color:var(--mal)}
+.due-final.es-nada{color:var(--dim)}
 .due-fallo{font-size:6.5px;letter-spacing:.08em;line-height:2.2;text-align:center}
 .due-fallo.es-bien{color:var(--bien)}
 .due-fallo.es-mal{color:var(--mal)}
@@ -1008,6 +1015,18 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .due-mano{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
 .due-mano .tru-ficha:disabled{opacity:.45;cursor:default}
 .due-mano .tru-ficha:disabled:hover{background:#0b0b0b;border-color:var(--line)}
+
+/* El buscador de la lista de invitados. Se queda pegado arriba de su seccion:
+   con cincuenta filas, al bajar se perdia de vista justo cuando hace falta.
+   Mismo truco que el del admin. */
+.due-busca{position:sticky;top:0;z-index:2;background:var(--bg);
+  padding:2px 0 8px;display:grid;gap:6px}
+.due-busca-in{width:100%;font-family:var(--pix);font-size:7px;color:var(--ink);
+  background:#0b0b0b;border:1px solid var(--line);padding:11px 10px;
+  border-radius:0;-webkit-appearance:none;appearance:none}
+.due-busca-in:focus{outline:none;border-color:var(--hot)}
+.due-busca-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.due-cuantos{font-size:6px;color:var(--dim2);letter-spacing:.1em;line-height:2}
 .due-espera{font-size:6.5px;color:var(--dim);letter-spacing:.08em;line-height:2.2;
   text-align:center}
 
@@ -3835,12 +3854,75 @@ var pideEsta = null;
   var dSegSi = document.getElementById("due-si");
 
   var GANA_A = { PLANTA: "AGUA", AGUA: "FUEGO", FUEGO: "PLANTA" };
+  // A partir de cuantos invitados aparece el buscador.
+  var TOPE_SIN_BUSCADOR = 8;
   var mios = { recibidos: [], enviados: [], duelo: null, historial: [] };
   var reloj = null;
   var ultima = "";
   // La lista de invitados se pide al abrir y se guarda. No entra en el sondeo:
   // cambia cuando alguien se apunta, no cada dos segundos.
   var gentes = [];
+  // Lo escrito en el buscador vive aqui y no en la caja. El panel se
+  // reconstruye entero cada vez que cambia algo (te llega un reto, alguien te
+  // contesta), y si el texto viviera solo en el input se borraria solo a media
+  // palabra. Igual el foco y donde estaba el cursor.
+  var buscado = "";
+  var buscaEnfocada = false, buscaCursor = 0;
+
+  // Sin acentos y en minusculas, para que "jose" encuentre a "Jose" y a "Jose"
+  // con tilde. Lo mismo que hace el buscador del admin.
+  function plano(s){
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  }
+
+  // La caja de buscar de la lista de invitados.
+  function cajaBusca(gente, hay){
+    var caja = document.createElement("div");
+    caja.className = "due-busca";
+    var busca = document.createElement("input");
+    busca.type = "search";
+    busca.className = "due-busca-in";
+    busca.placeholder = "Buscar por nombre";
+    busca.setAttribute("aria-label", "Buscar por nombre");
+    busca.value = buscado;
+    var cuantos = document.createElement("p");
+    cuantos.className = "due-cuantos";
+    caja.appendChild(busca);
+    caja.appendChild(cuantos);
+
+    function filtra(){
+      buscado = busca.value;
+      var q = plano(buscado.trim());
+      var vistos = 0;
+      [].forEach.call(gente.children, function(b){
+        var cabe = !q || b.dataset.busca.indexOf(q) >= 0;
+        b.hidden = !cabe;
+        if(cabe) vistos++;
+      });
+      cuantos.textContent = !q ? hay + (hay === 1 ? " invitado" : " invitados")
+        : vistos ? vistos + " de " + hay
+        : "Nadie se llama asi";
+    }
+    busca.addEventListener("input", filtra);
+    // Escape limpia lo escrito sin tener que borrarlo a mano, y no cierra el
+    // panel: el que cierra esta en la ventana y se para aqui.
+    busca.addEventListener("keydown", function(e){
+      if(e.key !== "Escape") return;
+      if(!busca.value) return;
+      e.stopPropagation();
+      busca.value = "";
+      filtra();
+    });
+    filtra();
+    // Si tenia el foco, devuelto tal cual, y el cursor donde estaba: a media
+    // palabra, un repintado te dejaba escribiendo en el aire. Quien apunta las
+    // dos cosas es pinta(), justo antes de vaciar.
+    if(buscaEnfocada) setTimeout(function(){
+      busca.focus();
+      try { busca.setSelectionRange(buscaCursor, buscaCursor); } catch(e){}
+    }, 0);
+    return caja;
+  }
   var haciendo = false;
 
   function dilo(t){ estado.textContent = t || ""; }
@@ -3936,6 +4018,25 @@ var pideEsta = null;
     donde.appendChild(p);
   }
 
+  // Que secciones estan desplegadas. Vive fuera de pinta() por lo mismo que lo
+  // escrito en el buscador: el panel se reconstruye entero cada vez que llega
+  // algo, y si cada vez volviera a decidir por su cuenta que abrir, un reto que
+  // te entra mientras miras la lista de invitados te cerraria la lista en las
+  // narices.
+  //
+  // El panel decide la primera vez que lo abres, y a partir de ahi manda esto.
+  // Que un reto nuevo ya no despliegue su seccion sola no se pierde nada: la
+  // cabecera lleva la cuenta al lado, el titulo dice cuantos y el boton de
+  // fuera parpadea. Se entera uno igual, y sin que se le mueva nada.
+  var desplegadas = {};
+  // El duelo que estabas jugando, por si se acaba mientras lo miras. Un duelo
+  // terminado deja de venir en "duelo" y pasa al historial, asi que sin esto el
+  // panel volvia solo a la sala en cuanto caia la ultima ronda y no llegabas a
+  // ver si habias ganado. Se queda hasta que la persona le da a VOLVER.
+  var viendo = null;
+  // Para que el aviso de como quedo suene una sola vez y no en cada sondeo.
+  var sonado = null;
+
   // Secciones plegables, las mismas que el intercambio.
   function sec(titulo, cuantas, abre){
     var d = document.createElement("div");
@@ -3959,8 +4060,13 @@ var pideEsta = null;
       signo.textContent = abierta ? "-" : "+";
       h.setAttribute("aria-expanded", abierta ? "true" : "false");
     }
-    pon(!!abre);
-    h.addEventListener("click", function(){ blip("tic"); pon(caja.hidden); });
+    if(!(titulo in desplegadas)) desplegadas[titulo] = !!abre;
+    pon(desplegadas[titulo]);
+    h.addEventListener("click", function(){
+      blip("tic");
+      desplegadas[titulo] = caja.hidden;
+      pon(caja.hidden);
+    });
     d.appendChild(h); d.appendChild(caja);
     cuerpo.appendChild(d);
     return caja;
@@ -4174,7 +4280,9 @@ var pideEsta = null;
     dilo("");
     var r = await manda("duelo-pone", { id: id, carta: carta });
     if(!r) return;
-    blip(r.cerro ? "bien" : "tic");
+    // Si la ronda cerro el duelo no suena nada aqui: suena en la pantalla del
+    // final, que es donde se entera uno de como quedo.
+    if(!r.cerro) blip("tic");
     await refresca(true);
   }
 
@@ -4238,6 +4346,71 @@ var pideEsta = null;
     return d;
   }
 
+  // ---- como quedo ----
+
+  function final(t){
+    // El aviso suena una vez, no en cada sondeo: el panel sigue preguntando
+    // cada dos segundos mientras esta abierto.
+    if(sonado !== t.id){
+      sonado = t.id;
+      // "listo" es la fanfarria de cuatro notas y "error" el tono grave: los
+      // dos ya existen, y un duelo ganado merece la misma que abrir un sobre.
+      blip(t.gane ? "listo" : "error");
+    }
+
+    var gano = t.gane === true, perdio = t.gane === false;
+    var tit = document.createElement("p");
+    tit.className = "due-final " + (gano ? "es-bien" : perdio ? "es-mal" : "es-nada");
+    tit.textContent = gano ? "GANASTE" : perdio ? "PERDISTE" : "SE CAYO EL DUELO";
+    cuerpo.appendChild(tit);
+
+    var quien = document.createElement("p");
+    quien.className = "due-rival";
+    quien.textContent = "Contra " + t.rival;
+    cuerpo.appendChild(quien);
+
+    var rondas = t.rondas || [];
+    if(rondas.length){
+      cuerpo.appendChild(marcador({ rondas: rondas }));
+
+      // La ultima ronda, la que lo cerro. Es la que nadie llega a ver cuando el
+      // panel se va solo a la sala.
+      var u = rondas[rondas.length - 1];
+      var c = document.createElement("div");
+      c.className = "due-centro";
+      var vi = ventana(u.mia); vi.classList.add("due-v-izq");
+      var vd = ventana(u.suya); vd.classList.add("due-v-der");
+      c.appendChild(vi);
+      c.appendChild(flecha());
+      c.appendChild(vd);
+      var pi = pie(u.mia); pi.classList.add("due-p-izq"); c.appendChild(pi);
+      var pd = pie(u.suya); pd.classList.add("due-p-der"); c.appendChild(pd);
+      cuerpo.appendChild(c);
+
+      var pieUlt = document.createElement("p");
+      pieUlt.className = "due-fallo es-nada";
+      pieUlt.textContent = "La ultima ronda, de " + rondas.length;
+      cuerpo.appendChild(pieUlt);
+    } else {
+      var nada = document.createElement("p");
+      nada.className = "due-espera";
+      nada.textContent = t.estado === "rechazado" ? "No quiso jugar."
+        : t.estado === "cancelado" ? "Cancelaste el reto."
+        : "Nadie llego a poner carta.";
+      cuerpo.appendChild(nada);
+    }
+
+    var bot = document.createElement("div");
+    bot.className = "tru-b";
+    bot.style.marginTop = "12px";
+    bot.appendChild(boton2("VOLVER", function(){
+      blip("tic");
+      viendo = null;
+      pinta();
+    }));
+    cuerpo.appendChild(bot);
+  }
+
   // ---- la sala ----
 
   function sala(){
@@ -4289,6 +4462,10 @@ var pideEsta = null;
       var b = document.createElement("button");
       b.className = "tru-g";
       b.type = "button";
+      // Por aqui busca: el nombre aplanado, calculado una vez y guardado en la
+      // fila. Filtrar es entonces un indexOf por fila, y no normalizar
+      // cincuenta nombres en cada tecla.
+      b.dataset.busca = plano(g.nombre);
       var n = document.createElement("span");
       n.className = "tru-gn";
       n.textContent = g.nombre;
@@ -4303,8 +4480,18 @@ var pideEsta = null;
       });
       gente.appendChild(b);
     });
-    if(!hay) vacio(nueva, "No hay a quien retar ahora mismo.");
-    else nueva.appendChild(gente);
+    if(!hay){
+      vacio(nueva, "No hay a quien retar ahora mismo.");
+    } else {
+      // El buscador solo sale cuando la lista no cabe de un vistazo. Con cinco
+      // invitados una caja de buscar estorba; con cincuenta es lo unico que
+      // hace la lista usable.
+      if(hay > TOPE_SIN_BUSCADOR) nueva.appendChild(cajaBusca(gente, hay));
+      // Lista corta: sin buscador, asi que lo escrito antes no puede quedarse
+      // escondido filtrando a gente que ya no se ve.
+      else buscado = "";
+      nueva.appendChild(gente);
+    }
 
     var cerrados = mios.historial || [];
     var hist = sec("HISTORIAL", cerrados.length, false);
@@ -4345,6 +4532,15 @@ var pideEsta = null;
   // ---- pintar ----
 
   function pinta(){
+    // Si el buscador tenia el foco y por donde iba el cursor se leen aqui,
+    // directamente de la caja que hay en pantalla, y no de un oyente de focus.
+    // Un oyente no sirve: cuando la ventana del navegador no esta en primer
+    // plano, Chrome no dispara focus ni blur aunque activeElement si cambie,
+    // asi que la bandera se quedaba en false y el foco no volvia nunca.
+    // Preguntarle al documento funciona siempre.
+    var cajaVieja = cuerpo.querySelector(".due-busca-in");
+    buscaEnfocada = !!cajaVieja && document.activeElement === cajaVieja;
+    if(cajaVieja) buscaCursor = cajaVieja.selectionStart || 0;
     cuerpo.textContent = "";
     // El boton deja de avisar en cuanto el panel ve que no queda nada. /yo no
     // se vuelve a pedir al acabar un duelo, asi que sin esto el boton seguiria
@@ -4355,13 +4551,34 @@ var pideEsta = null;
     cuenta.textContent = !mios.duelo && mios.recibidos.length
       ? mios.recibidos.length + (mios.recibidos.length === 1 ? " reto" : " retos")
       : "";
-    if(mios.duelo) mesa(mios.duelo);
-    else sala();
+    if(mios.duelo){
+      viendo = mios.duelo.id;
+      mesa(mios.duelo);
+      return;
+    }
+    // Se acabo uno que estabas jugando: primero como quedo, y a la sala solo
+    // cuando lo diga la persona.
+    if(viendo){
+      var cerrado = null;
+      (mios.historial || []).forEach(function(h){ if(h.id === viendo) cerrado = h; });
+      if(cerrado){
+        final(cerrado);
+        return;
+      }
+      viendo = null;
+    }
+    sala();
   }
 
   boton.addEventListener("click", async function(){
     blip("sel");
     dilo("");
+    // Se abre de cero: el panel vuelve a decidir que desplegar, que es lo que
+    // quieres despues de un rato sin mirarlo.
+    desplegadas = {};
+    buscado = "";
+    buscaEnfocada = false;
+    viendo = null;
     capa.hidden = false;
     cuerpo.textContent = "";
     vacio(cuerpo, "Cargando...");
@@ -4374,6 +4591,13 @@ var pideEsta = null;
   function cierraPanel(){
     para();
     capa.hidden = true;
+    // Al cerrar se olvida lo que estaba desplegado y lo escrito en el buscador:
+    // la proxima vez que lo abras vuelve a mandar el panel, que despues de un
+    // rato sin mirarlo es lo que quieres.
+    desplegadas = {};
+    buscado = "";
+    buscaEnfocada = false;
+    viendo = null;
   }
   cerrar.addEventListener("click", function(){ blip("tic"); cierraPanel(); });
   // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.

@@ -1642,7 +1642,18 @@ async function misDuelos(request, env) {
         rival,
         estado: d.estado,
         gane: d.gana === null || d.gana === undefined ? null : d.gana === usuario.id,
-        resuelto: d.resuelto
+        resuelto: d.resuelto,
+        // Las rondas tal como las vio esta persona. Van aqui para que la
+        // pantalla pueda enseñar como quedo el duelo sin volver a preguntar, y
+        // sobre todo para que pueda enseñar la ULTIMA: esa se juega y se cierra
+        // en el mismo movimiento, asi que el navegador del que la pierde nunca
+        // llega a tenerla si no sale por aqui. Un reto rechazado no tiene
+        // ninguna, y entonces es una lista vacia.
+        rondas: leeLista(d.rondas).map((x) => ({
+          mia: soyReta ? x.r : x.c,
+          suya: soyReta ? x.c : x.r,
+          gane: x.g === null ? null : (x.g === 'reta') === soyReta
+        }))
       });
     }
   }
