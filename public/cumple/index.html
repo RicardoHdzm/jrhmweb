@@ -2378,7 +2378,7 @@ var pedirGato = null;
     share.disabled = true;
     esperaPix().then(hoja).then(function(C){
       comparteLienzo(C, "mi-coleccion.png",
-        "Asi va mi coleccion en la invitacion de Rick: jrhm.studio/cumple",
+        "Asi va mi coleccion en RICKSTAR TRADING CARD GAME:",
         function(){ share.disabled = false; });
     }).catch(function(){ share.disabled = false; });
   });
@@ -3585,7 +3585,7 @@ var pideEsta = null;
         tr.appendChild(flecha());
         var vd = leDoy ? ventana(leDoy, modoGold, eligeLaQueDas)
           : ranura(quiero ? (dables.length ? "TOCA PARA ELEGIR" : "NO TE QUEDA NINGUNA")
-              : "ELIGE PRIMERO LA DE LA IZQUIERDA",
+              : "ELIGE PRIMERO QUE BUSCAS",
             quiero && dables.length ? eligeLaQueDas : null);
         vd.classList.add("tru-v-der");
         tr.appendChild(vd);
