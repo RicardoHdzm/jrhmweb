@@ -994,6 +994,14 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .el-FUEGO{color:#f0813f}
 .el-AGUA{color:#55b8f0}
 .due-el{font-size:6px;letter-spacing:.12em;line-height:2}
+/* El simbolo del elemento, centrado con su palabra.
+   Por flex y no con vertical-align: con vertical-align hay que acertar un
+   desplazamiento en pixeles contra la linea base de la fuente, y a seis pixeles
+   fallar por uno ya se ve. align-items:center lo centra contra la caja de la
+   linea y deja de depender de la fuente y del tamaño. */
+.due-el,.due-m-el b,.due-rueda span{display:inline-flex;align-items:center;gap:3px}
+.due-el svg,.due-m-el b svg,.due-rueda span svg{height:6px;width:auto;display:block;
+  flex:0 0 auto;fill:currentColor}
 
 /* La rueda, dibujada una vez arriba del todo. Es la regla entera del juego y
    cabe en tres lineas, asi que se enseña en vez de explicarse. */
@@ -1052,8 +1060,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
    color la dejaba casi igual de viva que la otra. */
 .due-pierde{filter:grayscale(1) brightness(.55)}
 /* El simbolo del elemento, a la altura de la letra que lleva al lado. */
-.due-m-el b svg,.due-rueda span svg{height:6px;width:auto;display:inline-block;
-  vertical-align:-1px;margin-right:3px;fill:currentColor}
+
 .due-mano .tru-ficha:disabled{opacity:.45;cursor:default}
 .due-mano .tru-ficha:disabled:hover{background:#0b0b0b;border-color:var(--line)}
 
@@ -1068,6 +1075,11 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .due-busca-in:focus{outline:none;border-color:var(--hot)}
 .due-busca-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .due-cuantos{font-size:6px;color:var(--dim2);letter-spacing:.1em;line-height:2}
+.due-verlos{font-family:var(--pix);font-size:6px;letter-spacing:.1em;
+  color:var(--dim);background:transparent;border:1px solid var(--line);
+  padding:8px 10px;cursor:pointer;width:100%;line-height:2}
+.due-verlos:hover,.due-verlos:focus-visible{color:var(--hot);
+  border-color:var(--hot);outline:none}
 .due-espera{font-size:6.5px;color:var(--dim);letter-spacing:.08em;line-height:2.2;
   text-align:center}
 
@@ -3959,6 +3971,10 @@ var pideEsta = null;
   // contesta), y si el texto viviera solo en el input se borraria solo a media
   // palabra. Igual el foco y donde estaba el cursor.
   var buscado = "";
+  // Si pidio ver la lista entera. Vive aqui fuera por lo mismo que lo
+  // escrito: el panel se reconstruye solo cada dos segundos, y si no, un reto
+  // que entra mientras miras la lista te la volveria a cerrar.
+  var verTodos = false;
   var buscaEnfocada = false, buscaCursor = 0;
 
   // Sin acentos y en minusculas, para que "jose" encuentre a "Jose" y a "Jose"
@@ -3982,9 +3998,34 @@ var pideEsta = null;
     caja.appendChild(busca);
     caja.appendChild(cuantos);
 
+    // Un boton para verlos todos de golpe, para quien no sabe a quien busca.
+    var verlos = document.createElement("button");
+    verlos.type = "button";
+    verlos.className = "due-verlos";
+    caja.appendChild(verlos);
+
     function filtra(){
       buscado = busca.value;
       var q = plano(buscado.trim());
+
+      // Sin nada escrito y sin que nadie la haya pedido, la lista no se abre
+      // sola. Con mas de cincuenta nombres, volcarlos todos no ayuda: tapa el
+      // buscador y hay que bajar un rato para llegar a ninguna parte.
+      if(!q && !verTodos){
+        gente.hidden = true;
+        cuantos.textContent = hay + (hay === 1 ? " invitado" : " invitados") +
+          ". Escribe un nombre.";
+        verlos.hidden = false;
+        verlos.textContent = "VER LA LISTA";
+        return;
+      }
+
+      gente.hidden = false;
+      // El boton solo pinta algo con la caja vacia: escribiendo, lo que manda
+      // es lo escrito.
+      verlos.hidden = !!q;
+      verlos.textContent = "OCULTAR LA LISTA";
+
       var vistos = 0;
       [].forEach.call(gente.children, function(b){
         var cabe = !q || b.dataset.busca.indexOf(q) >= 0;
@@ -3995,6 +4036,11 @@ var pideEsta = null;
         : vistos ? vistos + " de " + hay
         : "Nadie se llama asi";
     }
+    verlos.addEventListener("click", function(){
+      blip("tic");
+      verTodos = !verTodos;
+      filtra();
+    });
     busca.addEventListener("input", filtra);
     // Escape limpia lo escrito sin tener que borrarlo a mano, y no cierra el
     // panel: el que cierra esta en la ventana y se para aqui.
@@ -4091,7 +4137,8 @@ var pideEsta = null;
     p.appendChild(e);
     var m = document.createElement("p");
     m.className = "due-el el-" + a.elemento;
-    m.textContent = a.elemento;
+    m.innerHTML = dibujoEl(a.elemento);
+    m.appendChild(document.createTextNode(a.elemento));
     p.appendChild(m);
     return p;
   }
@@ -4714,10 +4761,15 @@ var pideEsta = null;
       // El buscador solo sale cuando la lista no cabe de un vistazo. Con cinco
       // invitados una caja de buscar estorba; con cincuenta es lo unico que
       // hace la lista usable.
-      if(hay > TOPE_SIN_BUSCADOR) nueva.appendChild(cajaBusca(gente, hay));
-      // Lista corta: sin buscador, asi que lo escrito antes no puede quedarse
-      // escondido filtrando a gente que ya no se ve.
-      else buscado = "";
+      if(hay > TOPE_SIN_BUSCADOR){
+        nueva.appendChild(cajaBusca(gente, hay));
+      } else {
+        // Lista corta: sin buscador, asi que lo escrito antes no puede quedarse
+        // escondido filtrando a gente que ya no se ve. Y hay que dejar gente
+        // visible a mano: si antes hubo buscador, quedo en hidden.
+        buscado = "";
+        gente.hidden = false;
+      }
       nueva.appendChild(gente);
     }
 
@@ -4811,6 +4863,7 @@ var pideEsta = null;
     // quieres despues de un rato sin mirarlo.
     desplegadas = {};
     buscado = "";
+    verTodos = false;
     buscaEnfocada = false;
     viendo = null;
     capa.hidden = false;
@@ -4831,6 +4884,7 @@ var pideEsta = null;
     // rato sin mirarlo es lo que quieres.
     desplegadas = {};
     buscado = "";
+    verTodos = false;
     buscaEnfocada = false;
     viendo = null;
   }

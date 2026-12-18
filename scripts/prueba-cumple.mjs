@@ -2749,6 +2749,41 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(panelDue.split('classList.add("due-pierde")').length - 1 === 4,
     "y se apaga en los dos sitios donde se ve una ronda: la mesa y el final");
 
+  // ---- el simbolo del elemento, pegado a su palabra ----
+  // Centrado por flex. Con vertical-align habia que acertar un desplazamiento
+  // en pixeles contra la linea base de la fuente, y a seis pixeles fallar por
+  // uno ya se nota; ademas se descuadraba solo al tocar el tamaño.
+  vale(/\.due-el,\.due-m-el b,\.due-rueda span\{display:inline-flex;align-items:center/.test(pagina),
+    "el simbolo del elemento va centrado por flex");
+  vale(!pagina.includes("vertical-align:-1px"),
+    "y ya no por un desplazamiento a ojo en pixeles");
+  // El pie de cada carta es donde mas se ve el elemento: era el unico sitio
+  // que se habia quedado sin dibujo.
+  vale(/m\.className = "due-el el-" \+ a\.elemento;\s*m\.innerHTML = dibujoEl\(a\.elemento\);/.test(panelDue),
+    "y el pie de cada carta tambien lleva el suyo");
+
+  // ---- la lista de a quien retar no se vuelca sola ----
+  // Con cincuenta y tantos invitados, soltar la lista entera nada mas abrir
+  // tapa el buscador y no hay quien la lea.
+  vale(/if\(!q && !verTodos\)\{\s*gente\.hidden = true;/.test(panelDue),
+    "la lista de invitados no se abre sola");
+  vale(panelDue.includes('verlos.textContent = "VER LA LISTA";') &&
+       panelDue.includes('verlos.textContent = "OCULTAR LA LISTA";'),
+    "y hay un boton para verla entera, que tambien la vuelve a cerrar");
+  vale(pagina.includes(".due-verlos{font-family:var(--pix)"),
+    "con su estilo, que si no sale un boton del navegador");
+  // Tres: la declaracion, el olvido al abrir el panel y el olvido al cerrar.
+  // Si falta uno de los dos olvidos, la lista se queda abierta de una visita
+  // a la siguiente.
+  vale(panelDue.split("verTodos = false;").length - 1 === 3,
+    "y se olvida tanto al abrir el panel como al cerrarlo");
+  // Con el buscador puesto, gente queda en hidden. Si luego la lista se
+  // queda corta y el buscador desaparece, nadie lo volveria a poner visible.
+  // Atado a las dos lineas juntas: el "} else {" de mas arriba no vale de
+  // ancla, hay de sobra en el panel y el mas cercano cae a miles de lineas.
+  vale(/buscado = "";\s*gente\.hidden = false;/.test(panelDue),
+    "y con pocos invitados se ven todos, sin buscador de por medio");
+
   // ---- la mano en escritorio ----
   vale(pagina.includes(".due-mano{display:grid;grid-template-columns:repeat(auto-fit,"),
     "las cartas de la mano se reparten el ancho entero");
@@ -2838,8 +2873,11 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "cada quien ve su puesto");
   vale(panelDue.includes("if(t.gana !== antes){ puesto = i + 1; antes = t.gana; }"),
     "y los empatados comparten numero");
-  vale(panelDue.includes('var vic = sec("VICTORIAS", 0, false);'),
-    "la tabla esta en la sala del duelo");
+  // Sin atar el titulo: el nombre de la seccion es cosa de Rick y ya lo ha
+  // cambiado una vez. Lo que importa es que la tabla siga estando y siga
+  // llegando cerrada.
+  vale(/var vic = sec\("[^"]+", 0, false\);\s*pintaTabla\(vic\);/.test(panelDue),
+    "la tabla esta en la sala del duelo, y llega cerrada");
   vale(panelDue.includes('f.className = "due-t" + (t.yo ? " es-yo" : "");'),
     "con tu fila marcada");
   vale(panelDue.includes("var sinAbrir = SESION.duelosobre || 0;"),
