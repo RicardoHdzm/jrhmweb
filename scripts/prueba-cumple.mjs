@@ -957,7 +957,7 @@ vale(/\}\)\(\);/.test(entreDos),
   const sueltos = pagina.match(/fuerte\(nombreDe\(/g) || [];
   const donde = pagina.indexOf("fuerte(nombreDe(");
   const ini = pagina.indexOf("function cartaConEstrellas(num, oro){");
-  const fin = pagina.indexOf("function ventana(num, oro){");
+  const fin = pagina.indexOf("function ventana(num, oro, alTocar){");
   vale(sueltos.length === 1 && ini > 0 && donde > ini && donde < fin,
     "ningun nombre de carta se escribe ya sin sus estrellas");
 }
@@ -966,7 +966,7 @@ vale((pagina.match(/cartaConEstrellas\(/g) || []).length >= 6,
 // Donde la carta se dibuja no hay frase: el nombre y las estrellas van en la
 // ficha, una debajo del otro. Los asteriscos entre corchetes se fueron con
 // los desplegables, que eran lo unico donde no cabia un dibujo.
-vale(pagina.includes("function pieCarta(num, oro, marca, tono){") &&
+vale(pagina.includes("function pieCarta(num, oro, marcas){") &&
   pagina.includes('f.className = "tru-ce";'),
   "y las fichas dibujadas llevan las suyas bajo el nombre");
 vale(/\.tru-carta\{white-space:nowrap\}/.test(pagina),
@@ -2202,9 +2202,17 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // no elige una carta sino en que juego estas.
   vale((pagina.match(/document\.createElement\("select"\)/g) || []).length === 1,
     "solo queda una lista desplegable, la de normales contra STRICKES");
-  vale(pagina.includes('caja.appendChild(rotulo("QUE BUSCAS"));') &&
-    pagina.includes('caja.appendChild(rotulo("QUE BUSCAS", "CAMBIAR"'),
-    "primero eliges la carta en una rejilla, y despues puedes cambiarla");
+  // La ilustracion es el control: tocarla abre la ventana de elegir. No hay
+  // rejilla arriba ni boton de cambiar abajo, que para llegar a ese boton
+  // habia que pasar de largo la lista de nombres, justo donde la mano no va.
+  vale(pagina.includes('var vi = quiero ? ventana(quiero, modoGold, eligeLaQueBuscas)') &&
+    pagina.includes('var vd = leDoy ? ventana(leDoy, modoGold, eligeLaQueDas)'),
+    "se elige tocando la ilustracion de cada lado");
+  vale(pagina.includes('abreElector("QUE BUSCAS"') && pagina.includes('abreElector("LE DAS"'),
+    "y cada lado abre su ventana de elegir");
+  vale(pagina.includes('function ranura(texto, alTocar){') &&
+    pagina.includes(".tru-vent.vacia{border-style:dashed}"),
+    "y lo que falta por llenar se ve como una ranura, no como una carta que no tienes");
   vale(pagina.includes('c.textContent = "tiene x" + (suyasDe(g)[quiero] || 0);'),
     "A QUIEN dice cuantas tiene cada uno de esa misma carta");
   // Y los ordena por ese numero, que si no el x3 podia salir debajo del x1 y
@@ -2218,10 +2226,15 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // falta, y de eso lo que mas repetido tengas. Si la eliges tu se respeta;
   // si la puso la pantalla se recalcula al cambiar de persona, que entonces
   // cambia cual es la mejor.
-  vale(pagina.includes("if(!leDoyEsMio || dables.indexOf(leDoy) < 0){"),
+  vale(pagina.includes("if(quiero && (!leDoyEsMio || dables.indexOf(leDoy) < 0)){"),
     "la carta que le das sale elegida sola, salvo que la cambies tu");
-  vale(pagina.includes('(suyas[n] ? "YA LA TIENE" : "LE FALTA")'),
-    "y dice si al otro le sirve, que es lo que decide si te dice que si");
+  // Las dos marcas van debajo de su propia ilustracion, no al final de la
+  // pantalla: lo que le vale a el (que decide si te dice que si) y lo que te
+  // cuesta a ti. Hablan de personas distintas, asi que ninguna sobra.
+  vale(pagina.includes('[suyas[leDoy] ? "YA LA TIENE" : "LE FALTA", suyas[leDoy] ? "es-mal" : "es-bien"],'),
+    "y dice bajo su ilustracion si al otro le sirve");
+  vale(pagina.includes('[sola2 ? "ES TU UNICA" : "TE QUEDAN " + (mias[leDoy] - 1), sola2 ? "es-mal" : ""]'),
+    "y ahi mismo lo que te cuesta a ti");
 
   // ---- las secciones se pliegan ----
   // Con dos ofertas, una propuesta tuya y dos en el historial esto ya medía
@@ -2286,12 +2299,22 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // click sobre la capa.
   vale(!/capa\.addEventListener\("click"/.test(pagina),
     "ninguna ventana se cierra tocando fuera");
+  // Cinco desde que elegir carta tiene su propia ventana: coleccion, reglas,
+  // compartir, intercambiar y elegir.
   const avisos = (pagina.match(/Tocar fuera no cierra: solo el boton/g) || []).length;
-  vale(avisos === 4, "y las cuatro lo dicen donde estaba el cierre (" + avisos + ")");
+  vale(avisos === 5, "y las cinco lo dicen donde estaba el cierre (" + avisos + ")");
   // Escape si sigue valiendo: no se pulsa sin querer, y en el telefono ni
   // existe, que es donde estaba el problema.
   const escapes = (pagina.match(/ev\.key === "Escape"\) capa\.hidden = true/g) || []).length;
-  vale(escapes === 4, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
+  vale(escapes === 3, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
+  // La cuarta, la de intercambiar, cierra por capas y por eso no cabe en una
+  // linea. Con la ventana de elegir encima, Escape tiene que cerrar solo esa;
+  // y con la pregunta de aceptar delante, no tiene que cerrar nada mas que
+  // ella, que de eso se encarga su propio manejador. Antes bastaba un Escape
+  // sobre la pregunta para llevarse el panel entero por delante.
+  vale(pagina.includes("if(tSeg && !tSeg.hidden) return;") &&
+    pagina.includes("if(elige && !elige.hidden){ cierraElector(); return; }"),
+    "y la de intercambiar cierra de arriba abajo, una capa cada vez");
 }
 
 // --- la hoja de la coleccion ---
