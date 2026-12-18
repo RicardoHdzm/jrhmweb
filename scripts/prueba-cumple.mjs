@@ -2787,8 +2787,12 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "la pantalla de carga viene en el HTML, no la monta el JS");
   vale(pagina.includes('<img class="carga-logo" src="/logo.gif"'),
     "con el logo de JRHM");
-  vale(pagina.includes(".carga-logo{width:96px;height:96px;display:block;image-rendering:pixelated}"),
+  vale(pagina.includes("image-rendering:pixelated}"),
     "sin emborronarle los pixeles");
+  // Es un rotulo ancho (1308x249). Con height fijo se aplasta a un quinto de
+  // su ancho y las letras dejan de leerse, que fue justo lo que paso.
+  vale(/\.carga-logo\{width:[^;]+;height:auto/.test(pagina),
+    "y sin aplastarlo: el logo no es cuadrado");
   // Los tres hitos, en orden: catalogo, quien eres, y la ilustracion que se
   // va a ver. Una barra a tiempo fijo que acaba antes que la pagina es justo
   // lo que hace dudar de si se colgo.

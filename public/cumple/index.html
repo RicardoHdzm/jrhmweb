@@ -134,8 +134,11 @@ p{margin:0}
 .carga-in{display:grid;gap:18px;justify-items:center}
 /* pixelated: el logo son pixeles de verdad y al agrandarlo el navegador lo
    emborrona por defecto, que al lado de la fuente canta mucho. */
-.carga-logo{width:96px;height:96px;display:block;image-rendering:pixelated}
-.carga-barra{width:150px;height:9px;border:1px solid var(--line);
+/* height:auto, que el logo es un rotulo ancho (1308x249) y no un cuadrado:
+   forzandolo a cuadrado las letras se aplastan a un quinto y no se leen.
+   Del mismo ancho que la barra, para que los dos formen un bloque. */
+.carga-logo{width:min(220px, 62vw);height:auto;display:block;image-rendering:pixelated}
+.carga-barra{width:min(220px, 62vw);height:9px;border:1px solid var(--line);
   background:#0b0b0b;padding:2px}
 /* Arranca con algo puesto: el ancho lo maneja el JS, pero entre que llega la
    pagina y corre el script la barra se veria del todo vacia. */
@@ -1169,7 +1172,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
      que corra ningun script. Empieza visible; cargaFin() le pone hidden. -->
 <div class="carga" id="carga" role="status" aria-label="Cargando">
   <div class="carga-in">
-    <img class="carga-logo" src="/logo.gif" alt="JRHM" width="96" height="96" decoding="async">
+    <img class="carga-logo" src="/logo.gif" alt="JRHM" width="1308" height="249" decoding="async">
     <div class="carga-barra"><i id="carga-i"></i></div>
   </div>
 </div>
