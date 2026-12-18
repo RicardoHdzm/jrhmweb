@@ -4616,12 +4616,14 @@ var pideEsta = null;
 
   // ---- la sala ----
 
+
+  function sala(){
+
     // La tabla de victorias. Cerrada de entrada: es para mirarla cuando te
     // apetece, no algo que haya que apartar para llegar a lo de jugar.
     var vic = sec("TABLA DE LIDERES", 0, false);
     pintaTabla(vic);
 
-  function sala(){
     var rec = sec("TE RETAN", mios.recibidos.length, mios.recibidos.length > 0);
     if(!mios.recibidos.length) vacio(rec, "Nadie te ha retado.");
     mios.recibidos.forEach(function(t){
