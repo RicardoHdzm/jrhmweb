@@ -1387,8 +1387,29 @@ async function partidasDeHoy(db, a, b, ahora) {
 }
 
 async function reparte(db, usuario, mano, cuantas) {
+  // DISTINCT: cada carta que tienes pesa una vez, tengas una copia o diez.
+  //
+  // Antes salia una fila por carta fisica, asi que tener tres copias de una
+  // metia tres papeletas en el sorteo. Eso sonaba razonable y hacia justo lo
+  // contrario de lo que se queria: abriendo sobres acumulas copias de comunes
+  // mucho mas rapido que cartas nuevas, asi que tus repetidas ahogaban a las
+  // raras y tu unica cinco estrellas competia contra tus ocho copias de una
+  // comun. Medido sobre el catalogo y los pesos de sobre de verdad, la mano
+  // salia identica con un sobre que con veinticinco: 4.62 cartas distintas,
+  // 61% de manos con los tres elementos y 2.26 estrellas de media, plano.
+  // Coleccionar no se notaba al jugar.
+  //
+  // Con DISTINCT la mano son 5 opciones de verdad (una de cada tres llevaba
+  // una repetida, que es relleno: jugar una copia u otra es identico), los
+  // tres elementos suben al 68%, y las estrellas medias pasan a subir con la
+  // coleccion, de 2.28 a 2.69. Como los empates del mismo elemento los gana la
+  // de mas estrellas, ahi es donde coleccionar se paga. Decision de Rick,
+  // 18 dic 2026, sabiendo que eso da ventaja a quien mas ha coleccionado.
+  //
+  // De paso, forjar once copias en una STRICKE ya no te cambia las
+  // probabilidades sin avisar: antes te quitaba diez papeletas de la bolsa.
   const filas = await db
-    .prepare('SELECT num FROM cartas WHERE usuario = ? AND gold = 0')
+    .prepare('SELECT DISTINCT num FROM cartas WHERE usuario = ? AND gold = 0')
     .bind(usuario)
     .all();
   const todas = (filas.results || []).map((f) => f.num);

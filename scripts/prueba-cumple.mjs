@@ -2679,7 +2679,7 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
 
   // Las STRICKES no juegan. Valen de 6 a 10 y ganarian todos los desempates
   // de su elemento sin que el otro pueda hacer nada.
-  vale(fuente.includes("'SELECT num FROM cartas WHERE usuario = ? AND gold = 0'"),
+  vale(fuente.includes("'SELECT DISTINCT num FROM cartas WHERE usuario = ? AND gold = 0'"),
     "las manos se reparten solo con cartas normales");
   const iGana = fuente.indexOf("function ganaRonda(");
   const finGana = fuente.indexOf("\n}", iGana);
@@ -2936,8 +2936,15 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(!/!tengo\.has\(c\.elemento\)/.test(fuente),
     "la mano se reparte a ciegas, sin asegurarte uno de cada elemento");
   // Elige cual de TUS cartas sale, no saca ninguna de la nada.
-  vale(fuente.includes("SELECT num FROM cartas WHERE usuario = ? AND gold = 0"),
+  vale(fuente.includes("SELECT DISTINCT num FROM cartas WHERE usuario = ? AND gold = 0"),
     "siempre de tu propia coleccion");
+  // DISTINCT y no una fila por carta: con una fila por carta, tener tres
+  // copias metia tres papeletas, las repetidas ahogaban a las raras y la mano
+  // salia igual con un sobre que con veinticinco. Si esto se cae, coleccionar
+  // deja de notarse al jugar otra vez.
+  vale(/SELECT DISTINCT num FROM cartas WHERE usuario = \? AND gold = 0/.test(fuente) &&
+    !/SELECT num FROM cartas WHERE usuario = \? AND gold = 0/.test(fuente),
+    "y cada carta pesa una vez, tengas una copia o diez");
   vale(fuente.includes("async function partidasDeHoy(db, a, b, ahora)") &&
     fuente.includes("if (hoy >= TOPE_DIARIO)"),
     "retar por encima del tope se para en el servidor");
