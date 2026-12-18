@@ -1755,17 +1755,17 @@ async function misDuelos(request, env) {
       // el suyo, y el tuyo se tiraba a la linea siguiente: de cada duelo salian
       // tres filas leidas en vez de dos. Tu nombre ya lo sabemos sin preguntar.
       //
-      // Y el IN con UNION en vez de "reta = ? OR contra = ?". El OR tampoco
-      // estaba mal: SQLite lo resuelve con MULTI-INDEX OR y usa los dos
-      // indices. Pero asi las dos mitades entran por indice de cobertura, que
-      // se lee entero sin tocar la tabla.
+      // El OR se queda. Se probo cambiarlo por un IN con UNION de las dos
+      // mitades, cada una por su indice, y sale PEOR: medido contra la base de
+      // verdad, con un usuario de 43 duelos, son 208 filas con UNION contra 131
+      // con OR. SQLite resuelve el OR con MULTI-INDEX OR y ya usa los dos
+      // indices; el UNION ademas materializa la lista de ids y luego vuelve a
+      // buscar cada fila por rowid, que es el trabajo de mas.
       `SELECT d.*, o.nombre AS rival_nombre
          FROM duelos d
          JOIN usuarios o
            ON o.id = CASE WHEN d.reta = ?1 THEN d.contra ELSE d.reta END
-        WHERE d.id IN (SELECT id FROM duelos WHERE reta = ?1
-                       UNION
-                       SELECT id FROM duelos WHERE contra = ?1)
+        WHERE d.reta = ?1 OR d.contra = ?1
         ORDER BY d.id DESC LIMIT 40`
     )
     .bind(usuario.id)
