@@ -2189,7 +2189,7 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // buscas. A quien lleva tres le sobran dos, y sin el numero las filas de
   // A QUIEN se ven todas iguales. Va en el texto de la opcion a proposito,
   // que es lo unico que se sigue leyendo con la lista cerrada.
-  vale(pagina.includes('o.textContent = g.nombre + "  x" + (suyasDe(g)[busco] || 0);'),
+  vale(pagina.includes('o.textContent = g.nombre + " - tiene x" + (suyasDe(g)[busco] || 0);'),
     "y A QUIEN dice cuantas tiene cada uno de esa misma carta");
   // Y los ordena por ese numero, que si no el x3 podia salir debajo del x1 y
   // el dato no servia para decidir. El desempate por nombre evita que la
@@ -2266,6 +2266,15 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "cada grupo de la hoja lleva sus estrellas dibujadas");
   vale(pagina.includes('var t = "x" + n;') && pagina.includes('pon("FALTA"'),
     "y cada carta dice cuantas llevas, o que te falta");
+  // El pie ya no lleva la direccion escrita, lleva el logo. El respaldo no
+  // sobra: si el logo no carga, un pie en blanco deja la imagen sin decir
+  // de donde sale, que es justo para lo que esta ese pie.
+  vale(pagina.includes('im.src = "/logo.gif";') && pagina.includes("c.drawImage(logo,"),
+    "el pie de la hoja lleva el logo de JRHM");
+  vale(pagina.includes('centra("JRHM.STUDIO", y, 12'),
+    "y si no carga queda el nombre escrito");
+  vale(!pagina.includes("JRHM.STUDIO/CUMPLE"),
+    "y la direccion escrita ya no esta");
   // Las tuyas con su ilustracion; las que faltan, nunca. Es la misma regla
   // que sigue la rejilla, y lo unico que impide que la hoja se baje las 31
   // (veintiun megas) y que el arte salga del servidor antes de tocarte.

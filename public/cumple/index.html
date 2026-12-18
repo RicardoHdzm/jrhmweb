@@ -2061,11 +2061,24 @@ var pedirGato = null;
     })).then(function(){ return fuera; });
   }
 
+  // El logo de JRHM, el mismo que lleva el sitio en su cabecera. Es blanco
+  // con transparencia, asi que cae sobre el fondo negro de la hoja sin que
+  // haya que tocarlo. Se guarda tras la primera vez: no cambia.
+  var logoJRHM = null;
+  function cargaLogo(){
+    if(logoJRHM) return Promise.resolve(logoJRHM);
+    var im = new Image();
+    im.src = "/logo.gif";
+    return im.decode().then(function(){ logoJRHM = im; return im; })
+      .catch(function(){ return null; });
+  }
+
   async function hoja(){
     var tengo = SESION.coleccion || {};
     var golds = SESION.golds || {};
     var strickes = Object.keys(golds).reduce(function(t, k){ return t + golds[k]; }, 0);
     var arte = await cargaArtes(Object.keys(tengo));
+    var logo = await cargaLogo();
 
     // Por rareza, igual que la rejilla, y dentro de cada una por numero. Asi
     // las estrellas hacen de separador y la hoja acaba en las de cinco.
@@ -2074,7 +2087,9 @@ var pedirGato = null;
         .sort(function(x, y){ return x.num < y.num ? -1 : x.num > y.num ? 1 : 0; }) };
     }).filter(function(g){ return g.cartas.length; });
 
-    var CAB = 212, PIE = strickes ? 126 : 96;
+    // El pie da para el logo, que es bastante mas alto que la linea de texto
+    // que llevaba antes, y para que no se pegue a la linea de las STRICKES.
+    var CAB = 212, PIE = strickes ? 166 : 136;
     var alto = CAB;
     grupos.forEach(function(g){
       alto += TIT_H + Math.ceil(g.cartas.length / COLS) * (CELDA_H + HUECO);
@@ -2202,7 +2217,16 @@ var pedirGato = null;
       centra(strickes + (strickes === 1 ? " STRICKE" : " STRICKES"), y, 13, "#f0bf3f", 2);
       y += 30;
     }
-    centra("JRHM.STUDIO/CUMPLE", y, 12, "#ffffff", 3);
+    if(logo){
+      // Se cuelga del borde de arriba y no del centro. Centrado en y se metia
+      // encima de la linea de las STRICKES, que va justo antes y solo esta a
+      // veces: con el centro, el pie salia bien o mal segun si tenias alguna.
+      var lw = 190, lh = Math.round(lw * logo.naturalHeight / logo.naturalWidth);
+      c.drawImage(logo, Math.round((ANCHO - lw) / 2), Math.round(y - 6), lw, lh);
+    } else {
+      // Si el logo no carga, que el pie siga diciendo de donde sale esto.
+      centra("JRHM.STUDIO", y, 12, "#ffffff", 3);
+    }
 
     // El filo blanco de fuera, igual que la carta.
     c.strokeStyle = "#ffffff"; c.lineWidth = 2;
@@ -3166,7 +3190,7 @@ function aplicaEstado(d){
             // nada mas. Va en el texto de la opcion y no en una marca aparte
             // porque asi se sigue leyendo con la lista cerrada, que es como
             // se ve el que ya elegiste.
-            o.textContent = g.nombre + "  x" + (suyasDe(g)[busco] || 0);
+            o.textContent = g.nombre + " - tiene x" + (suyasDe(g)[busco] || 0);
             selQuien.appendChild(o);
           });
         }
