@@ -2243,7 +2243,7 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // Una imagen con el set entero para compartir: lo que tienes, lo que te
   // falta, la rareza de cada una y cuantas copias llevas de ella.
   vale(pagina.includes('id="col-share"'), "la coleccion tiene su boton de compartir");
-  vale(pagina.includes('comparteLienzo(hoja(), "mi-coleccion.png"'),
+  vale(pagina.includes('comparteLienzo(C, "mi-coleccion.png"'),
     "y genera su propia imagen, con su nombre de archivo");
   vale(pagina.includes(".col-bots{display:flex;gap:9px;margin-left:auto}"),
     "y sus dos botones bajan juntos y a la derecha en un telefono");
@@ -2253,9 +2253,15 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "cada grupo de la hoja lleva sus estrellas dibujadas");
   vale(pagina.includes('var t = "x" + n;') && pagina.includes('pon("FALTA"'),
     "y cada carta dice cuantas llevas, o que te falta");
-  // Sin ilustraciones, y no por descuido.
-  vale(pagina.includes("saldria a parches"),
-    "y queda dicho por que la hoja va sin ilustraciones");
+  // Las tuyas con su ilustracion; las que faltan, nunca. Es la misma regla
+  // que sigue la rejilla, y lo unico que impide que la hoja se baje las 31
+  // (veintiun megas) y que el arte salga del servidor antes de tocarte.
+  vale(pagina.includes("cargaArtes(Object.keys(tengo))"),
+    "la hoja solo pide el arte de las que tienes");
+  vale(pagina.includes("if(n && art){"),
+    "y solo dibuja ilustracion donde hay carta tuya");
+  vale(pagina.includes("async function hoja(){"),
+    "y espera a que esten decodificadas antes de dibujarlas");
 
   // Lo comun con la carta suelta vive fuera de las dos. Esto es lo unico
   // que impide que cada una acabe con su copia de la misma fontaneria: el
