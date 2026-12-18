@@ -2758,6 +2758,23 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(panelDue.split('classList.add("due-pierde")').length - 1 === 4,
     "y se apaga en los dos sitios donde se ve una ronda: la mesa y el final");
 
+  // ---- el trueque suena ----
+  // Cerrarlo suena como abrir un sobre o ganar un duelo; cancelado,
+  // rechazado o fallido, el tono grave.
+  vale(pagina.includes('blip(r.ok && d.estado === "hecho" ? "listo" : "error");'),
+    "un trueque cerrado suena, y uno que se cae tambien");
+  // Por lo que contesto el servidor y no por el boton que se pulso: si la
+  // otra persona se te adelanto, suena lo que de verdad paso.
+  vale(/blip\(r\.ok && d\.estado/.test(pagina),
+    "y lo decide la respuesta del servidor, no lo que se pulso");
+  // Antes de pedir /yo, que eso es otra ida y vuelta a la red.
+  vale(/blip\(r\.ok && d\.estado === "hecho" \? "listo" : "error"\);\s*aplicaEstado\(await pideYo\(\)\);/.test(pagina),
+    "y suena con el clic, no despues de otra vuelta a la red");
+  // blip solo conoce seis nombres; cualquier otro no suena y no avisa de nada.
+  vale(["tic", "sel", "moneda", "listo", "error", "rasgar"].every(
+    (n) => pagina.includes('cual === "' + n + '"')),
+    "los sonidos que se usan son de los que blip conoce");
+
   // ---- el sobre ganado se ve sin recargar ----
   // Ganar el tercer duelo te da un sobre. Antes no habia ni rastro: el
   // contador del inicio seguia igual hasta darle a ACTUALIZAR, que recarga

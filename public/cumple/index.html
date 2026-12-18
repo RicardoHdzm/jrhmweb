@@ -3634,6 +3634,16 @@ var pideEsta = null;
     if(!r.ok){ dilo(d.error || "No se pudo."); }
     else dilo(d.estado === "hecho" ? "Hecho. Las cartas ya cambiaron de mano."
             : d.estado === "cancelado" ? "Cancelada." : "Rechazada.");
+    // Un trueque cerrado suena como abrir un sobre o ganar un duelo, que es de
+    // esa clase de cosa; cancelado, rechazado o fallido, el tono grave.
+    //
+    // Lo decide lo que contesto el servidor y no lo que se pulso: si la otra
+    // persona se te adelanto y la oferta ya no estaba, suena lo que de verdad
+    // paso y no lo que pretendias.
+    //
+    // Y suena antes de pedir /yo, que eso es otra ida y vuelta a la red: el
+    // sonido va con el clic, no un segundo despues.
+    blip(r.ok && d.estado === "hecho" ? "listo" : "error");
     aplicaEstado(await pideYo());
     pinta();
   }
