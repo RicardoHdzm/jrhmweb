@@ -1018,6 +1018,23 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .due-m-tit{font-size:6px;color:var(--dim);letter-spacing:.1em;line-height:2}
 .due-m-el{display:flex;gap:4px;flex-wrap:wrap;min-height:12px;align-items:flex-start}
 .due-m-pila{display:flex;flex-direction:column;gap:3px}
+/* El sello del elemento en la esquina de la carta entera. Todo en var(--u),
+   que es lo que escala la carta: en pixeles fijos se despega al cambiar de
+   pantalla. */
+.el-sello{display:flex;align-items:center;flex:0 0 auto;align-self:center}
+.el-sello svg{height:calc(3.4 * var(--u));width:auto;display:block;fill:currentColor}
+/* En una gold manda el dorado: el verde de la planta sobre la carta dorada se
+   lee como una mancha. */
+.frente.es-gold .el-sello{color:var(--oro)}
+/* Y el mismo sello en el hueco de la coleccion, sobre la ilustracion. El
+   z-index lo deja por encima de las rayas y del halo de las gold. */
+/* Sin color aqui: lo pone .el-PLANTA y compañia, que son de la misma fuerza
+   y van antes en la hoja. Poniendolo aqui ganaba este y salian todos grises. */
+.mini-el{position:absolute;top:3px;right:3px;z-index:3;display:flex;
+  filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000)}
+.mini-el.es-falta{color:var(--dim2)}
+.mini-c.es-gold .mini-el{color:var(--oro)}
+.mini-el svg{height:7px;width:auto;display:block;fill:currentColor}
 .due-m-el b{font-size:6px;letter-spacing:.08em;line-height:2;font-weight:normal}
 .due-m-vs{font-size:6px;color:var(--dim2);align-self:center}
 
@@ -1286,6 +1303,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
           <div class="jefe">
             <div class="jefe-fila">
               <span class="quien" id="quien">RICK</span>
+              <span class="el-sello" id="el-sello" role="img"></span>
             </div>
           </div>
 
@@ -1704,6 +1722,18 @@ function ponTitulo(el, nombre){
 // compara.
 var FORJA = 11;
 
+var SIMBOLO = { PLANTA: "hoja", FUEGO: "llama", AGUA: "gota" };
+
+// El dibujito del elemento. El id sale de SIMBOLO y nunca del texto que llega,
+// asi que aqui no se cuela nada: son tres literales o ninguno.
+//
+// Vive aqui arriba, fuera del duelo, porque ahora lo usan tambien la carta
+// entera y los huecos de la coleccion.
+function dibujoEl(e){
+  var id = SIMBOLO[e];
+  return id ? '<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><use href="#' + id + '"/></svg>' : "";
+}
+
 function pintaCarta(a, copias, deColeccion, gold){
   CARTA = a;
   var img = document.getElementById("arte");
@@ -1741,6 +1771,15 @@ function pintaCarta(a, copias, deColeccion, gold){
       : deColeccion ? "x" + copias
       : copias > 1 ? "x" + copias : "NUEVA";
   }
+  // El elemento, arriba a la derecha. La fila va con space-between, asi que
+  // con el nombre a la izquierda esto cae solo en la esquina.
+  var sello = document.getElementById("el-sello");
+  if(sello){
+    sello.className = "el-sello el-" + a.elemento;
+    sello.innerHTML = dibujoEl(a.elemento);
+    sello.setAttribute("aria-label", a.elemento);
+  }
+
   var estrellas = document.getElementById("estrellas");
   if(estrellas){
     // Una gold sube cinco escalones: la de una estrella se enseña con seis y
@@ -2333,6 +2372,16 @@ var pedirGato = null;
       q.textContent = "?";
       vent.appendChild(q);
     }
+
+    // El mismo sello que en la carta entera y en la misma esquina, encima
+    // de la ilustracion. Tambien en las que te faltan, apagado: saber de que
+    // elemento es lo que no tienes es justo lo que te dice a por que ir.
+    var sel = document.createElement("span");
+    sel.className = "mini-el " + (copias ? "el-" + a.elemento : "es-falta");
+    sel.innerHTML = dibujoEl(a.elemento);
+    sel.setAttribute("role", "img");
+    sel.setAttribute("aria-label", a.elemento);
+    vent.appendChild(sel);
 
     var nom = document.createElement("p");
     nom.className = "mini-n";
@@ -4142,15 +4191,6 @@ var pideEsta = null;
     m.appendChild(document.createTextNode(a.elemento));
     p.appendChild(m);
     return p;
-  }
-
-  var SIMBOLO = { PLANTA: "hoja", FUEGO: "llama", AGUA: "gota" };
-
-  // El dibujito del elemento. El id sale de SIMBOLO y nunca del texto que
-  // llega, asi que aqui no se cuela nada: son tres literales o ninguno.
-  function dibujoEl(e){
-    var id = SIMBOLO[e];
-    return id ? '<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><use href="#' + id + '"/></svg>' : "";
   }
 
   function etiquetaEl(e){

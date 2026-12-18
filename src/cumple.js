@@ -1400,35 +1400,21 @@ async function reparte(db, usuario, mano, cuantas) {
     if (i >= 0) quedan.splice(i, 1);
   }
 
-  // Los elementos que ya hay en la mano.
-  const tengo = new Set();
-  for (const n of mano) {
-    const c = POR_NUM.get(n);
-    if (c) tengo.add(c.elemento);
-  }
-
+  // A ciegas, sin mirar el elemento: la mano sale como sea tu coleccion.
+  //
+  // Se probo a asegurar que siempre llevaras uno de cada, porque repartiendo
+  // asi una de cada tres manos viene sin alguno de los tres y entonces lo de
+  // "una de cada" no se puede ni intentar. Se quito a proposito (decision de
+  // Rick, 18 dic 2026): si el juego te tapa el hueco, da igual lo que tengas
+  // guardado, y la gracia es justo esa, que coleccionar mas y mas variado se
+  // note al jugar. Una mano coja es la señal de que te falta coleccion.
   const sale = [];
   for (let i = 0; i < cuantas; i++) {
     const bolsa = quedan.length ? quedan : todas.slice();
     if (!bolsa.length) break;
-
-    // Si a la mano le falta un elemento y hay con que taparlo, sale eso antes
-    // que nada. Repartiendo a ciegas, con cinco cartas sacadas de una coleccion
-    // repartida en tres elementos te quedas sin uno de ellos casi una de cada
-    // dos veces, y entonces solo te queda ir a por tres iguales: media partida
-    // jugandose sola. Esto no regala cartas, solo elige cual de las tuyas sale.
-    let eleg = bolsa.filter((n) => {
-      const c = POR_NUM.get(n);
-      return c && !tengo.has(c.elemento);
-    });
-    if (!eleg.length) eleg = bolsa;
-
-    const n = eleg[Math.floor(Math.random() * eleg.length)];
-    sale.push(n);
-    const c = POR_NUM.get(n);
-    if (c) tengo.add(c.elemento);
-    const j = quedan.indexOf(n);
-    if (j >= 0) quedan.splice(j, 1);
+    const j = Math.floor(Math.random() * bolsa.length);
+    sale.push(bolsa[j]);
+    if (quedan.length) quedan.splice(j, 1);
   }
   return sale;
 }

@@ -2725,11 +2725,13 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   for (const [e, id] of [["PLANTA", "hoja"], ["FUEGO", "llama"], ["AGUA", "gota"]]) {
     vale(pagina.includes('<g id="' + id + '">'), "el simbolo de " + e + " esta dibujado");
   }
-  vale(panelDue.includes('var SIMBOLO = { PLANTA: "hoja", FUEGO: "llama", AGUA: "gota" };'),
+  // En pagina y no en panelDue: los dos ayudantes viven en global desde que
+  // los usan tambien la carta entera y los huecos de la coleccion.
+  vale(pagina.includes('var SIMBOLO = { PLANTA: "hoja", FUEGO: "llama", AGUA: "gota" };'),
     "y cada elemento sabe cual es el suyo");
   // El id sale de SIMBOLO y nunca del texto que llega, que esto va por innerHTML.
-  vale(panelDue.includes("var id = SIMBOLO[e];") &&
-    panelDue.includes("return id ? '<svg viewBox=\"0 0 7 7\""),
+  vale(pagina.includes("var id = SIMBOLO[e];") &&
+    pagina.includes("return id ? '<svg viewBox=\"0 0 7 7\""),
     "el id del dibujo sale de la tabla, no de lo que llegue");
   vale(panelDue.includes("b.innerHTML = dibujoEl(e);") &&
     panelDue.includes("b.appendChild(document.createTextNode(e));"),
@@ -2748,6 +2750,31 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   // parentesis y el punto, y escaparlos mal da cero coincidencias sin quejarse.
   vale(panelDue.split('classList.add("due-pierde")').length - 1 === 4,
     "y se apaga en los dos sitios donde se ve una ronda: la mesa y el final");
+
+  // ---- el sello del elemento en la carta y en la coleccion ----
+  // Los dos ayudantes viven en global. Estaban dentro del IIFE del duelo y
+  // pintaCarta, que es global, no los alcanzaba: daba ReferenceError al abrir
+  // cualquier carta, y eso node --check no lo ve.
+  vale((pagina.match(/function dibujoEl\(e\)\{/g) || []).length === 1,
+    "dibujoEl esta definido una sola vez");
+  vale(pagina.indexOf("function dibujoEl(e){") < pagina.indexOf("function pintaCarta("),
+    "y antes de pintaCarta, que es quien lo necesita de mas lejos");
+  vale(/<span class="el-sello" id="el-sello" role="img"><\/span>/.test(pagina),
+    "la carta entera tiene su hueco para el sello");
+  vale(/sello\.className = "el-sello el-" \+ a\.elemento;\s*sello\.innerHTML = dibujoEl\(a\.elemento\);/.test(pagina),
+    "y pintaCarta lo rellena con el elemento de la carta");
+  // En una gold manda el dorado: el verde de la planta sobre la carta dorada
+  // se lee como una mancha.
+  vale(pagina.includes(".frente.es-gold .el-sello{color:var(--oro)}"),
+    "en una gold el sello va dorado");
+  vale(pagina.includes('sel.className = "mini-el " + (copias ? "el-" + a.elemento : "es-falta");'),
+    "y cada hueco de la coleccion lleva el suyo, apagado si te falta");
+  // El color lo ponen .el-PLANTA y compañia, que son de la misma fuerza y van
+  // antes en la hoja. Poniendo color en .mini-el ganaba este y salian grises.
+  // A principio de linea: asi solo mira la regla suelta. La de
+  // ".mini-c.es-gold .mini-el" si lleva color, y es a proposito.
+  vale(!/(^|\n)\.mini-el\{[^}]*color:/.test(pagina),
+    "sin color en la regla suelta de .mini-el, que pisaria al del elemento");
 
   // ---- lo ganado, apilado por elemento ----
   // En una fila seguida no se veia lo unico que importa mirando el marcador:
@@ -2827,15 +2854,14 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale((fuente.match(/AND \$\{CUENTA_HOY\}/g) || []).length === 2,
     "y la misma regla en los dos sitios que cuentan partidas");
 
-  // ---- la mano no te deja sin un elemento ----
-  // Repartiendo a ciegas, una de cada tres manos venia sin uno de los tres
-  // elementos, y con una coleccion torcida eran ocho de cada diez. Entonces
-  // lo de "una de cada" es inalcanzable y media partida se juega sola.
-  vale(fuente.includes("const tengo = new Set();") &&
-    /return c && !tengo\.has\(c\.elemento\);/.test(fuente),
-    "al repartir sale antes un elemento que te falte");
-  vale(fuente.includes("if (!eleg.length) eleg = bolsa;"),
-    "y si no hay con que taparlo, se reparte como siempre");
+  // ---- la mano sale como sea tu coleccion ----
+  // Repartir a ciegas deja una de cada tres manos sin alguno de los tres
+  // elementos, y entonces lo de "una de cada" no se puede ni intentar. Se
+  // probo a taparlo y se quito a proposito (decision de Rick, 18 dic 2026):
+  // si el juego te cubre el hueco, da igual lo que tengas guardado, y la
+  // gracia es que coleccionar mas y mas variado se note al jugar.
+  vale(!/!tengo\.has\(c\.elemento\)/.test(fuente),
+    "la mano se reparte a ciegas, sin asegurarte uno de cada elemento");
   // Elige cual de TUS cartas sale, no saca ninguna de la nada.
   vale(fuente.includes("SELECT num FROM cartas WHERE usuario = ? AND gold = 0"),
     "siempre de tu propia coleccion");
