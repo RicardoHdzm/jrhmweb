@@ -938,8 +938,8 @@ vale(enElInstante(Date.parse(DATOS.fiesta)).nivel === DATOS.edad - 1,
 // alguien quita la funcion que los encierra, el historial desaparece para
 // quien no tenga repetidas, y no falla nada en ningun sitio: simplemente no
 // esta.
-const iProp = pagina.indexOf('sec("PROPONER")');
-const iHist = pagina.indexOf('sec("HISTORIAL")');
+const iProp = pagina.indexOf('sec("PROPONER", 0,');
+const iHist = pagina.indexOf('sec("HISTORIAL", cerrados.length,');
 vale(iProp > 0 && iHist > iProp, "el historial se pinta despues de proponer");
 const entreDos = pagina.slice(iProp, iHist);
 vale(/\breturn;/.test(entreDos), "proponer sigue teniendo salidas tempranas");
@@ -957,17 +957,18 @@ vale(/\}\)\(\);/.test(entreDos),
   const sueltos = pagina.match(/fuerte\(nombreDe\(/g) || [];
   const donde = pagina.indexOf("fuerte(nombreDe(");
   const ini = pagina.indexOf("function cartaConEstrellas(num, oro){");
-  const fin = pagina.indexOf("function estrellasEnTexto(num, oro){");
+  const fin = pagina.indexOf("function ventana(num, oro){");
   vale(sueltos.length === 1 && ini > 0 && donde > ini && donde < fin,
     "ningun nombre de carta se escribe ya sin sus estrellas");
 }
-vale((pagina.match(/cartaConEstrellas\(/g) || []).length >= 9,
-  "las llevan las que te proponen, las que propones tu y las dos del historial");
-// En los desplegables no cabe un dibujo, solo texto.
-vale(/o\.textContent = nombreDe\(n\) \+ estrellasEnTexto\(n, modoGold\)/.test(pagina),
-  "y en los desplegables tambien, ahi escritas y con la version que toca");
-vale(/"  \[" \+ new Array\(n \+ 1\)\.join\("\*"\) \+ "\]"/.test(pagina),
-  "entre corchetes, que sueltas parecian una llamada a pie de pagina");
+vale((pagina.match(/cartaConEstrellas\(/g) || []).length >= 6,
+  "las llevan el historial y las dos preguntas de aceptar y rechazar");
+// Donde la carta se dibuja no hay frase: el nombre y las estrellas van en la
+// ficha, una debajo del otro. Los asteriscos entre corchetes se fueron con
+// los desplegables, que eran lo unico donde no cabia un dibujo.
+vale(pagina.includes("function pieCarta(num, oro, marca, tono){") &&
+  pagina.includes('f.className = "tru-ce";'),
+  "y las fichas dibujadas llevan las suyas bajo el nombre");
 vale(/\.tru-carta\{white-space:nowrap\}/.test(pagina),
   "el nombre no se separa de sus estrellas al partirse la linea en el telefono");
 
@@ -1564,13 +1565,13 @@ vale(/\.mini-c\.repe \.mini-x\{color:var\(--hot\)\}/.test(pagina),
   "las que repites cantan mas, que son las que puedes cambiar");
 
 // Las miniaturas llevan las mismas lineas que la carta grande. Alli no estan
-// escritas: se las echa .ruido por encima. La coleccion va en un z-index mas
-// alto que esa capa, asi que aqui hacen falta a mano, y tienen que ser el
-// mismo patron y no uno parecido.
+// escritas: se las echa .ruido por encima. La coleccion y el intercambio van
+// en un z-index mas alto que esa capa, asi que ahi hacen falta a mano, y
+// tienen que ser el mismo patron y no uno parecido.
 {
   const rayas = "repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)";
-  vale((pagina.split(rayas).length - 1) === 2,
-    "el patron de lineas esta escrito en dos sitios: la capa de la pagina y la miniatura");
+  vale((pagina.split(rayas).length - 1) === 3,
+    "el patron de lineas esta escrito en tres sitios: la capa, la miniatura y la ventana del trato");
   // Y cada uno en su regla. Se busca el selector y se mira si el patron cae
   // dentro de sus llaves, que sale mas claro que armar una expresion regular
   // con un gradiente entero dentro.
@@ -2148,7 +2149,7 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
 {
   vale(/\[\["", "CARTAS NORMALES"\], \["g", "STRICKES"\]\]/.test(pagina),
     "se elige primero que version cambias");
-  vale(pagina.includes("pide: selPide.value, gold: modoGold }"),
+  vale(pagina.includes("pide: quiero, gold: modoGold }"),
     "y eso es lo que se le manda al servidor");
   // Las listas de las dos versiones nunca estan vivas a la vez: el cuerpo se
   // redibuja entero al cambiar. Si se mantuvieran las dos, lo facil seria
@@ -2167,37 +2168,79 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(!/boton2\("(ACEPTAR|NO|CANCELAR)", function\(\)\{ responde\(/.test(pagina),
     "ningun boton del historial llama a responde() sin preguntar");
 
-  // Verde y rojo en el formulario, los dos de siempre. Van en una marca
-  // debajo de cada lista y no dentro del <select>, porque un <option> no deja
-  // pintar un trozo de su texto y en el telefono la lista la dibuja el
-  // sistema, que del color pasa. El color de la opcion se pone ademas, que en
-  // el ordenador si se ve; si alguna vez solo queda eso, en el movil se queda
-  // todo gris y esto lo caza.
-  vale(pagina.includes(".tru-marca.es-bien{color:var(--bien)}") &&
-    pagina.includes(".tru-marca.es-mal{color:var(--mal)}"),
-    "la marca del formulario usa el verde y el rojo de siempre");
-  vale(pagina.includes('ponMarca(marcaPide, mias[n] ? "YA LA TIENES x" + mias[n] : "TE FALTA", !!mias[n])'),
-    "verde si ya la tienes, rojo si te falta");
-  vale(pagina.includes('ponMarca(marcaDoy, tieneLaSuya ? "YA LA TIENE" : "LE FALTA", !tieneLaSuya)'),
-    "y al reves con la que le das: rojo si ya la tiene, verde si le falta");
-  vale(pagina.includes('o.style.color = mias[n] ? "var(--bien)" : "var(--mal)";') &&
-    pagina.includes('o.style.color = suyas[n] ? "var(--mal)" : "var(--bien)";'),
-    "y las opciones tambien van de color donde el navegador lo pinta");
-  vale(pagina.includes('" x" + mias[n] + "  ') && pagina.includes("ya la tienes"),
-    "y QUE BUSCAS dice cuantas tienes ya de esa carta");
-  // Y al otro lado del trato lo mismo: cuantas tiene cada uno de la que
-  // buscas. A quien lleva tres le sobran dos, y sin el numero las filas de
-  // A QUIEN se ven todas iguales. Va en el texto de la opcion a proposito,
-  // que es lo unico que se sigue leyendo con la lista cerrada.
-  vale(pagina.includes('o.textContent = g.nombre + " - tiene x" + (suyasDe(g)[busco] || 0);'),
-    "y A QUIEN dice cuantas tiene cada uno de esa misma carta");
+  // ---- el trato, dibujado ----
+  // Una oferta era una frase de doce palabras en letra de 6.5px, y los dos
+  // datos que de verdad deciden —si la que te dan te falta, y que te queda de
+  // la que te piden— habia que ponerlos de memoria. Aceptar mueve dos cartas
+  // y no se deshace, asi que ahora van pegados al boton.
+  vale(pagina.includes("function trato(recibes, das, oro, sinMarcas){"),
+    "una oferta se dibuja como las dos cartas que cambian de sitio");
+  vale(pagina.includes('tengo ? "YA LA TIENES x" + tengo : "TE FALTA"'),
+    "y dice si la que te dan te falta");
+  vale(pagina.includes('quedan === 1 ? "ES TU UNICA" : "TE QUEDAN " + (quedan - 1)'),
+    "y lo que te queda de la que te piden, que es la cuenta que importa ahi");
+  vale(pagina.includes(".tru-cm.es-bien{color:var(--bien)}") &&
+    pagina.includes(".tru-cm.es-mal{color:var(--mal)}"),
+    "con el verde y el rojo de siempre");
+  // Cada lado desde quien mira: de una que te llega te llevas lo que ofrece,
+  // y de una tuya lo que pediste. Invertirlo contaria el trato al reves.
+  vale(pagina.includes("trato(t.ofrece, t.pide, !!t.gold)") &&
+    pagina.includes("trato(t.pide, t.ofrece, !!t.gold)"),
+    "y cada una lo dibuja por el lado que le toca");
+  // La ilustracion, solo de las que ya son tuyas, en cualquiera de las dos
+  // versiones. Es la misma regla de la rejilla y lo unico que impide que el
+  // panel se baje las 31 (veintiun megas) y que el arte salga del servidor
+  // antes de tocarte.
+  vale(pagina.includes("var tengoLaCarta = (SESION.coleccion || {})[num] || (SESION.golds || {})[num];"),
+    "la ventana solo pinta arte de una carta que ya sea tuya");
+  vale(pagina.includes('<g id="cambio">') && pagina.includes('<use href="#cambio"/>'),
+    "y la flecha del cambio va dibujada, que esta fuente no trae ninguna");
+
+  // ---- elegir tocando, en dos pasos ----
+  // Cuatro listas desplegables eran un formulario: esconden lo que tienen
+  // hasta que las tocas. Solo sobrevive la de normales contra STRICKES, que
+  // no elige una carta sino en que juego estas.
+  vale((pagina.match(/document\.createElement\("select"\)/g) || []).length === 1,
+    "solo queda una lista desplegable, la de normales contra STRICKES");
+  vale(pagina.includes('caja.appendChild(rotulo("QUE BUSCAS"));') &&
+    pagina.includes('caja.appendChild(rotulo("QUE BUSCAS", "CAMBIAR"'),
+    "primero eliges la carta en una rejilla, y despues puedes cambiarla");
+  vale(pagina.includes('c.textContent = "tiene x" + (suyasDe(g)[quiero] || 0);'),
+    "A QUIEN dice cuantas tiene cada uno de esa misma carta");
   // Y los ordena por ese numero, que si no el x3 podia salir debajo del x1 y
   // el dato no servia para decidir. El desempate por nombre evita que la
   // lista parezca moverse sola entre cargas.
-  vale(pagina.includes("return (suyasDe(b)[busco] || 0) - (suyasDe(a)[busco] || 0) ||"),
+  vale(pagina.includes("return (suyasDe(b)[quiero] || 0) - (suyasDe(a)[quiero] || 0) ||"),
     "y los pone de mas copias a menos");
-  vale(pagina.includes("(quienTiene[busco] || []).slice().sort("),
+  vale(pagina.includes("(quienTiene[quiero] || []).slice().sort("),
     "sin revolver la lista que comparten todas las cartas");
+  // La que le das sale propuesta sola: de lo que te queda, lo que a el le
+  // falta, y de eso lo que mas repetido tengas. Si la eliges tu se respeta;
+  // si la puso la pantalla se recalcula al cambiar de persona, que entonces
+  // cambia cual es la mejor.
+  vale(pagina.includes("if(!leDoyEsMio || dables.indexOf(leDoy) < 0){"),
+    "la carta que le das sale elegida sola, salvo que la cambies tu");
+  vale(pagina.includes('(suyas[n] ? "YA LA TIENE" : "LE FALTA")'),
+    "y dice si al otro le sirve, que es lo que decide si te dice que si");
+
+  // ---- las secciones se pliegan ----
+  // Con dos ofertas, una propuesta tuya y dos en el historial esto ya medía
+  // mas que la pantalla de un telefono, con las cuatro abiertas a la vez.
+  vale(pagina.includes("var sec = function(titulo, cuantas, abre){"),
+    "cada seccion se pliega y dice cuantas cosas guarda");
+  vale(pagina.includes("var hayOfertas = mios.recibidos.length > 0 && !vengoDeColeccion;") &&
+    pagina.includes('sec("PROPONER", 0, !hayOfertas)'),
+    "y se abre sola la unica que tiene algo que hacer");
+
+  // ---- entrar desde la coleccion ----
+  // Ves que te falta la 19 estando en la coleccion: ese es el momento en que
+  // nace la gana de cambiar, y hasta ahora el hueco no hacia nada.
+  vale(pagina.includes("pideEsta = function(num){"),
+    "tocar un hueco de la coleccion lleva al intercambio");
+  vale(pagina.includes("var quiero = vengoDeColeccion,"),
+    "y esa carta llega ya elegida, sin buscarla otra vez entre treinta y una");
+  vale(pagina.includes("if(quiero && buscables.indexOf(quiero) < 0) quiero = null;"),
+    "y si resulta que nadie la tiene, se cae a elegir normal");
 }
 
 // --- el sobre de regalo ---
@@ -2297,10 +2340,11 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(pagina.includes('comparteLienzo(dibuja(), "carta-de-rick.png"'),
     "y la carta suelta tira del mismo camino");
 
-  // La misma lista contesta las dos preguntas: quien tiene la que buscas, y
-  // si al que elegiste le falta la que le vas a dar.
-  vale(pagina.includes("var suyas = suyasDe(g);") &&
-    pagina.includes("ya la tiene") && pagina.includes("le falta"),
+  // La pantalla contesta las dos preguntas: quien tiene la que buscas, y si
+  // al que elegiste le falta la que le vas a dar. La segunda sale de las
+  // cartas de esa persona en concreto, no de una lista general.
+  vale(pagina.includes("var suyas = elegido ? suyasDe(elegido) : {};") &&
+    pagina.includes('suyas[leDoy] ? "YA LA TIENE" : "LE FALTA"'),
     "incluido el aviso de si ya la tiene");
   // La regla de las repetidas se quito a peticion de Rick: basta con tener la
   // carta, en los dos lados. Eso deja dar tu unica copia y quedarte en 30 de
@@ -2314,8 +2358,10 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "y la lista marca cual es tu unica copia antes de que la des");
 
   // Las estrellas suben cinco tambien aqui: sin esto el historial contaria un
-  // cambio de dos doradas de seis como si fueran dos de una estrella.
-  vale(pagina.includes("if(n && oro) n += 5;") && pagina.includes("    if(oro) n += 5;"),
+  // cambio de dos doradas de seis como si fueran dos de una estrella. Ahora
+  // se suben en un solo sitio: el otro estaba en el rotulo de los
+  // desplegables, que se fueron con ellos.
+  vale(pagina.includes("    if(oro) n += 5;"),
     "las STRICKES se enseñan con sus estrellas tambien en el intercambio");
   vale(pagina.includes("var oro = !!t.gold;"), "y el historial sabe de que version fue cada trueque");
 

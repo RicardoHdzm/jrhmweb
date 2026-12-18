@@ -808,7 +808,18 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
 /* ---------------- trueques ---------------- */
 .tru-sec{display:grid;gap:8px;margin-bottom:16px}
-.tru-h{font-size:7px;color:var(--hot);letter-spacing:.14em;line-height:2.4}
+/* La cabecera es un boton: las cuatro secciones se pliegan. Con dos ofertas,
+   una propuesta tuya y dos en el historial esto ya medía mas que la pantalla
+   de un telefono, y con diez ofertas era un muro en el que no sabias donde
+   mirar. Se abre sola la unica que tiene algo que hacer. */
+.tru-h{font-size:7px;color:var(--hot);letter-spacing:.14em;line-height:2.4;
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  background:none;border:0;padding:0;cursor:pointer;font-family:var(--pix)}
+.tru-h:hover,.tru-h:focus-visible{outline:none;color:var(--ink)}
+.tru-hn{margin-left:auto;color:var(--dim);letter-spacing:.08em}
+/* El signo dice si esta abierta o cerrada. Mas y menos, que los triangulos de
+   la fuente no existen. */
+.tru-hs{flex:0 0 auto;color:var(--dim)}
 .tru-vacio{font-size:6.5px;color:var(--dim2);line-height:2.2}
 .tru-f{border:1px solid var(--line);padding:9px 10px;display:flex;align-items:center;
   gap:10px;flex-wrap:wrap}
@@ -832,6 +843,9 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .tru-ok .tru-icono svg{fill:var(--bien)}
 .tru-no .tru-icono svg{fill:var(--mal)}
 .tru-cuando{font-size:6px;color:var(--dim2);line-height:2.2;flex:0 0 auto}
+/* La linea de arriba del historial: icono, que paso, y cuando. Va en su
+   propia fila porque debajo cuelgan las dos cartas. */
+.tru-hcab{display:flex;align-items:center;gap:10px;width:100%}
 /* Las estrellas junto al nombre, solo en las propuestas que recibes: es el
    unico sitio donde hay algo que decidir. Son las mismas de la carta grande,
    mas chicas y sin el brillo, que aqui acompañan al nombre y no son el
@@ -854,13 +868,76 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   background:#0b0b0b;border:1px solid var(--line);padding:9px 8px;border-radius:0}
 .tru-nueva label{display:block;font-size:6px;color:var(--dim);letter-spacing:.1em;
   line-height:2.2;margin-bottom:4px}
-/* La marca de color va debajo de su lista, no dentro. Un <option> no deja
-   pintar un trozo de su texto, y en el telefono la lista no la dibuja la
-   pagina sino el sistema, que del color pasa. Aqui si se ve en todas partes. */
-.tru-marca{font-family:var(--pix);font-size:6.5px;letter-spacing:.08em;
-  line-height:1.8;margin-top:5px}
-.tru-marca.es-bien{color:var(--bien)}
-.tru-marca.es-mal{color:var(--mal)}
+
+/* ---- el trato dibujado ---- */
+/* Una oferta era una frase de doce palabras con dos numeros de carta y dos
+   filas de estrellas, en letra de 6.5px. Para decidir hacen falta dos datos
+   que la frase no daba: si la que te ofrecen te falta, y cuantas copias te
+   quedan de la que te piden. Aceptar mueve dos cartas y no se deshace, asi
+   que esos dos datos van pegados al boton y no en la cabeza de quien mira.
+
+   Las dos ventanas van en una rejilla de tres columnas con la flecha en
+   medio, y el nombre de cada carta baja a una segunda fila. Asi la flecha se
+   centra con las ventanas y no con el bloque entero, que es donde quedaba
+   torcida cuando un nombre ocupaba dos lineas y el otro una. */
+.tru-tr{display:grid;grid-template-columns:1fr auto 1fr;gap:6px 8px;width:100%}
+.tru-v-izq{grid-column:1;grid-row:1}
+.tru-v-der{grid-column:3;grid-row:1}
+.tru-p-izq{grid-column:1;grid-row:2}
+.tru-p-der{grid-column:3;grid-row:2}
+.tru-flecha{grid-column:2;grid-row:1;align-self:center}
+.tru-flecha svg{height:10px;width:auto;display:block;fill:var(--dim)}
+.tru-vent{position:relative;aspect-ratio:1;overflow:hidden;background:#000;
+  border:1px solid var(--line);display:grid;place-items:center}
+.tru-vent img{width:100%;height:100%;object-fit:cover;display:block}
+/* Las mismas rayas de la rejilla de la coleccion: es lo que hace que parezca
+   una pantalla y no una foto pegada. */
+.tru-vent::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
+.tru-vent .cerrada{font-size:13px;color:#2f2f2f}
+.tru-cel{min-width:0;display:grid;gap:4px;align-content:start}
+.tru-cn{font-size:6px;color:var(--ink);line-height:1.9}
+.tru-ce{display:flex;align-items:center;gap:4px}
+.tru-ce svg{height:5px;width:auto;display:block;fill:var(--hot)}
+.tru-cm{font-size:6px;letter-spacing:.06em;line-height:1.9;color:var(--dim2)}
+.tru-cm.es-bien{color:var(--bien)}
+.tru-cm.es-mal{color:var(--mal)}
+/* La fila de un trato se apila: con el trato dibujado al lado de los botones
+   no cabe nada en un telefono. */
+.tru-f.tru-trato{flex-direction:column;align-items:stretch;gap:10px}
+.tru-f.tru-trato .tru-b{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tru-f.tru-trato .tru-b .btn{width:100%}
+.tru-de{font-size:6.5px;color:var(--ink);line-height:2.2}
+.tru-de b{color:var(--hot)}
+
+/* ---- elegir tocando, no desplegando ---- */
+/* Cuatro listas desplegables eran un formulario, no un juego: esconden lo que
+   tienen hasta que las tocas, asi que no se veia de un golpe en que estado
+   estaba el trato. Ahora se elige la carta en una rejilla, igual que se mira
+   la coleccion, y el formulario enseña el trato con la misma forma que va a
+   ver el otro. */
+.tru-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.tru-ficha{display:grid;gap:4px;align-content:start;text-align:left;width:100%;
+  background:#0b0b0b;border:1px solid var(--line);padding:6px;cursor:pointer;
+  font-family:var(--pix);color:inherit}
+.tru-ficha:hover,.tru-ficha:focus-visible{background:#141414;outline:none;
+  border-color:var(--hot)}
+.tru-sola{display:grid;gap:6px;max-width:120px}
+.tru-gente{display:grid;gap:6px}
+.tru-g{display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  background:#0b0b0b;border:1px solid var(--line);padding:9px 10px;cursor:pointer;
+  font-family:var(--pix);font-size:6.5px;color:var(--ink);line-height:2}
+.tru-g:hover,.tru-g:focus-visible{background:#141414;outline:none;border-color:var(--hot)}
+.tru-g.puesta{border-color:var(--hot);color:var(--hot)}
+.tru-gn{flex:1 1 auto;min-width:0}
+.tru-gc{flex:0 0 auto;color:var(--dim)}
+.tru-g.puesta .tru-gc{color:var(--hot)}
+/* El rotulo de cada paso lleva al lado su boton de volver atras: sin una
+   salida visible, elegir la carta equivocada en el primer paso dejaba
+   encerrado. */
+.tru-paso{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.tru-paso label{flex:1 1 auto;margin:0}
+.tru-paso .btn{flex:0 0 auto;padding:6px 8px;font-size:6px}
 
 /* ---------------- la capa de compartir ---------------- */
 .capa{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);
@@ -918,6 +995,21 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
     <rect x="6" y="0" width="2" height="2"/><rect x="5" y="1" width="2" height="2"/>
     <rect x="3" y="3" width="2" height="2"/><rect x="2" y="4" width="2" height="2"/>
     <rect x="1" y="5" width="2" height="2"/>
+  </g>
+  <!-- La flecha del intercambio. Tampoco se usa el caracter de flecha: esta
+       fuente no trae ninguno, igual que no trae la estrella ni la palomita, y
+       el navegador lo pintaria con otra.
+
+       Una sola flecha de dos puntas y no dos flechas apiladas: a nueve pixeles
+       de alto, dos flechas dejan una punta de un pixel cada una y se leen como
+       dos rayas. Con una sola caben los cinco de alto que necesita una punta
+       en condiciones. -->
+  <g id="cambio">
+    <rect x="2" y="0" width="1" height="1"/><rect x="6" y="0" width="1" height="1"/>
+    <rect x="1" y="1" width="2" height="1"/><rect x="6" y="1" width="2" height="1"/>
+    <rect x="0" y="2" width="9" height="1"/>
+    <rect x="1" y="3" width="2" height="1"/><rect x="6" y="3" width="2" height="1"/>
+    <rect x="2" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/>
   </g></defs>
 </svg>
 
@@ -1963,13 +2055,26 @@ var pedirGato = null;
   // con su ilustracion igual que las demas y no como una etiqueta de texto.
   // Lo unico que cambia entre las dos es si las estrellas van subidas.
   function miniatura(a, copias, oro){
-    // La que tienes es un boton que la abre entera; la que no, un hueco.
-    var caja = document.createElement(copias ? "button" : "div");
+    // Las dos son botones. La que tienes la abre entera; la que te falta
+    // lleva al intercambio con esa carta ya elegida.
+    //
+    // Antes el hueco no hacia nada, y era el sitio exacto donde nace la gana
+    // de cambiar: ves que te falta la 19, y tenias que cerrar la coleccion,
+    // abrir el intercambio y encontrarla en una lista de treinta y una. En
+    // las STRICKES no aplica porque esa pestaña solo enseña las que tienes.
+    var caja = document.createElement("button");
     caja.className = "mini-c " + (copias ? "tengo" : "falta") +
       (copias > 1 ? " repe" : "") + (oro ? " es-gold" : "");
+    caja.type = "button";
     if(copias){
-      caja.type = "button";
       caja.addEventListener("click", function(){ abreDeColeccion(a, copias, oro); });
+    } else {
+      caja.addEventListener("click", function(){
+        if(!pideEsta) return;
+        blip("sel");
+        capa.hidden = true;
+        pideEsta(a.num);
+      });
     }
 
     var vent = document.createElement("div");
@@ -2766,10 +2871,15 @@ function aplicaEstado(d){
    repetidas se quito a peticion de Rick: se puede dar la unica copia que
    tienes y quedarte en 30 de 31. La lista lo marca con TU UNICA y se
    pregunta antes de aceptar, pero nadie lo impide. */
+// Desde la coleccion se entra al intercambio con una carta ya elegida. La
+// variable vive fuera del panel porque quien la pone es la otra ventana, y se
+// vacia en cuanto se usa: es un recado de un solo viaje, no un ajuste.
+var pideEsta = null;
 (function(){
   var boton = document.getElementById("ver-tru");
   var capa = document.getElementById("tru");
   if(!boton || !capa) return;
+  var pedidaDesdeColeccion = null;
   var cuerpo = document.getElementById("tru-cuerpo");
   var cuenta = document.getElementById("tru-num");
   var estado = document.getElementById("tru-estado");
@@ -2816,17 +2926,121 @@ function aplicaEstado(d){
     if(e.className) s.appendChild(e);
     return s;
   }
-  // En un <option> no cabe un dibujo, solo texto, asi que ahi las estrellas se
-  // escriben con asteriscos. No con el simbolo de estrella: Press Start 2P no
-  // lo trae, el navegador lo pintaria con otra tipografia, y dentro de una
-  // lista desplegable eso se nota mas todavia que en una linea suelta.
-  function estrellasEnTexto(num, oro){
-    var c = PORNUM[num];
-    var n = Math.max(0, Math.min(5, parseInt(c && c.rareza, 10) || 0));
-    if(n && oro) n += 5;
-    // Entre corchetes porque sueltos no se leian como rareza: pegados al "x2"
-    // de al lado, un asterisco solo parecia una llamada a pie de pagina.
-    return n ? "  [" + new Array(n + 1).join("*") + "]" : "";
+
+  // La ventana de una carta. La ilustracion solo si la tienes; si no, el
+  // signo. Es la misma regla que sigue la rejilla de la coleccion y no es
+  // capricho: las 31 ilustraciones pesan veintiun megas, y el arte de una
+  // carta no sale del servidor hasta que te toca. Las tuyas ya estan
+  // descargadas de mirar la coleccion, asi que aqui no cuestan ni una
+  // peticion mas.
+  function ventana(num, oro){
+    var v = document.createElement("div");
+    v.className = "tru-vent";
+    // Vale tenerla en cualquiera de las dos versiones: la ilustracion es el
+    // mismo archivo para la normal y para la STRICKE. Si te salio una de las
+    // dos ya la has visto y ya esta descargada, asi que taparla no guardaria
+    // ningun secreto y solo dejaria un hueco donde podia haber un dibujo.
+    var tengoLaCarta = (SESION.coleccion || {})[num] || (SESION.golds || {})[num];
+    var a = PORNUM[num];
+    if(tengoLaCarta && a){
+      var img = document.createElement("img");
+      img.src = a.img;
+      img.alt = a.alt;
+      img.loading = "lazy";
+      v.appendChild(img);
+    } else {
+      var q = document.createElement("span");
+      q.className = "cerrada";
+      q.textContent = "?";
+      v.appendChild(q);
+    }
+    return v;
+  }
+
+  // El pie de una ventana: nombre, estrellas, y una linea que dice que
+  // significa esa carta para ti.
+  function pieCarta(num, oro, marca, tono){
+    var p = document.createElement("div");
+    p.className = "tru-cel";
+    var n = document.createElement("p");
+    n.className = "tru-cn";
+    n.textContent = nombreDe(num);
+    p.appendChild(n);
+    var e = estrellasDe(num, oro);
+    if(e.className){
+      var f = document.createElement("div");
+      f.className = "tru-ce";
+      f.appendChild(e);
+      p.appendChild(f);
+    }
+    if(marca){
+      var m = document.createElement("p");
+      m.className = "tru-cm" + (tono ? " " + tono : "");
+      m.textContent = marca;
+      p.appendChild(m);
+    }
+    return p;
+  }
+
+  function flecha(){
+    var d = document.createElement("div");
+    d.className = "tru-flecha";
+    d.innerHTML = '<svg viewBox="0 0 9 5" shape-rendering="crispEdges"' +
+      ' aria-hidden="true"><use href="#cambio"/></svg>';
+    return d;
+  }
+
+  // El trato entero: lo que te llevas a la izquierda, lo que sueltas a la
+  // derecha. Las dos marcas son las dos preguntas que hay que contestar antes
+  // de pulsar aceptar, y hasta ahora habia que contestarlas de memoria.
+  //
+  // El verde es siempre "esto te conviene" y el rojo "ojo con esto", igual
+  // que en el formulario. Una copia de mas no es ninguna de las dos cosas, y
+  // por eso se queda apagada: si todo lleva color, el color no dice nada.
+  function trato(recibes, das, oro, sinMarcas){
+    var t = document.createElement("div");
+    t.className = "tru-tr";
+    var mias = oro ? (SESION.golds || {}) : (SESION.coleccion || {});
+    var vi = ventana(recibes, oro); vi.classList.add("tru-v-izq");
+    var vd = ventana(das, oro); vd.classList.add("tru-v-der");
+    t.appendChild(vi);
+    t.appendChild(flecha());
+    t.appendChild(vd);
+
+    var tengo = mias[recibes] || 0, quedan = mias[das] || 0;
+    var pi = sinMarcas ? pieCarta(recibes, oro)
+      : pieCarta(recibes, oro, tengo ? "YA LA TIENES x" + tengo : "TE FALTA",
+          tengo ? "" : "es-bien");
+    // De la que das se dice lo que te queda despues, no lo que tienes ahora:
+    // esa es la cuenta que importa con el dedo sobre el boton.
+    var pd = sinMarcas ? pieCarta(das, oro)
+      : pieCarta(das, oro, quedan === 1 ? "ES TU UNICA" : "TE QUEDAN " + (quedan - 1),
+          quedan === 1 ? "es-mal" : "");
+    pi.classList.add("tru-p-izq");
+    pd.classList.add("tru-p-der");
+    t.appendChild(pi);
+    t.appendChild(pd);
+    return t;
+  }
+
+  // Una fila con el trato dibujado: quien lo propone arriba, las dos cartas
+  // en medio, los botones abajo. Apilada porque al lado no cabe en un
+  // telefono.
+  function filaTrato(cabeza, elTrato, botones){
+    var f = document.createElement("div");
+    f.className = "tru-f tru-trato";
+    var t = document.createElement("p");
+    t.className = "tru-de";
+    t.append.apply(t, cabeza);
+    f.appendChild(t);
+    f.appendChild(elTrato);
+    if(botones && botones.length){
+      var b = document.createElement("div");
+      b.className = "tru-b";
+      botones.forEach(function(x){ b.appendChild(x); });
+      f.appendChild(b);
+    }
+    return f;
   }
   // Las estrellas dibujadas, con el mismo SVG que lleva la carta grande. El
   // numero sale del catalogo y no de ninguna persona, pero se fuerza a entero
@@ -2892,21 +3106,36 @@ function aplicaEstado(d){
   function filaHist(t){
     var f = document.createElement("div");
     var salioBien = t.estado === "hecho";
-    f.className = "tru-f tru-hist " + (salioBien ? "tru-ok" : "tru-no");
+    f.className = "tru-f tru-trato tru-hist " + (salioBien ? "tru-ok" : "tru-no");
+    var cab = document.createElement("div");
+    cab.className = "tru-hcab";
     var ico = document.createElement("span");
     ico.className = "tru-icono";
     ico.innerHTML = '<svg viewBox="0 0 9 7" shape-rendering="crispEdges"' +
       ' aria-hidden="true"><use href="#' + (salioBien ? "si" : "no") + '"/></svg>';
     ico.setAttribute("aria-label", salioBien ? "se hizo" : "no se hizo");
-    f.appendChild(ico);
+    cab.appendChild(ico);
     var p = document.createElement("p");
     p.className = "tru-t";
     p.append.apply(p, cuentaTrueque(t));
-    f.appendChild(p);
+    cab.appendChild(p);
     var c = document.createElement("p");
     c.className = "tru-cuando";
     c.textContent = hace(t.resuelto);
-    f.appendChild(c);
+    cab.appendChild(c);
+    f.appendChild(cab);
+    // Las dos cartas, pero sin las marcas de "te falta" y "tu unica": esto ya
+    // se cerro, y esas dos hablan de lo que te conviene ahora. Lo que aporta
+    // aqui es verlas, que es como la gente se acuerda de un trueque.
+    //
+    // Solo en los que se hicieron. En uno rechazado o caido no hubo dos
+    // cartas cambiando de sitio, y dibujarlo igual seria contar algo que no
+    // paso.
+    if(salioBien){
+      var oro = !!t.gold;
+      f.appendChild(trato(t.mia ? t.pide : t.ofrece, t.mia ? t.ofrece : t.pide,
+        oro, true));
+    }
     return f;
   }
 
@@ -2963,15 +3192,45 @@ function aplicaEstado(d){
 
   async function pinta(){
     cuerpo.textContent = "";
-    var sec = function(titulo){
+    // El recado se recoge aqui y se vacia: si se quedara puesto, cada vez que
+    // se repinta el panel volveria a saltar a esa carta.
+    var vengoDeColeccion = pedidaDesdeColeccion;
+    pedidaDesdeColeccion = null;
+    // Cada seccion se pliega, y la cabecera dice cuantas cosas guarda. Antes
+    // estaban las cuatro abiertas a la vez: con dos ofertas, una propuesta
+    // tuya y dos en el historial eso ya era mas largo que la pantalla de un
+    // telefono, y al abrir el panel no habia donde mirar primero.
+    var sec = function(titulo, cuantas, abre){
       var d = document.createElement("div");
       d.className = "tru-sec";
-      var h = document.createElement("p");
+      var h = document.createElement("button");
       h.className = "tru-h";
-      h.textContent = titulo;
+      h.type = "button";
+      var signo = document.createElement("span");
+      signo.className = "tru-hs";
+      var tit = document.createElement("span");
+      tit.textContent = titulo;
+      var num = document.createElement("span");
+      num.className = "tru-hn";
+      num.textContent = cuantas ? String(cuantas) : "";
+      h.appendChild(signo); h.appendChild(tit); h.appendChild(num);
+      var caja = document.createElement("div");
+      caja.className = "tru-sec";
+      caja.style.marginBottom = "0";
+      function pon(abierta){
+        caja.hidden = !abierta;
+        signo.textContent = abierta ? "-" : "+";
+        h.setAttribute("aria-expanded", abierta ? "true" : "false");
+      }
+      pon(!!abre);
+      h.addEventListener("click", function(){
+        blip("tic");
+        pon(caja.hidden);
+      });
       d.appendChild(h);
+      d.appendChild(caja);
       cuerpo.appendChild(d);
-      return d;
+      return caja;
     };
     var vacio = function(d, t){
       var p = document.createElement("p");
@@ -2986,12 +3245,18 @@ function aplicaEstado(d){
       lista = await (await fetch("/api/cumple/gente")).json();
     }catch(e){ dilo("Sin conexion."); return; }
 
-    var rec = sec("TE PROPONEN");
+    // Solo se abre una sola, y es la que tiene algo que hacer: si te esperan
+    // ofertas, esas; si no te espera ninguna, el sitio para proponer una.
+    // Si vienes de tocar un hueco de la coleccion, lo que querias era
+    // proponer, no revisar la bandeja: manda eso aunque te esperen ofertas.
+    var hayOfertas = mios.recibidos.length > 0 && !vengoDeColeccion;
+
+    var rec = sec("TE PROPONEN", mios.recibidos.length, hayOfertas);
     if(!mios.recibidos.length) vacio(rec, "Nada por ahora.");
     mios.recibidos.forEach(function(t){
-      rec.appendChild(fila(
-        [fuerte(t.de_nombre), " te da ", cartaConEstrellas(t.ofrece, !!t.gold),
-         " por tu ", cartaConEstrellas(t.pide, !!t.gold)],
+      rec.appendChild(filaTrato(
+        [fuerte(t.de_nombre), " te propone"],
+        trato(t.ofrece, t.pide, !!t.gold),
         [boton2("ACEPTAR", function(){
            blip("sel");
            pregunta("ACEPTAR EL CAMBIO",
@@ -3011,12 +3276,13 @@ function aplicaEstado(d){
       ));
     });
 
-    var env = sec("PROPUESTAS TUYAS");
+    var env = sec("PROPUESTAS TUYAS", mios.enviados.length, false);
     if(!mios.enviados.length) vacio(env, "Ninguna.");
     mios.enviados.forEach(function(t){
-      env.appendChild(fila(
-        ["Le ofreces a ", fuerte(t.para_nombre), " tu ", cartaConEstrellas(t.ofrece, !!t.gold),
-         " por su ", cartaConEstrellas(t.pide, !!t.gold)],
+      // Al reves que una que recibes: la que te llevarias es la que pediste.
+      env.appendChild(filaTrato(
+        ["Le ofreces a ", fuerte(t.para_nombre)],
+        trato(t.pide, t.ofrece, !!t.gold),
         [boton2("CANCELAR", function(){
            blip("tic");
            pregunta("CANCELAR LA OFERTA",
@@ -3039,7 +3305,7 @@ function aplicaEstado(d){
     // detras, que es donde tiene sentido: proponer un trueque pesa mas que
     // repasar los que ya se cerraron.
     (function(){
-      var nueva = sec("PROPONER");
+      var nueva = sec("PROPONER", 0, !hayOfertas);
 
       // Las dos versiones no se mezclan: una normal por una normal y una
       // STRICKE solo por otra STRICKE. Se elige primero y la pantalla entera
@@ -3063,40 +3329,84 @@ function aplicaEstado(d){
         });
       }
 
-      function etiqueta(t, el, marca){
+      function etiqueta(t, el){
         var w = document.createElement("div");
         var l = document.createElement("label");
         l.textContent = t;
         w.appendChild(l); w.appendChild(el);
-        if(marca) w.appendChild(marca);
         return w;
       }
 
-      // Verde y rojo, los dos de siempre. El color no cabe dentro de la lista
-      // (ver el CSS de .tru-marca), asi que la marca va debajo y habla de la
-      // opcion elegida. El rotulo sigue estando ademas en cada opcion, en
-      // texto, que es lo unico que se puede leer sin abrirla.
-      function creaMarca(){
-        var e = document.createElement("p");
-        e.className = "tru-marca";
-        return e;
+      // El rotulo de un paso, con su salida al lado cuando la tiene. Sin un
+      // boton visible para volver, elegir mal en el primer paso dejaba
+      // encerrado: habia que cerrar el panel entero y abrirlo otra vez.
+      function rotulo(t, textoBoton, alPulsar){
+        var d = document.createElement("div");
+        d.className = "tru-paso";
+        var l = document.createElement("label");
+        l.textContent = t;
+        d.appendChild(l);
+        if(textoBoton){
+          var b = document.createElement("button");
+          b.className = "btn";
+          b.type = "button";
+          b.textContent = textoBoton;
+          b.addEventListener("click", alPulsar);
+          d.appendChild(b);
+        }
+        return d;
       }
-      function ponMarca(e, texto, bien){
-        e.textContent = texto;
-        e.classList.toggle("es-bien", !!bien);
-        e.classList.toggle("es-mal", !bien);
+
+      // Una carta que se toca para elegirla: la ventana, el nombre, las
+      // estrellas y lo que significa. Es la misma pieza para la que buscas y
+      // para la que das, que son la misma decision vista desde los dos lados.
+      function ficha(num, oro, marca, tono, alTocar){
+        var b = document.createElement("button");
+        b.className = "tru-ficha";
+        b.type = "button";
+        b.appendChild(ventana(num, oro));
+        b.appendChild(pieCarta(num, oro, marca, tono));
+        b.addEventListener("click", alTocar);
+        return b;
+      }
+
+      // Una carta sola, sin ser boton: para cuando el trato aun no tiene dos
+      // lados porque no te queda nada que dar.
+      function muestra(num, oro, marca, tono){
+        var d = document.createElement("div");
+        d.className = "tru-sola";
+        d.appendChild(ventana(num, oro));
+        d.appendChild(pieCarta(num, oro, marca, tono));
+        return d;
       }
 
       var hueco = document.createElement("div");
       nueva.appendChild(hueco);
+
+      // Dos pasos y tocando, no cuatro listas desplegables. Una lista esconde
+      // lo que tiene hasta que la abres, asi que con cuatro no se veia de un
+      // golpe en que estado estaba el trato, y las dos marcas de color
+      // ("TE FALTA" y "LE FALTA") eran casi la misma frase hablando de cartas
+      // distintas.
+      //
+      // Primero que carta quieres, que es la unica decision que de verdad
+      // tomas; a quien se la pides y que le das salen de esa. Y el segundo
+      // paso enseña el trato con la misma forma que va a ver el otro, asi que
+      // lo que mandas es exactamente lo que estas mirando.
+      //
+      // quiero puede venir ya puesto desde la coleccion: tocas un hueco de la
+      // rejilla y llegas aqui con esa carta elegida.
+      var quiero = vengoDeColeccion, aQuienId = null, leDoy = null;
+      var leDoyEsMio = false, eligiendoDoy = false;
 
       function dibuja(){
         hueco.textContent = "";
         if(selTipo) hueco.appendChild(etiqueta("QUE CAMBIAS", selTipo));
 
         var mias = modoGold ? misGolds : (SESION.coleccion || {});
-        // Con tenerla basta: ya no hace falta que este repetida. Lo que si hace
-        // falta es avisar de cual es tu unica copia, y eso va mas abajo.
+        // Con tenerla basta: ya no hace falta que este repetida. Lo que si
+        // hace falta es avisar de cual es tu unica copia, y eso va en la
+        // ficha de cada una.
         var puedoDar = Object.keys(mias);
         if(!puedoDar.length){
           vacio(hueco, modoGold ? "Cuando te salga una STRICKE, aqui la cambias."
@@ -3126,145 +3436,176 @@ function aplicaEstado(d){
           return (mias[a] ? 1 : 0) - (mias[b] ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0);
         });
 
+        // La carta que llega desde la coleccion solo vale si alguien la tiene
+        // de verdad en esta version. Si nadie la tiene se cae a la eleccion
+        // normal, que es mejor que dejar la pantalla pidiendo algo que nadie
+        // puede dar.
+        if(quiero && buscables.indexOf(quiero) < 0) quiero = null;
+
         var caja = document.createElement("div");
         caja.className = "tru-nueva";
+        hueco.appendChild(caja);
 
-        var selPide = document.createElement("select");
-        buscables.forEach(function(n){
-          var o = document.createElement("option");
-          o.value = n;
-          // Cuantas tienes ya de esa, igual que en la lista de abajo: pedir una
-          // tercera copia de algo no es lo mismo que pedir la que te falta.
-          o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold) +
-            (mias[n] ? " x" + mias[n] + "  \u2014 ya la tienes" : "  \u2014 te falta");
-          // En el ordenador esto pinta la lista entera; en el telefono lo tira
-          // el sistema y se queda la marca de abajo. No estorba en ninguno.
-          o.style.color = mias[n] ? "var(--bien)" : "var(--mal)";
-          selPide.appendChild(o);
+        // ---- paso 1: que carta quieres ----
+        if(!quiero){
+          caja.appendChild(rotulo("QUE BUSCAS"));
+          var rej = document.createElement("div");
+          rej.className = "tru-rej";
+          buscables.forEach(function(n){
+            var cuantas = mias[n] || 0;
+            rej.appendChild(ficha(n, modoGold,
+              cuantas ? "YA LA TIENES x" + cuantas : "TE FALTA",
+              cuantas ? "" : "es-bien",
+              function(){
+                blip("sel");
+                quiero = n; aQuienId = null; leDoy = null;
+                leDoyEsMio = false; eligiendoDoy = false;
+                dibuja();
+              }));
+          });
+          caja.appendChild(rej);
+          return;
+        }
+
+        // ---- paso 2: a quien se la pides y que le das ----
+        // De mas copias a menos: a quien lleva tres le sobran dos, asi que es
+        // a quien mas facil le sacas una. El desempate por nombre evita que
+        // la lista parezca moverse sola entre cargas, que el orden de la base
+        // no esta garantizado.
+        var tienen = (quienTiene[quiero] || []).slice().sort(function(a, b){
+          return (suyasDe(b)[quiero] || 0) - (suyasDe(a)[quiero] || 0) ||
+            (a.nombre < b.nombre ? -1 : a.nombre > b.nombre ? 1 : 0);
         });
+        var sigueAhi = tienen.filter(function(g){ return String(g.id) === String(aQuienId); });
+        if(!sigueAhi.length) aQuienId = tienen.length ? tienen[0].id : null;
+        var elegido = tienen.filter(function(g){ return String(g.id) === String(aQuienId); })[0];
+        var suyas = elegido ? suyasDe(elegido) : {};
 
-        var selQuien = document.createElement("select");
-        var selDoy = document.createElement("select");
-        var marcaPide = creaMarca();
-        var marcaDoy = creaMarca();
-        var pista = document.createElement("p");
-        pista.className = "tru-vacio";
-
-        function refrescaMarcas(){
-          var n = selPide.value;
-          // Verde si ya la tienes, rojo si te falta.
-          if(n) ponMarca(marcaPide, mias[n] ? "YA LA TIENES x" + mias[n] : "TE FALTA", !!mias[n]);
-          var g = aQuien();
-          var d = selDoy.value;
-          // Y al reves con la que le das: verde si le falta, rojo si ya la tiene.
-          if(g && d){
-            var tieneLaSuya = !!suyasDe(g)[d];
-            ponMarca(marcaDoy, tieneLaSuya ? "YA LA TIENE" : "LE FALTA", !tieneLaSuya);
-          } else {
-            marcaDoy.textContent = "";
-          }
+        // La que le pides no puede ser ademas la que le das. Y de lo que te
+        // queda, primero lo que a el le falta y de eso lo que mas repetido
+        // tengas: es la oferta con mas posibilidades de que te diga que si y
+        // la que menos te cuesta.
+        var dables = puedoDar.filter(function(n){ return n !== quiero; });
+        dables.sort(function(a, b){
+          return (suyas[a] ? 1 : 0) - (suyas[b] ? 1 : 0) ||
+            (mias[b] || 0) - (mias[a] || 0) || (a < b ? -1 : a > b ? 1 : 0);
+        });
+        // Si la elegiste tu se respeta; si la puso la pantalla se vuelve a
+        // calcular, que al cambiar de persona cambia cual es la mejor.
+        if(!leDoyEsMio || dables.indexOf(leDoy) < 0){
+          leDoy = dables.length ? dables[0] : null;
+          leDoyEsMio = false;
         }
 
-        function llenaQuien(){
-          selQuien.textContent = "";
-          var busco = selPide.value;
-          // De mas copias a menos. A quien lleva tres le sobran dos, asi que
-          // es a quien mas facil le sacas una; con la lista en el orden en
-          // que llegaron los invitados, un x1 podia salir antes que un x4 y
-          // el numero no servia de mucho.
-          //
-          // El desempate por nombre no es un adorno: sin el, dos que tengan
-          // las mismas copias quedan en el orden que diga la base, que puede
-          // cambiar entre una carga y otra, y la lista pareceria moverse
-          // sola. Y el slice() es para no revolver quienTiene, que es la
-          // misma lista para todas las cartas.
-          (quienTiene[busco] || []).slice().sort(function(a, b){
-            return (suyasDe(b)[busco] || 0) - (suyasDe(a)[busco] || 0) ||
-              (a.nombre < b.nombre ? -1 : a.nombre > b.nombre ? 1 : 0);
-          }).forEach(function(g){
-            var o = document.createElement("option");
-            o.value = g.id;
-            // Cuantas tiene de la que buscas. Sin este numero las filas se ven
-            // todas iguales, y no lo son: a quien lleva tres le sobran dos, y
-            // es mucho mas probable que suelte una que quien tiene la suya y
-            // nada mas. Va en el texto de la opcion y no en una marca aparte
-            // porque asi se sigue leyendo con la lista cerrada, que es como
-            // se ve el que ya elegiste.
-            o.textContent = g.nombre + " - tiene x" + (suyasDe(g)[busco] || 0);
-            selQuien.appendChild(o);
+        if(leDoy) caja.appendChild(trato(quiero, leDoy, modoGold));
+        else caja.appendChild(muestra(quiero, modoGold,
+          mias[quiero] ? "YA LA TIENES x" + mias[quiero] : "TE FALTA",
+          mias[quiero] ? "" : "es-bien"));
+
+        caja.appendChild(rotulo("QUE BUSCAS", "CAMBIAR", function(){
+          blip("tic");
+          quiero = null; eligiendoDoy = false;
+          dibuja();
+        }));
+
+        caja.appendChild(rotulo("A QUIEN"));
+        var gente = document.createElement("div");
+        gente.className = "tru-gente";
+        tienen.forEach(function(g){
+          var b = document.createElement("button");
+          b.className = "tru-g" + (String(g.id) === String(aQuienId) ? " puesta" : "");
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(g.id) === String(aQuienId) ? "true" : "false");
+          var n = document.createElement("span");
+          n.className = "tru-gn";
+          // textContent y no innerHTML: el nombre lo escribe un invitado.
+          n.textContent = g.nombre;
+          b.appendChild(n);
+          var c = document.createElement("span");
+          c.className = "tru-gc";
+          c.textContent = "tiene x" + (suyasDe(g)[quiero] || 0);
+          b.appendChild(c);
+          b.addEventListener("click", function(){
+            blip("tic");
+            aQuienId = g.id;
+            dibuja();
           });
-        }
+          gente.appendChild(b);
+        });
+        caja.appendChild(gente);
 
-        function aQuien(){
-          return lista.gente.filter(function(x){ return String(x.id) === selQuien.value; })[0];
-        }
-
-        function llenaDoy(){
-          selDoy.textContent = "";
-          var g = aQuien();
-          if(!g) return;
-          var suyas = suyasDe(g);
-          // La que le pides no puede ser ademas la que le das.
-          var dables = puedoDar.filter(function(n){ return n !== selPide.value; });
-          var leFaltan = dables.filter(function(n){ return !suyas[n]; });
-          var yaTiene = dables.filter(function(n){ return suyas[n]; });
-          leFaltan.concat(yaTiene).forEach(function(n){
-            var o = document.createElement("option");
-            o.value = n;
-            // El aviso de la unica copia no es decorativo: sin la regla de las
-            // repetidas, esto es lo unico que queda entre el jugador y quedarse
-            // en 30 de 31 sin haberlo querido.
-            o.textContent = nombreDe(n) + estrellasEnTexto(n, modoGold) + " x" + mias[n] +
-              (suyas[n] ? "  \u2014 ya la tiene" : "  \u2014 le falta") +
-              (mias[n] === 1 ? "  \u2014 TU UNICA" : "");
-            o.style.color = suyas[n] ? "var(--mal)" : "var(--bien)";
-            selDoy.appendChild(o);
+        if(!dables.length){
+          vacio(caja, "No te queda otra carta que darle a cambio de esa.");
+        } else if(eligiendoDoy){
+          caja.appendChild(rotulo("LE DAS", "VOLVER", function(){
+            blip("tic"); eligiendoDoy = false; dibuja();
+          }));
+          var rej2 = document.createElement("div");
+          rej2.className = "tru-rej";
+          dables.forEach(function(n){
+            // Las dos cosas que hay que saber de una carta que das: si a el le
+            // sirve, y lo que te cuesta a ti. El aviso de la unica copia no es
+            // decorativo: sin la regla de las repetidas, es lo unico que queda
+            // entre el jugador y quedarse en 30 de 31 sin haberlo querido.
+            var sola = mias[n] === 1;
+            rej2.appendChild(ficha(n, modoGold,
+              (suyas[n] ? "YA LA TIENE" : "LE FALTA") +
+                (sola ? " - TU UNICA" : " - TE QUEDAN " + (mias[n] - 1)),
+              suyas[n] || sola ? "es-mal" : "es-bien",
+              function(){
+                blip("sel");
+                leDoy = n; leDoyEsMio = true; eligiendoDoy = false;
+                dibuja();
+              }));
           });
-          pista.textContent = !dables.length
-            ? "No te queda otra carta que darle a cambio de esa."
-            : (leFaltan.length ? "" : "Ojo: ya tiene todas las que puedes darle.");
+          caja.appendChild(rej2);
+        } else {
+          caja.appendChild(rotulo("LE DAS", "CAMBIAR", function(){
+            blip("tic"); eligiendoDoy = true; dibuja();
+          }));
+          // Lo que esa carta significa para el otro, que es lo que decide si
+          // te dice que si. En el dibujo de arriba sale lo que significa para
+          // ti, que no es lo mismo y las dos hacen falta.
+          var m = document.createElement("p");
+          m.className = "tru-cm" + (suyas[leDoy] ? " es-mal" : " es-bien");
+          m.textContent = suyas[leDoy] ? "YA LA TIENE" : "LE FALTA";
+          caja.appendChild(m);
         }
-
-        selPide.addEventListener("change", function(){ llenaQuien(); llenaDoy(); refrescaMarcas(); });
-        selQuien.addEventListener("change", function(){ llenaDoy(); refrescaMarcas(); });
-        selDoy.addEventListener("change", refrescaMarcas);
-        llenaQuien();
-        llenaDoy();
-        refrescaMarcas();
-
-        caja.appendChild(etiqueta("QUE BUSCAS", selPide, marcaPide));
-        caja.appendChild(etiqueta("A QUIEN", selQuien));
-        caja.appendChild(etiqueta("LE DAS", selDoy, marcaDoy));
-        caja.appendChild(pista);
 
         var mandar = document.createElement("button");
         mandar.className = "btn lleno";
         mandar.type = "button";
         mandar.textContent = "PROPONER";
+        mandar.disabled = !(quiero && aQuienId && leDoy);
         mandar.addEventListener("click", async function(){
-          if(!selPide.value) return;
-          if(!selDoy.value){ dilo("No tienes otra carta que darle a cambio."); return; }
+          if(!quiero || !aQuienId || !leDoy) return;
           blip("sel");
           dilo("...");
           var r = await fetch("/api/cumple/trueque", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ para: Number(selQuien.value), ofrece: selDoy.value,
-              pide: selPide.value, gold: modoGold })
+            body: JSON.stringify({ para: Number(aQuienId), ofrece: leDoy,
+              pide: quiero, gold: modoGold })
           });
           var d = await r.json();
           dilo(r.ok ? "Mandada. Te avisamos cuando responda." : (d.error || "No se pudo."));
-          if(r.ok) pinta();
+          // Mandada y a empezar de cero. Dejar la misma carta elegida invita a
+          // mandar dos veces la misma oferta, que es justo lo que el tope de
+          // veinte esta ahi para frenar.
+          if(r.ok){
+            quiero = null; aQuienId = null; leDoy = null;
+            leDoyEsMio = false; eligiendoDoy = false;
+            pinta();
+          }
         });
         caja.appendChild(mandar);
-        hueco.appendChild(caja);
       }
 
       dibuja();
     })();
 
     // --- lo que ya se cerro ---
-    var hist = sec("HISTORIAL");
     var cerrados = mios.historial || [];
+    var hist = sec("HISTORIAL", cerrados.length, false);
     if(!cerrados.length) vacio(hist, "Aqui apareceran los trueques que se cierren.");
     cerrados.forEach(function(t){ hist.appendChild(filaHist(t)); });
 
@@ -3276,6 +3617,15 @@ function aplicaEstado(d){
     capa.hidden = false;
     pinta();
   });
+  // La entrada desde la coleccion. Es el camino natural —veo un hueco, lo
+  // quiero llenar— y se salta la decision mas dificil del formulario, que es
+  // saber que buscar entre treinta y una.
+  pideEsta = function(num){
+    pedidaDesdeColeccion = num;
+    dilo("");
+    capa.hidden = false;
+    pinta();
+  };
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
   // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
