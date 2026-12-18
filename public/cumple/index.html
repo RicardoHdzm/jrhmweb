@@ -1663,6 +1663,9 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
      descargaba un invitado y el 100% de lo que descargaba sin pedirlo. Casi
      nadie pulsa MUSICA, y quien la pulsa puede esperar a que empiece. -->
 <audio id="audio" preload="none" src="audio/theme.mp3" loop></audio>
+<!-- La de la batalla. preload="none" como la otra: son tres megas y no se
+     bajan hasta que hacen falta, que mucha gente entra con datos. -->
+<audio id="audio-bat" preload="none" src="audio/battle.mp3" loop></audio>
 
 <script>
 /* ===== datos de la fiesta — cambia solo esto ===== */
@@ -5008,9 +5011,13 @@ var pideEsta = null;
       : "";
     if(mios.duelo){
       viendo = mios.duelo.id;
+      // Suena la de batalla mientras haya una en marcha delante. Se llama en
+      // cada sondeo, pero musicaBatalla se sale sola si ya estaba puesta.
+      if(window.musicaBatalla) musicaBatalla(true);
       mesa(mios.duelo);
       return;
     }
+    if(window.musicaBatalla) musicaBatalla(false);
     // Se acabo uno que estabas jugando: primero como quedo, y a la sala solo
     // cuando lo diga la persona.
     if(viendo){
@@ -5067,6 +5074,11 @@ var pideEsta = null;
   function cierraPanel(){
     para();
     capa.hidden = true;
+    // Cerrando el panel vuelve el tema de siempre aunque la batalla siga viva:
+    // sin esto el sondeo se para y la de batalla se quedaria sonando para
+    // siempre en la pantalla de inicio. Al volver a abrirlo se pone sola otra
+    // vez, que el primer sondeo la vuelve a pedir.
+    if(window.musicaBatalla) musicaBatalla(false);
     // Al cerrar se olvida lo que estaba desplegado y lo escrito en el buscador:
     // la proxima vez que lo abras vuelve a mandar el panel, que despues de un
     // rato sin mirarlo es lo que quieres.
@@ -5090,25 +5102,61 @@ var pideEsta = null;
 /* ===== musica =====
    Arranca al rasgar el sobre: ese toque es el gesto que el navegador exige. */
 var arrancarMusica;
+var musicaBatalla;
 (function(){
   var audio = document.getElementById("audio");
+  var batalla = document.getElementById("audio-bat");
   var boton = document.getElementById("son");
   var sonando = false;
+  var enBatalla = false;
   audio.volume = .35;
+  batalla.volume = .35;
+
+  // Cual de las dos manda ahora. Todo lo demas pregunta por aqui, asi que el
+  // boton de SILENCIAR calla la que este puesta sin saber cual es.
+  function toca(){ return enBatalla ? batalla : audio; }
 
   function pinta(){
     boton.textContent = sonando ? "SILENCIAR" : "MUSICA";
     boton.setAttribute("aria-pressed", sonando ? "true" : "false");
   }
   arrancarMusica = function(){
-    audio.play().then(function(){ sonando = true; pinta(); }).catch(function(){});
+    toca().play().then(function(){ sonando = true; pinta(); }).catch(function(){});
   };
+
+  // Entrar o salir de la batalla cambia de pista. OJO: no enciende la musica.
+  // Si la tenias callada sigue callada, que si no, entrar a una batalla seria
+  // la manera de que el telefono se pusiera a sonar solo en mitad de la fiesta.
+  musicaBatalla = function(si){
+    si = !!si;
+    if(si === enBatalla) return;
+    var sale = toca();
+    enBatalla = si;
+    var entra = toca();
+    // enBatalla ya esta cambiado antes de parar la que sale, y eso importa:
+    // el oyente de pause de abajo mira si la que se paro es la que tocaba, y
+    // asi no confunde un cambio de pista con que la persona la haya callado.
+    sale.pause();
+    // Al principio solo la de batalla, en los dos sentidos: entrando para que
+    // cada batalla arranque por su principio, y saliendo para dejarla lista.
+    // El tema no se toca y sigue donde iba: reiniciarlo en cada batalla se
+    // nota mucho cuando se juegan varias seguidas.
+    batalla.currentTime = 0;
+    if(sonando) entra.play().catch(function(){});
+  };
+
   boton.addEventListener("click", function(){
     blip("sel");
-    if(sonando){ audio.pause(); sonando = false; pinta(); }
+    if(sonando){ toca().pause(); sonando = false; pinta(); }
     else arrancarMusica();
   });
-  audio.addEventListener("pause", function(){ if(sonando && !audio.ended){ sonando = false; pinta(); } });
+  function alPausar(a){
+    return function(){
+      if(sonando && !a.ended && a === toca()){ sonando = false; pinta(); }
+    };
+  }
+  audio.addEventListener("pause", alPausar(audio));
+  batalla.addEventListener("pause", alPausar(batalla));
   pinta();
 })();
 

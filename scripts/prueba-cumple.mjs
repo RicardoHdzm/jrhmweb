@@ -2758,6 +2758,45 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(panelDue.split('classList.add("due-pierde")').length - 1 === 4,
     "y se apaga en los dos sitios donde se ve una ronda: la mesa y el final");
 
+  // ---- la musica de la batalla ----
+  // Las dos pistas existen de verdad. Si el fichero no esta, el cambio de
+  // pista deja la batalla en silencio y no se entera nadie hasta la fiesta.
+  ["audio/theme.mp3", "audio/battle.mp3"].forEach((f) => {
+    vale(readdirSync(join(RAIZ, "public/cumple/audio")).includes(f.split("/")[1]),
+      "existe " + f);
+  });
+  vale(/<audio id="audio-bat"[^>]*src="audio\/battle\.mp3"[^>]*loop><\/audio>/.test(pagina),
+    "la pista de batalla esta puesta y en bucle");
+  // preload="none" las dos: son tres megas cada una y mucha gente entra con
+  // datos. Bajarlas al abrir la pagina seria regalarle seis megas a todos.
+  vale(/<audio id="audio-bat"[^>]*preload="none"/.test(pagina),
+    "y no se baja hasta que hace falta");
+  vale(pagina.includes("var musicaBatalla;"),
+    "hay un mando para cambiar de pista");
+  // Lo que mas importa: entrar en una batalla NO enciende la musica. Si la
+  // tenias callada sigue callada, que si no el telefono se pondria a sonar
+  // solo en mitad de la fiesta.
+  vale(/if\(sonando\) entra\.play\(\)/.test(pagina),
+    "y entrar en batalla no enciende la musica si la tenias callada");
+  // El boton calla la que suene, sea cual sea.
+  vale(pagina.includes("function toca(){ return enBatalla ? batalla : audio; }") &&
+    pagina.includes("if(sonando){ toca().pause(); sonando = false; pinta(); }"),
+    "SILENCIAR calla la pista que este puesta");
+  // Al cambiar de pista se para la otra a proposito, y eso no es silenciar.
+  vale(pagina.includes("if(sonando && !a.ended && a === toca()){ sonando = false; pinta(); }"),
+    "cambiar de pista no se confunde con silenciar");
+  // Solo la de batalla vuelve al principio: reiniciar el tema en cada
+  // batalla se nota mucho cuando se juegan varias seguidas.
+  vale(pagina.includes("batalla.currentTime = 0;") && !/sale\.currentTime/.test(pagina),
+    "el tema sigue donde iba y no se reinicia en cada batalla");
+  vale(panelDue.includes("if(window.musicaBatalla) musicaBatalla(true);") &&
+    panelDue.includes("if(window.musicaBatalla) musicaBatalla(false);"),
+    "la musica entra con la batalla y se va al acabarse");
+  // Cerrando el panel se para el sondeo, asi que sin esto la de batalla se
+  // quedaria sonando para siempre en la pantalla de inicio.
+  vale(/function cierraPanel\(\)\{[\s\S]{0,420}?musicaBatalla\(false\);/.test(panelDue),
+    "y tambien al cerrar el panel con la batalla viva");
+
   // ---- el trueque suena ----
   // Cerrarlo suena como abrir un sobre o ganar un duelo; cancelado,
   // rechazado o fallido, el tono grave.
