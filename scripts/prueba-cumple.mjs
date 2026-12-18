@@ -2301,7 +2301,8 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // Y que lo diga con letras, no solo con el color: el rosa solo lo entiende
   // quien ya vio un sobre normal, y a muchos el primero que les llega es el
   // regalado.
-  vale(pagina.includes('queEs.textContent = esRegalo ? "Sobre de regalo" : "Incluye 1 Carta";'),
+  vale(/queEs\.textContent = esRegalo \? "Sobre de regalo"/.test(pagina) &&
+    pagina.includes('"Incluye 1 Carta"'),
     "el sobre de regalo lo dice ademas de verse distinto");
 }
 
@@ -2716,6 +2717,134 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "ningun nombre de invitado se escribe con innerHTML");
   vale(panelDue.includes('t.textContent = "Contra " + d.rival;'),
     "el del rival va con textContent");
+  // El esquema, leido otra vez: el "esq" de mas arriba vive dentro de otro
+  // bloque y no llega hasta aqui.
+  const esqDue = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+
+  // ---- los simbolos de los elementos ----
+  for (const [e, id] of [["PLANTA", "hoja"], ["FUEGO", "llama"], ["AGUA", "gota"]]) {
+    vale(pagina.includes('<g id="' + id + '">'), "el simbolo de " + e + " esta dibujado");
+  }
+  vale(panelDue.includes('var SIMBOLO = { PLANTA: "hoja", FUEGO: "llama", AGUA: "gota" };'),
+    "y cada elemento sabe cual es el suyo");
+  // El id sale de SIMBOLO y nunca del texto que llega, que esto va por innerHTML.
+  vale(panelDue.includes("var id = SIMBOLO[e];") &&
+    panelDue.includes("return id ? '<svg viewBox=\"0 0 7 7\""),
+    "el id del dibujo sale de la tabla, no de lo que llegue");
+  vale(panelDue.includes("b.innerHTML = dibujoEl(e);") &&
+    panelDue.includes("b.appendChild(document.createTextNode(e));"),
+    "la etiqueta lleva simbolo y nombre");
+  vale(pagina.includes(".due-m-el b svg,.due-rueda span svg{"),
+    "con su tamaño al lado de la letra");
+
+  // ---- el marcador, alineado ----
+  vale(panelDue.includes('t.style.gridRow = "1";') && panelDue.includes('e.style.gridRow = "2";'),
+    "GANASTE y GANO caen en la misma fila, y sus elementos debajo");
+
+  // ---- la carta que pierde la ronda ----
+  vale(pagina.includes(".due-pierde{filter:grayscale(1)"),
+    "la carta que pierde la ronda se va a gris");
+  // Por texto y no por regex: escribir la expresion aqui obliga a escapar los
+  // parentesis y el punto, y escaparlos mal da cero coincidencias sin quejarse.
+  vale(panelDue.split('classList.add("due-pierde")').length - 1 === 4,
+    "y se apaga en los dos sitios donde se ve una ronda: la mesa y el final");
+
+  // ---- la mano en escritorio ----
+  vale(pagina.includes(".due-mano{display:grid;grid-template-columns:repeat(auto-fit,"),
+    "las cartas de la mano se reparten el ancho entero");
+  // auto-fill dejaria plantadas las columnas vacias y las cinco cartas se
+  // apelotonarian a la izquierda en una pantalla ancha.
+  vale(!pagina.includes(".due-mano{display:grid;grid-template-columns:repeat(auto-fill,"),
+    "y no con auto-fill, que deja las columnas de sobra plantadas");
+
+  // ---- el historial del duelo ----
+  vale(panelDue.includes('var hist = sec("HISTORIAL", 0, false);'),
+    "el historial del duelo no lleva la cuenta al lado");
+  vale(fuente.includes("historial: historial.slice(0, 10),"),
+    "y son los ultimos diez");
+
+  // ---- el tope de partidas al dia ----
+  vale(fuente.includes("const TOPE_DIARIO = 3;"), "hay tope de partidas al dia");
+  vale(fuente.includes("const CUENTAN_HOY = \"('jugando', 'hecho', 'caducado')\";"),
+    "y solo cuentan las que empezaron, que si no te dejan sin dia a base de retarte");
+  vale(!/const CUENTAN_HOY = [^;]*abierto/.test(fuente),
+    "un reto sin responder no gasta turno");
+  vale(fuente.includes("async function partidasDeHoy(db, a, b, ahora)") &&
+    fuente.includes("if (hoy >= TOPE_DIARIO)"),
+    "retar por encima del tope se para en el servidor");
+  // El dia empieza a medianoche de Culiacan y no de UTC, que alli serian las
+  // cinco de la tarde.
+  vale(fuente.includes("const HUSO_MX = -7 * 60 * 60 * 1000;") &&
+    fuente.includes("function arrancaElDia(t)"),
+    "y el dia empieza a medianoche de Culiacan");
+  vale(fuente.includes("hoy,") && fuente.includes("tope: TOPE_DIARIO,"),
+    "la pagina recibe cuantas van hoy con cada quien");
+  vale(panelDue.includes("var lleno = tope > 0 && jugadas >= tope;") &&
+    panelDue.includes('cc.textContent = lleno ? "MAÑANA" : "RETAR";'),
+    "y la fila lo dice antes de que lo diga un error");
+  vale(panelDue.includes("b.disabled = true;"),
+    "al tope el boton no se puede tocar");
+
+  // ---- el sobre por cada tres victorias ----
+  vale(esqDue.includes("CREATE TABLE IF NOT EXISTS duelo_premios"),
+    "los premios de duelo tienen su tabla");
+  // Tabla nueva y no columnas nuevas: schema.sql se corre entero cada vez y
+  // todo lo de ahi tiene que poder repetirse. ALTER TABLE no puede.
+  const esqSinNotas = esqDue.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+  vale(!/ALTER\s+TABLE/i.test(esqSinNotas),
+    "y se añadio sin ALTER TABLE, que no se puede correr dos veces");
+  vale(fuente.includes("const VICTORIAS_POR_SOBRE = 3;"), "un sobre cada tres victorias");
+  vale(fuente.includes("async function apuntaVictorias(db, id)") &&
+    fuente.includes("SELECT COUNT(*) AS n FROM duelos WHERE gana = ? AND estado = 'hecho'"),
+    "las victorias se recuentan enteras y no se van sumando");
+  // Recontar es lo que hace que llamarla dos veces por la misma victoria no
+  // regale un sobre de mas.
+  vale(fuente.includes("ON CONFLICT(usuario) DO UPDATE SET ganados = ? WHERE ganados < ?"),
+    "asi que apuntar dos veces no regala un sobre de mas");
+  vale(fuente.includes("if (fin) await apuntaVictorias(db, fin);"),
+    "ganar la partida apunta la victoria");
+  vale(fuente.includes("if (r.meta && r.meta.changes === 1) await apuntaVictorias(db, otro);"),
+    "y rendirse se la apunta al otro");
+  vale(fuente.includes("function dueloPendiente(u)") && fuente.includes("function extrasDe(u)"),
+    "los ganados cuentan como sobres extra, igual que los de regalo");
+  vale(!/estadoSobres\([^)]*usuario\.regalo \|\| 0\)/.test(fuente),
+    "y ninguna cuenta de ranuras se quedo mirando solo los de regalo");
+  vale(fuente.includes("const eraDuelo = !eraRegalo && dueloPendiente(usuario) > 0;") &&
+    fuente.includes("WHERE usuario = ? AND abiertos < ganados"),
+    "abrir uno gasta el premio, y la base impide gastarlo dos veces");
+  vale(pagina.includes(".sobre.es-duelo{--hot:#f58a20}"),
+    "el sobre de duelo es naranja");
+  vale(pagina.includes('var esDuelo = !esRegalo && (SESION.duelosobre || 0) > 0;'),
+    "y solo mientras le quede alguno por abrir");
+  // El orden importa: el servidor gasta primero los de regalo, asi que el color
+  // tiene que ser el del sobre que se va a abrir ahora y no el de otro.
+  vale(pagina.includes('? "Sobre de regalo"') && pagina.includes(': esDuelo ? "Sobre de DUELO"'),
+    "y lo dice con palabras, no solo con el color");
+
+  // ---- la tabla de victorias ----
+  vale(fuente.includes("async function tablaDuelos(request, env)") &&
+    fuente.includes("ruta === 'duelo-tabla'"),
+    "la tabla de victorias tiene su ruta");
+  // Ruta aparte porque /duelos se pide cada dos segundos y esto no cambia casi
+  // nunca.
+  vale(!fuente.includes("tabla,\n    mias"),
+    "y no viaja en el sondeo de cada dos segundos");
+  vale(fuente.includes("ORDER BY gana DESC, u.nombre COLLATE NOCASE") &&
+    fuente.includes("LIMIT 10"),
+    "son las diez con mas victorias");
+  vale(fuente.includes("nombre: t.nombre,") && !/tabla:[\s\S]{0,200}correo/.test(fuente),
+    "y sale el nombre, nunca el correo");
+  vale(fuente.includes("puesto: mias.n ? (delante.n || 0) + 1 : null"),
+    "cada quien ve su puesto");
+  vale(panelDue.includes("if(t.gana !== antes){ puesto = i + 1; antes = t.gana; }"),
+    "y los empatados comparten numero");
+  vale(panelDue.includes('var vic = sec("VICTORIAS", 0, false);'),
+    "la tabla esta en la sala del duelo");
+  vale(panelDue.includes('f.className = "due-t" + (t.yo ? " es-yo" : "");'),
+    "con tu fila marcada");
+  vale(panelDue.includes("var sinAbrir = SESION.duelosobre || 0;"),
+    "y dice si tienes un sobre ganado sin abrir");
+
   // ---- como quedo el duelo ----
   //
   // Un duelo terminado deja de venir en "duelo" y pasa al historial, asi que el
@@ -2724,7 +2853,7 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   vale(panelDue.includes("var viendo = null;") &&
     panelDue.includes("viendo = mios.duelo.id;"),
     "el panel se acuerda del duelo que estabas jugando");
-  vale(/if\(cerrado\)\{\s*final\(cerrado\);/.test(panelDue),
+  vale(/if\(cerrado\)\{[\s\S]{0,400}?final\(cerrado\);/.test(panelDue),
     "y al acabarse enseña como quedo en vez de volver solo a la sala");
   vale(panelDue.includes('tit.textContent = gano ? "GANASTE" : perdio ? "PERDISTE" : "SE CAYO EL DUELO";'),
     "con un cartel que dice si ganaste o perdiste");

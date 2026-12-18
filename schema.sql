@@ -143,3 +143,26 @@ CREATE TABLE IF NOT EXISTS duelos (
 );
 CREATE INDEX IF NOT EXISTS duelos_reta   ON duelos (reta, estado);
 CREATE INDEX IF NOT EXISTS duelos_contra ON duelos (contra, estado);
+-- Para el tope de partidas al dia contra el mismo rival hay que mirar los
+-- duelos de hoy entre dos personas, y eso no lo resuelven los dos indices de
+-- arriba: los dos empiezan por una sola de las dos columnas.
+CREATE INDEX IF NOT EXISTS duelos_dia ON duelos (creado, estado);
+-- Y para la tabla de victorias.
+CREATE INDEX IF NOT EXISTS duelos_gana ON duelos (gana, estado);
+
+-- Lo que ganar duelos le debe a cada quien. Tabla aparte y no columnas nuevas
+-- en usuarios por algo practico: este fichero se vuelve a correr entero cada
+-- vez que se migra, y todo lo de aqui es CREATE ... IF NOT EXISTS, que la
+-- segunda vez no hace nada. ALTER TABLE ADD COLUMN no es asi: la segunda vez
+-- revienta, y dejaria la migracion a medias.
+CREATE TABLE IF NOT EXISTS duelo_premios (
+  usuario  INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  -- Sobres que le ha dado ganar: uno por cada tres victorias. No baja nunca,
+  -- igual que "regalo" en usuarios y por el mismo motivo: es el desplazamiento
+  -- que le adelanta esas ranuras, y bajarlo le quitaria sobres ya ganados.
+  ganados  INTEGER NOT NULL DEFAULT 0,
+  -- Cuantos de esos ya abrio. La resta dice cuantos le quedan, y de eso vive
+  -- el naranja del sobre: sin esta columna "un sobre de duelo" no es nada que
+  -- se pueda señalar.
+  abiertos INTEGER NOT NULL DEFAULT 0
+);

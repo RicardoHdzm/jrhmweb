@@ -108,6 +108,29 @@ const TOPE_SOBRES = 15;
 // cuanto se acepta, se rechaza, se cancela o se cae sola.
 const TOPE_OFERTAS = 20;
 
+// Cuantas victorias cuesta un sobre, y cuantas veces se puede jugar contra la
+// misma persona en un dia.
+//
+// El tope no es por ser tacaños: sin el, dos que se pongan de acuerdo se dan
+// la victoria por turnos y sacan sobres toda la tarde sin jugar a nada. Tres
+// al dia deja jugar de verdad con quien quieras y no deja montar una fabrica.
+const VICTORIAS_POR_SOBRE = 3;
+const TOPE_DIARIO = 3;
+
+// Solo cuentan para el tope los duelos que llegaron a empezar. Un reto
+// rechazado no gasta turno: si gastara, cualquiera podria dejarte sin partidas
+// del dia a base de retarte y que tu dijeras que no.
+const CUENTAN_HOY = "('jugando', 'hecho', 'caducado')";
+
+// La fiesta es en Culiacan, que va en UTC-7 todo el año: Sinaloa no cambia la
+// hora. El dia del tope tiene que empezar a medianoche de alla y no a
+// medianoche UTC, que alli son las cinco de la tarde.
+const HUSO_MX = -7 * 60 * 60 * 1000;
+function arrancaElDia(t) {
+  const d = new Date(t + HUSO_MX);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - HUSO_MX;
+}
+
 // Cuantos sobres de regalo le quedan a alguien por abrir.
 //
 // "regalo" cuenta los que le han dado en total y no baja nunca: es el
@@ -118,6 +141,20 @@ const TOPE_OFERTAS = 20;
 // solo un desplazamiento y un sobre de regalo no se podia señalar.
 function regaloPendiente(u) {
   return Math.max(0, (u.regalo || 0) - (u.regalo_abierto || 0));
+}
+
+// Lo mismo para los ganados en duelos. Van en su propia tabla, pero la cuenta
+// es identica: "ganados" no baja nunca porque es el desplazamiento, y lo
+// gastado se apunta en "abiertos".
+function dueloPendiente(u) {
+  return Math.max(0, (u.duelo_ganados || 0) - (u.duelo_abiertos || 0));
+}
+
+// Los sobres extra que adelantan ranuras: los que regala el panel y los que da
+// ganar duelos. Para la cuenta de ranuras son la misma cosa, asi que estadoSobres
+// recibe la suma y no le importa de donde viene cada uno.
+function extrasDe(u) {
+  return (u.regalo || 0) + (u.duelo_ganados || 0);
 }
 
 function estadoSobres(alta, abiertos, ahora, regalo = 0) {
@@ -300,8 +337,12 @@ async function quienEs(request, env) {
   if (!jeton) return null;
   const fila = await env.CUMPLE_DB.prepare(
     `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.regalo_abierto,
-            u.asiste, u.acomp, u.platillo, u.platillo2, s.expira
-       FROM sesiones s JOIN usuarios u ON u.id = s.usuario
+            u.asiste, u.acomp, u.platillo, u.platillo2, s.expira,
+            COALESCE(p.ganados, 0)  AS duelo_ganados,
+            COALESCE(p.abiertos, 0) AS duelo_abiertos
+       FROM sesiones s
+       JOIN usuarios u ON u.id = s.usuario
+       LEFT JOIN duelo_premios p ON p.usuario = u.id
       WHERE s.huella = ?`
   )
     .bind(await huellaDe(jeton))
@@ -646,14 +687,14 @@ async function yo(request, env) {
     .first();
   const coleccion = await coleccionDe(db, usuario.id);
   const golds = await goldsDe(db, usuario.id);
-  let estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), usuario.regalo || 0);
+  let estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), extrasDe(usuario));
   // Aqui es donde el tope muerde: en cuanto el sitio mira a esta persona, lo
   // que se le paso de 15 ya no existe. Se hace en la lectura y no al abrir
   // porque si no, quien no entra en tres dias seguiria acumulando por detras
   // y el tope solo seria un numero pintado en la pantalla.
   if (estado.perdidos) {
     await asientaTope(db, usuario, estado.perdidos);
-    estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), usuario.regalo || 0);
+    estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), extrasDe(usuario));
   }
 
   // La ultima que saco, para poder enseñarsela al volver en vez de un sobre
@@ -697,6 +738,9 @@ async function yo(request, env) {
     // Los de regalo que le quedan por abrir. La pagina solo mira si es
     // mayor que cero, para pintar el sobre de otro color.
     regalo: regaloPendiente(usuario),
+    // Los ganados en duelos que le quedan por abrir. Como el de regalo, la
+    // pagina solo mira si es mayor que cero, para pintar el sobre de naranja.
+    duelosobre: dueloPendiente(usuario),
     ...estado,
     ahora: Date.now(),
   });
@@ -797,7 +841,7 @@ async function abreSobre(request, env) {
   const abiertos = await db.prepare('SELECT COUNT(*) AS n FROM sobres WHERE usuario = ?')
     .bind(usuario.id)
     .first();
-  const estado = estadoSobres(usuario.alta, abiertos.n, ahora, usuario.regalo || 0);
+  const estado = estadoSobres(usuario.alta, abiertos.n, ahora, extrasDe(usuario));
 
   if (estado.cerrado) return mal('Ya no quedan sobres: el set cerro el 24.', 409);
   if (estado.listos < 1) return mal('Todavia no toca. Espera al siguiente sobre.', 425);
@@ -832,6 +876,21 @@ async function abreSobre(request, env) {
       .run();
   }
 
+  // Y si no era de regalo, mira si era de los ganados en duelos. Primero los
+  // de regalo y luego estos, no por nada profundo: hay que elegir un orden y
+  // asi el que ya estaba no cambia de comportamiento. El AND vuelve a
+  // comprobarlo en la base, igual que arriba, para que dos sobres a la vez no
+  // gasten el mismo premio dos veces.
+  const eraDuelo = !eraRegalo && dueloPendiente(usuario) > 0;
+  if (eraDuelo) {
+    await db.prepare(
+      'UPDATE duelo_premios SET abiertos = abiertos + 1 ' +
+      'WHERE usuario = ? AND abiertos < ganados'
+    )
+      .bind(usuario.id)
+      .run();
+  }
+
   // La tirada del gold va aqui y no dentro de sortea(): sortea() la usa
   // tambien la prueba para contar como caen las rarezas, y mezclarle una
   // segunda tirada le cambiaria el sentido.
@@ -842,7 +901,7 @@ async function abreSobre(request, env) {
 
   const coleccion = await coleccionDe(db, usuario.id);
   const golds = await goldsDe(db, usuario.id);
-  const despues = estadoSobres(usuario.alta, abiertos.n + 1, ahora, usuario.regalo || 0);
+  const despues = estadoSobres(usuario.alta, abiertos.n + 1, ahora, extrasDe(usuario));
 
   return json({
     carta,
@@ -861,6 +920,7 @@ async function abreSobre(request, env) {
     total: CARTAS.length,
     // Ya descontado el que se acaba de abrir, si este era de regalo.
     regalo: regaloPendiente(usuario) - (eraRegalo ? 1 : 0),
+    duelosobre: dueloPendiente(usuario) - (eraDuelo ? 1 : 0),
     ...despues,
     ahora,
   });
@@ -1274,6 +1334,47 @@ function cierra(nums) {
 // se toca, no se pierde nada jugando. Si se acaba lo que queda fuera de la
 // mano, se vuelve a barajar desde el principio, que un duelo largo no se
 // quede sin cartas.
+// Cuantos sobres le debe ganar duelos, apuntado en duelo_premios.
+//
+// Se recuenta ENTERO desde los duelos en vez de ir sumando de uno en uno. Es
+// una consulta mas, y a cambio no se puede descuadrar: llamarla dos veces por
+// la misma victoria no regala un sobre de mas, y si alguna vez se deja de
+// llamar, la siguiente victoria recupera la cuenta sola. Con un contador que
+// solo sube, cualquiera de esas dos cosas se queda mal para siempre.
+//
+// El WHERE del final es el que impide que baje. No deberia bajar nunca, pero
+// si algun dia se borra un duelo ya jugado, el invitado no se queda debiendo
+// un sobre que a lo mejor ya abrio.
+async function apuntaVictorias(db, id) {
+  const v = await db
+    .prepare("SELECT COUNT(*) AS n FROM duelos WHERE gana = ? AND estado = 'hecho'")
+    .bind(id)
+    .first();
+  const debe = Math.floor((v.n || 0) / VICTORIAS_POR_SOBRE);
+  if (debe < 1) return;
+  await db
+    .prepare(
+      `INSERT INTO duelo_premios (usuario, ganados) VALUES (?, ?)
+       ON CONFLICT(usuario) DO UPDATE SET ganados = ? WHERE ganados < ?`
+    )
+    .bind(id, debe, debe, debe)
+    .run();
+}
+
+// Cuantas veces han jugado hoy estos dos. Solo los que empezaron: ver CUENTAN_HOY.
+async function partidasDeHoy(db, a, b, ahora) {
+  const f = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM duelos
+        WHERE ((reta = ? AND contra = ?) OR (reta = ? AND contra = ?))
+          AND estado IN ${CUENTAN_HOY}
+          AND creado >= ?`
+    )
+    .bind(a, b, b, a, arrancaElDia(ahora))
+    .first();
+  return f.n || 0;
+}
+
 async function reparte(db, usuario, mano, cuantas) {
   const filas = await db
     .prepare('SELECT num FROM cartas WHERE usuario = ? AND gold = 0')
@@ -1383,6 +1484,11 @@ async function creaDuelo(request, env) {
     .first();
   if (yaRetado) return mal('Ya hay un reto entre ustedes dos.');
 
+  const hoy = await partidasDeHoy(db, usuario.id, contra, ahora);
+  if (hoy >= TOPE_DIARIO) {
+    return mal('Ya jugaron ' + TOPE_DIARIO + ' veces hoy. Reta a alguien mas.');
+  }
+
   const abiertos = await db
     .prepare("SELECT COUNT(*) AS n FROM duelos WHERE reta = ? AND estado = 'abierto'")
     .bind(usuario.id)
@@ -1446,10 +1552,14 @@ async function respondeDuelo(request, env) {
   if (que === 'rendirse') {
     if (d.estado !== 'jugando') return mal('Ese duelo ya termino.');
     const otro = d.reta === usuario.id ? d.contra : d.reta;
-    await db
+    const r = await db
       .prepare("UPDATE duelos SET estado = 'hecho', gana = ?, resuelto = ? WHERE id = ? AND estado = 'jugando'")
       .bind(otro, ahora, id)
       .run();
+    // Rendirse tambien es ganar para el otro, y cuenta para sus sobres. Va
+    // dentro del if para no apuntar nada si el UPDATE no cambio nada, que es
+    // lo que pasa cuando dos peticiones iguales llegan a la vez.
+    if (r.meta && r.meta.changes === 1) await apuntaVictorias(db, otro);
     return json({ hecho: true });
   }
 
@@ -1561,6 +1671,11 @@ async function poneDuelo(request, env) {
     .run();
   if (!cerrado.meta || cerrado.meta.changes !== 1) return json({ hecho: true, espera: false });
 
+  // Ya esta cerrado de verdad en la base: ahora se le apunta la victoria. En
+  // este orden a proposito, que el UPDATE de arriba es el que decide quien
+  // gano y solo lo gana uno aunque lleguen las dos cartas a la vez.
+  if (fin) await apuntaVictorias(db, fin);
+
   return json({ hecho: true, espera: false, cerro: !!fin });
 }
 
@@ -1658,7 +1773,93 @@ async function misDuelos(request, env) {
     }
   }
 
-  return json({ recibidos, enviados, duelo, historial: historial.slice(0, 10) });
+  // Cuantas partidas llevan hoy con cada quien, para que la lista de a quien
+  // retar lo diga antes de que lo diga un error. Una consulta y no una por
+  // invitado: se piden todas las de hoy y se agrupan aqui.
+  const { results: deHoy } = await db
+    .prepare(
+      `SELECT reta, contra, COUNT(*) AS n FROM duelos
+        WHERE (reta = ? OR contra = ?)
+          AND estado IN ${CUENTAN_HOY}
+          AND creado >= ?
+        GROUP BY reta, contra`
+    )
+    .bind(usuario.id, usuario.id, arrancaElDia(ahora))
+    .all();
+  const hoy = {};
+  for (const f of deHoy || []) {
+    const otro = f.reta === usuario.id ? f.contra : f.reta;
+    hoy[otro] = (hoy[otro] || 0) + f.n;
+  }
+
+  return json({
+    recibidos,
+    enviados,
+    duelo,
+    historial: historial.slice(0, 10),
+    hoy,
+    tope: TOPE_DIARIO,
+    // Para que la pantalla pueda decir cuanto falta para el proximo sobre sin
+    // saberse la regla.
+    porSobre: VICTORIAS_POR_SOBRE
+  });
+}
+
+// Las diez personas con mas duelos ganados, y donde quedas tu.
+//
+// Ruta aparte y no un campo mas de /duelos porque /duelos se pide cada dos
+// segundos mientras el panel esta abierto, y esto son tres consultas que no
+// cambian casi nunca. Aqui se pide solo al abrir el panel.
+async function tablaDuelos(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const db = env.CUMPLE_DB;
+
+  // Solo sale quien ha ganado alguno: una tabla con cuarenta ceros detras no
+  // es una tabla, es la lista de invitados.
+  const { results: tabla } = await db
+    .prepare(
+      `SELECT u.id, u.nombre, COUNT(d.id) AS gana
+         FROM usuarios u
+         JOIN duelos d ON d.gana = u.id AND d.estado = 'hecho'
+        GROUP BY u.id
+        ORDER BY gana DESC, u.nombre COLLATE NOCASE
+        LIMIT 10`
+    )
+    .all();
+
+  const mias = await db
+    .prepare("SELECT COUNT(*) AS n FROM duelos WHERE gana = ? AND estado = 'hecho'")
+    .bind(usuario.id)
+    .first();
+
+  // El puesto se cuenta por victorias y no por filas: dos empatados comparten
+  // numero, que es lo que espera cualquiera que haya visto una clasificacion.
+  const delante = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM (
+         SELECT gana, COUNT(*) AS v FROM duelos
+          WHERE estado = 'hecho' AND gana IS NOT NULL
+          GROUP BY gana
+       ) WHERE v > ?`
+    )
+    .bind(mias.n || 0)
+    .first();
+
+  return json({
+    // Sale el nombre, nunca el correo, igual que en el resto del juego.
+    tabla: (tabla || []).map((t) => ({
+      nombre: t.nombre,
+      gana: t.gana,
+      yo: t.id === usuario.id
+    })),
+    mias: {
+      gana: mias.n || 0,
+      puesto: mias.n ? (delante.n || 0) + 1 : null
+    },
+    porSobre: VICTORIAS_POR_SOBRE
+  });
 }
 
 // Los correos se guardan siempre en minusculas (entrar() los pasa por
@@ -1705,7 +1906,8 @@ async function adminGente(request, env) {
               u.platillo, u.platillo2,
               (SELECT COUNT(*) FROM sobres  s WHERE s.usuario = u.id) AS abiertos,
               (SELECT COUNT(DISTINCT c.num) FROM cartas c WHERE c.usuario = u.id) AS distintas,
-              (SELECT COUNT(*) FROM ligas   l WHERE l.correo = u.correo) AS ligas
+              (SELECT COUNT(*) FROM ligas   l WHERE l.correo = u.correo) AS ligas,
+                (SELECT COALESCE(ganados, 0) FROM duelo_premios p WHERE p.usuario = u.id) AS duelo_ganados
          FROM usuarios u
         ORDER BY u.creado DESC`
     ),
@@ -1739,7 +1941,7 @@ async function adminGente(request, env) {
       abiertos: u.abiertos,
       distintas: u.distintas,
       ligas: u.ligas,
-      ...estadoSobres(u.alta, u.abiertos, ahora, u.regalo || 0),
+      ...estadoSobres(u.alta, u.abiertos, ahora, (u.regalo || 0) + (u.duelo_ganados || 0)),
     })),
   });
 }
@@ -2072,6 +2274,7 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'duelo' && post) return creaDuelo(request, env);
   if (ruta === 'duelo-responder' && post) return respondeDuelo(request, env);
   if (ruta === 'duelo-pone' && post) return poneDuelo(request, env);
+  if (ruta === 'duelo-tabla' && get) return tablaDuelos(request, env);
 
   // El panel. Cada uno comprueba el admin por su cuenta.
   if (ruta === 'admin/gente'  && get)  return adminGente(request, env);

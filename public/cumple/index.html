@@ -787,6 +787,11 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    desplazamiento de las ranuras, y con ella el sobre se quedaria rosa para
    siempre en cuanto alguien recibiera uno. */
 .sobre.es-regalo{--hot:#f9ccff}
+/* El de duelo, el mismo truco con otro color. Va despues del de regalo en el
+   fichero porque los dos tocan --hot y solo puede ganar uno; el servidor gasta
+   primero los de regalo, asi que si alguien tiene de los dos, el que esta a
+   punto de abrir es el rosa y es el que tiene que verse. */
+.sobre.es-duelo{--hot:#f58a20}
 /* La cuenta de sobres vivia colgada del sobre, asi que al abrir una carta
    desaparecia justo cuando quieres saber si te queda otro. Ahora va encima de
    los botones, que es donde se mira, y se ve siempre. */
@@ -954,6 +959,31 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .tru-gn{flex:1 1 auto;min-width:0}
 .tru-gc{flex:0 0 auto;color:var(--dim)}
 .tru-g.puesta .tru-gc{color:var(--hot)}
+/* Las partidas de hoy con esa persona, entre el nombre y el boton. */
+.due-hoy{flex:0 0 auto;color:var(--dim2);font-size:6px;letter-spacing:.06em}
+/* La tabla de victorias. Misma caja que una fila de invitado, que es lo que ya
+   sabe leer quien ha usado el panel, pero sin ser un boton: aqui no se toca
+   nada. */
+.due-t{display:flex;align-items:center;gap:8px;background:#0b0b0b;
+  border:1px solid var(--line);padding:9px 10px;font-size:6.5px;line-height:2}
+.due-t.es-yo{border-color:var(--hot);color:var(--hot)}
+.due-t-p{flex:0 0 auto;color:var(--dim2);min-width:14px}
+.due-t.es-yo .due-t-p{color:var(--hot)}
+.due-t-n{flex:1 1 auto;min-width:0}
+.due-t-v{flex:0 0 auto;color:var(--dim)}
+.due-t.es-yo .due-t-v{color:var(--hot)}
+.due-t-yo{font-size:6.5px;line-height:2.2;color:var(--ink);padding-top:4px}
+.due-t-pr{font-size:6px;line-height:2.2;color:var(--dim2)}
+/* El sobre ganado y sin abrir, en el naranja del propio sobre. */
+.due-t-pr.es-gano{color:#f58a20}
+.due-hoy.es-lleno{color:var(--mal)}
+/* La fila de quien ya jugo sus tres. Apagada, pero no tanto que no se lea: a
+   la mitad de opacidad el "MAÑANA" se perdia del todo y la fila parecia rota
+   en vez de agotada. El rojo de la cuenta es lo que dice que no, y para eso
+   tiene que verse. */
+.tru-g:disabled{cursor:default;opacity:.72}
+.tru-g:disabled .tru-gc{color:var(--mal)}
+.tru-g:disabled:hover{background:#0b0b0b;border-color:var(--line)}
 /* ---- el duelo ---- */
 /* Los tres elementos, con el color que cada uno pide. Son tonos aparte de los
    que ya significan algo en el resto del sitio: el verde de planta no es el
@@ -969,7 +999,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
    cabe en tres lineas, asi que se enseña en vez de explicarse. */
 .due-rueda{display:flex;align-items:center;justify-content:center;gap:6px;
   flex-wrap:wrap;border:1px solid var(--line);padding:10px 8px;background:#0b0b0b}
-.due-rueda span{font-size:6px;letter-spacing:.1em;line-height:2}
+.due-rueda span{font-size:6px;letter-spacing:.1em;line-height:2;white-space:nowrap}
 .due-rueda svg{height:5px;width:auto;display:block;fill:var(--dim)}
 
 /* La mesa */
@@ -1012,7 +1042,18 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .due-fallo.es-nada{color:var(--dim)}
 
 /* La mano */
-.due-mano{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+/* auto-fit y no auto-fill: auto-fill deja plantadas las columnas que sobran y
+   en un escritorio las cinco cartas se apelotonaban a la izquierda a 76px
+   mientras media rejilla se quedaba vacia. auto-fit tira las columnas sin
+   nadie, asi que las cinco se reparten el ancho entero. En un telefono no
+   cambia nada: ahi no sobran columnas. */
+.due-mano{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:8px}
+/* La carta que perdio la ronda. Gris y algo mas apagada, que solo quitarle el
+   color la dejaba casi igual de viva que la otra. */
+.due-pierde{filter:grayscale(1) brightness(.55)}
+/* El simbolo del elemento, a la altura de la letra que lleva al lado. */
+.due-m-el b svg,.due-rueda span svg{height:6px;width:auto;display:inline-block;
+  vertical-align:-1px;margin-right:3px;fill:currentColor}
 .due-mano .tru-ficha:disabled{opacity:.45;cursor:default}
 .due-mano .tru-ficha:disabled:hover{background:#0b0b0b;border-color:var(--line)}
 
@@ -1110,7 +1151,50 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <rect x="0" y="2" width="9" height="1"/>
     <rect x="1" y="3" width="2" height="1"/><rect x="6" y="3" width="2" height="1"/>
     <rect x="2" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/>
-  </g></defs>
+  </g>
+
+    <!-- Los tres elementos. Misma idea que la estrella y la palomita: la fuente
+         no trae ni hoja ni llama ni gota, asi que se dibujan a rejilla. Van a
+         siete de lado y no a nueve porque se leen al lado de un texto de seis
+         pixeles, y a nueve le sacaban una cabeza a la letra.
+
+         Se pintan con fill="currentColor", que es lo que hace que cada uno
+         salga del color de su elemento sin repetir los colores aqui: el verde,
+         el naranja y el azul ya estan en .el-PLANTA, .el-FUEGO y .el-AGUA. -->
+    <g id="hoja">
+      <rect x="5" y="0" width="2" height="1"/>
+      <rect x="3" y="1" width="4" height="1"/>
+      <rect x="2" y="2" width="5" height="1"/>
+      <rect x="1" y="3" width="5" height="1"/>
+      <rect x="1" y="4" width="4" height="1"/>
+      <rect x="0" y="5" width="2" height="1"/>
+      <rect x="0" y="6" width="1" height="1"/>
+    </g>
+    <!-- La llama y la gota son la misma silueta si uno se descuida: las dos son
+         una lagrima con la punta arriba. Lo que las separa es la punta. La de
+         la llama va ladeada y de dos pixeles, que es el gesto de la llamarada;
+         la de la gota va centrada y de uno, cayendo recta.
+
+         Se probo antes dejarle a la llama dos huecos en la base, y a este
+         tamaño los dos huecos se leian como dos ojos: parecia una cara. -->
+    <g id="llama">
+      <rect x="4" y="0" width="2" height="1"/>
+      <rect x="3" y="1" width="2" height="1"/>
+      <rect x="2" y="2" width="3" height="1"/>
+      <rect x="1" y="3" width="5" height="1"/>
+      <rect x="0" y="4" width="7" height="1"/>
+      <rect x="0" y="5" width="7" height="1"/>
+      <rect x="1" y="6" width="5" height="1"/>
+    </g>
+    <g id="gota">
+      <rect x="3" y="0" width="1" height="1"/>
+      <rect x="3" y="1" width="1" height="1"/>
+      <rect x="2" y="2" width="3" height="1"/>
+      <rect x="1" y="3" width="5" height="1"/>
+      <rect x="0" y="4" width="7" height="1"/>
+      <rect x="0" y="5" width="7" height="1"/>
+      <rect x="1" y="6" width="5" height="1"/>
+    </g></defs>
 </svg>
 
 <!-- ---------- entrar ---------- -->
@@ -2844,6 +2928,7 @@ function guardaSesion(d){
   if(d && typeof d.retan === "number") SESION.retan = d.retan;
   if(d && typeof d.duelo === "boolean") SESION.duelo = d.duelo;
   if(d && typeof d.regalo === "number") SESION.regalo = d.regalo;
+  if(d && typeof d.duelosobre === "number") SESION.duelosobre = d.duelosobre;
   if(d && d.yo) SESION.yo = d.yo;
   if(d && typeof d.total === "number") SESION.total = d.total;
   if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
@@ -2905,14 +2990,21 @@ function pintaSobre(){
   // Rosa mientras le queden sobres de regalo por abrir. El servidor manda:
   // aqui solo se mira si queda alguno.
   var esRegalo = (SESION.regalo || 0) > 0;
+  // Y naranja los que dan los duelos, cuando no quede ninguno de regalo. El
+  // orden es el mismo que usa el servidor para gastarlos, asi que el color
+  // siempre es el del sobre que se va a abrir ahora.
+  var esDuelo = !esRegalo && (SESION.duelosobre || 0) > 0;
   sobre.classList.toggle("es-regalo", esRegalo);
+  sobre.classList.toggle("es-duelo", esDuelo);
   // Y que lo diga, no solo que se vea distinto: el color solo lo entiende
   // quien ya ha visto un sobre normal, y a muchos el primero que les llega
   // es el regalado. Va en la caja destacada, que es lo que primero se mira.
   // Lo que decia ahi ("Incluye 1 Carta") vale para todos los sobres y no se
   // pierde nada.
   var queEs = sobre.querySelector(".cuantas");
-  if(queEs) queEs.textContent = esRegalo ? "Sobre de regalo" : "Incluye 1 Carta";
+  if(queEs) queEs.textContent = esRegalo ? "Sobre de regalo"
+    : esDuelo ? "Sobre de DUELO"
+    : "Incluye 1 Carta";
 
   if(SESION.listos > 0){
     sobre.disabled = false;
@@ -4004,10 +4096,20 @@ var pideEsta = null;
     return p;
   }
 
+  var SIMBOLO = { PLANTA: "hoja", FUEGO: "llama", AGUA: "gota" };
+
+  // El dibujito del elemento. El id sale de SIMBOLO y nunca del texto que
+  // llega, asi que aqui no se cuela nada: son tres literales o ninguno.
+  function dibujoEl(e){
+    var id = SIMBOLO[e];
+    return id ? '<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><use href="#' + id + '"/></svg>' : "";
+  }
+
   function etiquetaEl(e){
     var b = document.createElement("b");
     b.className = "el-" + e;
-    b.textContent = e;
+    b.innerHTML = dibujoEl(e);
+    b.appendChild(document.createTextNode(e));
     return b;
   }
 
@@ -4034,6 +4136,10 @@ var pideEsta = null;
   // panel volvia solo a la sala en cuanto caia la ultima ronda y no llegabas a
   // ver si habias ganado. Se queda hasta que la persona le da a VOLVER.
   var viendo = null;
+  // La tabla de victorias. Se pide aparte de /duelos, que ese se pregunta
+  // cada dos segundos y esto no cambia casi nunca: solo al abrir el panel y
+  // al acabarse un duelo.
+  var tabla = null;
   // Para que el aviso de como quedo suene una sola vez y no en cada sondeo.
   var sonado = null;
 
@@ -4134,6 +4240,14 @@ var pideEsta = null;
 
   // Sin cartas no se puede jugar, asi que esos no salen en la lista: retarlos
   // solo daria un error despues de haber elegido.
+  async function traeTabla(){
+    try {
+      var r = await fetch("/api/cumple/duelo-tabla");
+      if(!r.ok) return;
+      tabla = await r.json();
+    } catch(e){}
+  }
+
   async function traeGente(){
     try {
       var r = await fetch("/api/cumple/gente");
@@ -4180,11 +4294,13 @@ var pideEsta = null;
       var t = document.createElement("p");
       t.className = "due-m-tit";
       t.style.gridColumn = col;
+      t.style.gridRow = "1";
       t.textContent = titulo;
       m.appendChild(t);
       var e = document.createElement("div");
       e.className = "due-m-el";
       e.style.gridColumn = col;
+      e.style.gridRow = "2";
       if(lista.length) lista.forEach(function(x){ e.appendChild(etiquetaEl(x)); });
       else {
         var g = document.createElement("b");
@@ -4195,6 +4311,9 @@ var pideEsta = null;
       m.appendChild(e);
       return e;
     }
+    // Las dos columnas a la misma fila a proposito. Sin decirlo, la rejilla
+    // va colocando por orden y el segundo lado caia dos filas mas abajo, asi
+    // que GANASTE y GANO no quedaban uno enfrente del otro.
     lado("GANASTE", mias, "1");
     var vs = document.createElement("p");
     vs.className = "due-m-vs";
@@ -4225,6 +4344,11 @@ var pideEsta = null;
       pi = pie(ult.mia);
       vd = ventana(ult.suya);
       pd = pie(ult.suya);
+      // La que pierde se apaga a gris. Con las dos a todo color habia que
+      // leerse el aviso de abajo para saber cual habia ganado; asi se ve de
+      // un vistazo, antes de leer nada.
+      if(ult.gane === true) vd.classList.add("due-pierde");
+      else if(ult.gane === false) vi.classList.add("due-pierde");
       aviso = ult.gane === null ? "EMPATE" : ult.gane ? "GANASTE LA RONDA" : "LA GANO " + d.rival;
       tono = ult.gane === null ? "es-nada" : ult.gane ? "es-bien" : "es-mal";
     } else {
@@ -4329,7 +4453,8 @@ var pideEsta = null;
     ["PLANTA", "AGUA", "FUEGO"].forEach(function(e, i){
       var s = document.createElement("span");
       s.className = "el-" + e;
-      s.textContent = e;
+      s.innerHTML = dibujoEl(e);
+      s.appendChild(document.createTextNode(e));
       d.appendChild(s);
       var g = document.createElement("span");
       g.textContent = ">";
@@ -4341,9 +4466,85 @@ var pideEsta = null;
     // la vuelta.
     var v = document.createElement("span");
     v.className = "el-PLANTA";
-    v.textContent = "PLANTA";
+    v.innerHTML = dibujoEl("PLANTA");
+    v.appendChild(document.createTextNode("PLANTA"));
     d.appendChild(v);
     return d;
+  }
+
+  // ---- la tabla de victorias ----
+
+  function pintaTabla(donde){
+    if(!tabla){
+      vacio(donde, "Cargando...");
+      return;
+    }
+    var filas = tabla.tabla || [];
+    if(!filas.length){
+      vacio(donde, "Todavia no ha ganado nadie. Se el primero.");
+    } else {
+      var lista = document.createElement("div");
+      lista.className = "tru-gente";
+      var puesto = 0, antes = null;
+      filas.forEach(function(t, i){
+        // Empatados comparten numero: dos con cinco victorias son los dos
+        // segundos, y el siguiente es el cuarto. Es lo que espera cualquiera
+        // que haya visto una clasificacion.
+        if(t.gana !== antes){ puesto = i + 1; antes = t.gana; }
+        var f = document.createElement("div");
+        f.className = "due-t" + (t.yo ? " es-yo" : "");
+        var p = document.createElement("span");
+        p.className = "due-t-p";
+        p.textContent = puesto + ".";
+        var n = document.createElement("span");
+        n.className = "due-t-n";
+        n.textContent = t.nombre;
+        var v = document.createElement("span");
+        v.className = "due-t-v";
+        v.textContent = t.gana + (t.gana === 1 ? " victoria" : " victorias");
+        f.appendChild(p); f.appendChild(n); f.appendChild(v);
+        lista.appendChild(f);
+      });
+      donde.appendChild(lista);
+    }
+
+    // Donde quedas tu, aunque no estes entre los diez. Es la mitad de lo que
+    // se pidio: una tabla en la que no te encuentras no dice nada.
+    var mias = tabla.mias || { gana: 0, puesto: null };
+    var yo = document.createElement("p");
+    yo.className = "due-t-yo";
+    yo.textContent = !mias.gana
+      ? "Tu todavia no has ganado ninguno."
+      : "Tu: " + mias.gana + (mias.gana === 1 ? " victoria" : " victorias") +
+        ", puesto " + mias.puesto + ".";
+    donde.appendChild(yo);
+
+    // Cuanto falta para el proximo sobre. El premio no se ve en ningun sitio
+    // si no se dice: el sobre aparece despues, en la pantalla de siempre.
+    // Si ya tiene alguno ganado sin abrir, eso primero. Decirle "tres
+    // victorias mas y ganas un sobre" justo cuando acaba de ganar uno es
+    // perderse el premio: el sobre esta esperando en la pantalla de siempre
+    // y desde aqui no se ve.
+    var sinAbrir = SESION.duelosobre || 0;
+    if(sinAbrir > 0){
+      var ya = document.createElement("p");
+      ya.className = "due-t-pr es-gano";
+      ya.textContent = sinAbrir === 1
+        ? "Tienes un sobre de duelo sin abrir."
+        : "Tienes " + sinAbrir + " sobres de duelo sin abrir.";
+      donde.appendChild(ya);
+    }
+
+    var cada = tabla.porSobre || 0;
+    if(cada > 0){
+      var faltan = cada - (mias.gana % cada);
+      var pr = document.createElement("p");
+      pr.className = "due-t-pr";
+      pr.textContent = faltan === cada && !mias.gana
+        ? "Cada " + cada + " victorias ganas un sobre."
+        : faltan + (faltan === 1 ? " victoria mas" : " victorias mas") + " y ganas otro sobre.";
+      donde.appendChild(pr);
+    }
   }
 
   // ---- como quedo ----
@@ -4380,6 +4581,8 @@ var pideEsta = null;
       c.className = "due-centro";
       var vi = ventana(u.mia); vi.classList.add("due-v-izq");
       var vd = ventana(u.suya); vd.classList.add("due-v-der");
+      if(u.gane === true) vd.classList.add("due-pierde");
+      else if(u.gane === false) vi.classList.add("due-pierde");
       c.appendChild(vi);
       c.appendChild(flecha());
       c.appendChild(vd);
@@ -4470,14 +4673,32 @@ var pideEsta = null;
       n.className = "tru-gn";
       n.textContent = g.nombre;
       b.appendChild(n);
+      // Cuantas llevan hoy con esta persona. El numero solo sale si ya han
+      // jugado alguna: ponerle "0 de 3" a cuarenta nombres que no has tocado
+      // es ruido, y lo que el tope tiene que hacer es avisar, no gritar.
+      var jugadas = (mios.hoy && mios.hoy[g.id]) || 0;
+      var tope = mios.tope || 0;
+      var lleno = tope > 0 && jugadas >= tope;
+      if(jugadas){
+        var cu = document.createElement("span");
+        cu.className = "due-hoy" + (lleno ? " es-lleno" : "");
+        cu.textContent = jugadas + " de " + tope + " hoy";
+        b.appendChild(cu);
+      }
       var cc = document.createElement("span");
       cc.className = "tru-gc";
-      cc.textContent = "RETAR";
+      cc.textContent = lleno ? "MAÑANA" : "RETAR";
       b.appendChild(cc);
-      b.addEventListener("click", function(){
-        blip("sel");
-        reta(g.id);
-      });
+      // Al tope no se puede retar. El servidor lo para igual, pero enterarte al
+      // tocar es peor que verlo: el boton tiene que decir que no antes.
+      if(lleno){
+        b.disabled = true;
+      } else {
+        b.addEventListener("click", function(){
+          blip("sel");
+          reta(g.id);
+        });
+      }
       gente.appendChild(b);
     });
     if(!hay){
@@ -4493,8 +4714,15 @@ var pideEsta = null;
       nueva.appendChild(gente);
     }
 
+    // La tabla de victorias. Cerrada de entrada: es para mirarla cuando te
+    // apetece, no algo que haya que apartar para llegar a lo de jugar.
+    var vic = sec("VICTORIAS", 0, false);
+    pintaTabla(vic);
+
     var cerrados = mios.historial || [];
-    var hist = sec("HISTORIAL", cerrados.length, false);
+    // Sin la cuenta al lado: son siempre los ultimos diez como mucho, asi que
+    // el numero no decia cuantos has jugado, decia diez.
+    var hist = sec("HISTORIAL", 0, false);
     if(!cerrados.length) vacio(hist, "Todavia no has jugado ninguno.");
     cerrados.forEach(function(t){
       var f = document.createElement("div");
@@ -4562,6 +4790,10 @@ var pideEsta = null;
       var cerrado = null;
       (mios.historial || []).forEach(function(h){ if(h.id === viendo) cerrado = h; });
       if(cerrado){
+        // Acaba de cerrarse uno: la tabla ya no vale, que puede haber cambiado
+        // justo ahora. Se pide de nuevo sin esperar, que el cartel no depende
+        // de ella.
+        if(sonado !== cerrado.id) traeTabla();
         final(cerrado);
         return;
       }
@@ -4584,6 +4816,7 @@ var pideEsta = null;
     vacio(cuerpo, "Cargando...");
     ultima = "";
     await traeGente();
+    await traeTabla();
     await refresca(true);
     arranca();
   });
