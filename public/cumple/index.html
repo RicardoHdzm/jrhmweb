@@ -5170,7 +5170,9 @@ var musicaBatalla;
     // El tema no se toca y sigue donde iba: reiniciarlo en cada batalla se
     // nota mucho cuando se juegan varias seguidas.
     batalla.currentTime = 0;
-    if(sonando) entra.play().catch(function(){});
+    // Dormida no, que entonces una batalla que empiece con la aplicacion en
+    // segundo plano la pondria a sonar sola. Al volver ya arranca la que toque.
+    if(sonando && !dormida) entra.play().catch(function(){});
   };
 
   boton.addEventListener("click", function(){
@@ -5178,8 +5180,48 @@ var musicaBatalla;
     if(sonando){ toca().pause(); sonando = false; pinta(); }
     else arrancarMusica();
   });
+  // Al esconder o cerrar la aplicacion la musica se calla. Hay que decirlo a
+  // mano: en modo aplicacion el navegador deja la pagina viva en segundo plano,
+  // con su aviso de reproduccion, y el tema seguia sonando con la aplicacion ya
+  // cerrada. Al volver sigue donde iba, si estaba puesta.
+  //
+  // Dormirla no es callarla: nadie toco SILENCIAR, asi que el boton no cambia y
+  // la pista no se mueve. Por eso lleva bandera propia, y por eso el oyente de
+  // pause de aqui abajo la mira antes de nada.
+  var dormida = false;
+  function duerme(){
+    if(!sonando || dormida) return;
+    dormida = true;
+    toca().pause();
+    // Y de paso la salida de los blips: no suena sola, pero mientras siga
+    // despierta el aparato cuenta la pagina como algo que esta sonando.
+    // blip() la reanima sola al primer toque, asi que no hay que devolverla.
+    if(AC && AC.state === "running") AC.suspend();
+  }
+  function despierta(){
+    if(!dormida) return;
+    dormida = false;
+    // Si el navegador no deja reanudar sin un toque, mejor que el boton diga la
+    // verdad a que ponga SILENCIAR encima de un silencio.
+    if(sonando) toca().play().catch(function(){ sonando = false; pinta(); });
+  }
+
+  // Dos puertas: visibilitychange para el segundo plano, y pagehide para el
+  // cierre, que en movil no siempre pasa por la primera.
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden) duerme(); else despierta();
+  });
+  window.addEventListener("pagehide", duerme);
+  // Y la vuelta por la otra puerta: si el navegador tenia la pagina guardada y
+  // la devuelve entera al dar atras, puede que no pase por visibilitychange.
+  window.addEventListener("pageshow", despierta);
+  // Y el congelado, cuando el sistema aparca la pagina para ahorrar bateria.
+  document.addEventListener("freeze", duerme);
+  document.addEventListener("resume", despierta);
+
   function alPausar(a){
     return function(){
+      if(dormida) return;
       if(sonando && !a.ended && a === toca()){ sonando = false; pinta(); }
     };
   }

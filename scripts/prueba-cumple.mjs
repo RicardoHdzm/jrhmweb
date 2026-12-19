@@ -2822,8 +2822,34 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   // Lo que mas importa: entrar en una batalla NO enciende la musica. Si la
   // tenias callada sigue callada, que si no el telefono se pondria a sonar
   // solo en mitad de la fiesta.
-  vale(/if\(sonando\) entra\.play\(\)/.test(pagina),
-    "y entrar en batalla no enciende la musica si la tenias callada");
+  vale(/if\(sonando && !dormida\) entra\.play\(\)/.test(pagina),
+    "y entrar en batalla no enciende la musica si la tenias callada ni si esta dormida");
+
+  // ---- la musica se calla con la aplicacion ----
+  //
+  // En modo aplicacion el navegador deja la pagina viva en segundo plano, con
+  // su aviso de reproduccion, asi que el tema seguia sonando con la aplicacion
+  // ya cerrada. Esto solo se puede comprobar leyendo la pagina: las dos puertas
+  // las abre el navegador, no el servidor.
+  vale(/document\.addEventListener\("visibilitychange", function\(\)\{\s*if\(document\.hidden\) duerme\(\); else despierta\(\);/.test(pagina),
+    "al irse a segundo plano la musica se duerme, y al volver sigue donde iba");
+  vale(pagina.includes('window.addEventListener("pagehide", duerme);'),
+    "y al cerrar tambien, que en movil el cierre no siempre pasa por lo otro");
+  vale(pagina.includes('window.addEventListener("pageshow", despierta);') &&
+    pagina.includes('document.addEventListener("freeze", duerme);') &&
+    pagina.includes('document.addEventListener("resume", despierta);'),
+    "el congelado del sistema la calla, y la vuelta por cualquiera de las dos la devuelve");
+  // Lo que no puede pasar: que dormirla se confunda con callarla. Si se
+  // confundieran, al volver de segundo plano el boton diria MUSICA sobre una
+  // cancion que sigue puesta, o al reves.
+  vale(/function duerme\(\)\{\s*if\(!sonando \|\| dormida\) return;\s*dormida = true;\s*toca\(\)\.pause\(\);/.test(pagina),
+    "dormirla no mueve el boton ni la pista: solo para la que suene");
+  vale(pagina.includes("if(AC && AC.state === \"running\") AC.suspend();"),
+    "y suelta tambien la salida de los blips, para no dejar al aparato sonando");
+  vale(/return function\(\)\{\s*if\(dormida\) return;/.test(pagina),
+    "el oyente de pause mira la bandera antes de dar la musica por callada");
+  vale(/if\(sonando\) toca\(\)\.play\(\)\.catch\(function\(\)\{ sonando = false; pinta\(\); \}\);/.test(pagina),
+    "y si al volver el navegador no deja reanudar, el boton lo dice en vez de mentir");
   // El boton calla la que suene, sea cual sea.
   vale(pagina.includes("function toca(){ return enBatalla ? batalla : audio; }") &&
     pagina.includes("if(sonando){ toca().pause(); sonando = false; pinta(); }"),
