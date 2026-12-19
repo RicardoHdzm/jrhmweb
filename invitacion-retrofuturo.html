@@ -1,0 +1,632 @@
+<title>Invitación Retrofuturo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DotGothic16&family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&family=Yellowtail&display=swap">
+
+<style>
+/* Layout: barra fina arriba para cambiar de propuesta; cada propuesta es una página
+   completa de scroll con su propio mundo visual cerrado (sin tema claro/oscuro).
+   A = póster de ciencia ficción, un solo acento coral sobre negro verdoso.
+   B = Y2K holográfico, degradado cromado sobre índigo con confeti Memphis. */
+:root{
+  /* A — Fiesta Espacial */
+  --a-bg:#040907; --a-bg2:#0a1611; --a-ink:#e6fff3; --a-dim:#5e8d7c;
+  --a-hot:#ff8d7a; --a-hot2:#ff4f72;
+  /* B — Holo Y2K */
+  --b-bg:#0d0a22; --b-bg2:#15113a; --b-ink:#f4f1ff; --b-dim:#8e86c4;
+  --b-cy:#54e8d2; --b-vi:#8b5cf6; --b-pk:#ff5ec4; --b-yl:#ffe9a3;
+  --b-line:#2e2760;
+  --holo:linear-gradient(100deg,#54e8d2,#8ab4ff 26%,#c08bff 50%,#ff5ec4 74%,#ffe9a3);
+  --gut: max(18px, env(safe-area-inset-left, 0px));
+  --gut-r: max(18px, env(safe-area-inset-right, 0px));
+  --f-dot:"DotGothic16","Courier New",monospace;
+  --f-pix:"Press Start 2P","Courier New",monospace;
+  --f-blk:"Archivo Black",Impact,sans-serif;
+  --f-scr:"Yellowtail","Brush Script MT",cursive;
+  --f-gro:"Space Grotesk","Helvetica Neue",Arial,sans-serif;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#07060f;color:#fff;overflow-x:hidden;font-family:var(--f-gro)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:70;background:#07060f}
+h1,h2,h3{margin:0;text-wrap:balance}
+p{margin:0}
+img{max-width:100%}
+
+/* ---------- barra de propuestas ---------- */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:60;background:rgba(7,6,15,.92);
+  backdrop-filter:blur(8px);border-bottom:1px solid #24213f}
+.bar-in{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:9px;
+  padding-left:var(--gut);padding-right:var(--gut-r)}
+.bar-lab{font-family:var(--f-pix);font-size:.5rem;letter-spacing:.14em;color:#6f6a9c;margin-right:2px}
+.pill{font-family:var(--f-gro);font-weight:700;font-size:.8rem;letter-spacing:.01em;cursor:pointer;
+  background:transparent;color:#9b95cf;border:1px solid #332f5c;border-radius:999px;padding:7px 14px}
+.pill[aria-pressed="true"]{color:#07060f;background:#e9e5ff;border-color:#e9e5ff}
+.pill:focus-visible{outline:2px solid #ff5ec4;outline-offset:3px}
+
+/* ---------- control de sonido flotante ---------- */
+.snd{position:fixed;z-index:55;display:flex;gap:10px;align-items:center;
+  right:calc(16px + env(safe-area-inset-right,0px));
+  bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.snd-txt{font-family:var(--f-pix);font-size:.46rem;letter-spacing:.1em;opacity:.8}
+.snd-btn{width:54px;height:54px;border-radius:50%;cursor:pointer;display:grid;place-items:center;
+  font-size:1.15rem;background:rgba(10,14,12,.72);backdrop-filter:blur(6px)}
+.snd-btn:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.wave{display:inline-flex;gap:2px;align-items:flex-end;height:14px}
+.wave i{width:3px;height:3px;background:currentColor;display:block}
+.playing .wave i{animation:wv .42s steps(2,end) infinite alternate}
+.wave i:nth-child(2){animation-delay:.12s}.wave i:nth-child(3){animation-delay:.24s}
+@keyframes wv{to{height:14px}}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001s!important;animation-iteration-count:1!important;transition:none!important}
+}
+
+/* =================================================================
+   A — FIESTA ESPACIAL
+   ================================================================= */
+.a{background:var(--a-bg);color:var(--a-ink);position:relative;overflow:hidden}
+.a-stars{position:absolute;inset:0;pointer-events:none;
+  background-image:
+    radial-gradient(1.3px 1.3px at 24px 36px,#dffff0 50%,transparent 51%),
+    radial-gradient(1px 1px at 128px 92px,#9fd9c6 50%,transparent 51%),
+    radial-gradient(1.6px 1.6px at 70px 150px,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 180px 20px,#bfe9d8 50%,transparent 51%);
+  background-size:210px 210px;opacity:.75;animation:tw 5s ease-in-out infinite alternate}
+@keyframes tw{to{opacity:.35}}
+.a-crt{position:absolute;inset:0;pointer-events:none;z-index:4;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
+.a-vig{position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:radial-gradient(ellipse at 50% 42%,transparent 40%,rgba(0,0,0,.72) 100%)}
+.a-in{position:relative;z-index:5;max-width:960px;margin:0 auto;
+  padding-left:var(--gut);padding-right:var(--gut-r)}
+
+.a-hero{position:relative;padding-block:30px 0;text-align:center}
+.a-eyebrow{font-family:var(--f-pix);font-size:clamp(.44rem,2.1vw,.66rem);letter-spacing:.18em;
+  color:var(--a-ink);opacity:.9}
+.a-eyebrow b{color:var(--a-hot)}
+.led{font-family:var(--f-dot);line-height:.92;letter-spacing:.01em;
+  color:transparent;-webkit-background-clip:text;background-clip:text;
+  background-image:radial-gradient(circle,var(--a-hot) 38%,transparent 41%);
+  background-size:4px 4px;
+  filter:drop-shadow(0 0 5px rgba(255,141,122,.85)) drop-shadow(0 0 20px rgba(255,79,114,.45))}
+.a-title{font-size:clamp(3rem,16vw,8.4rem);margin-top:10px}
+.a-title span{display:block}
+.a-sub{font-family:var(--f-dot);font-size:clamp(1rem,3.6vw,1.5rem);color:var(--a-ink);
+  letter-spacing:.04em;margin-top:12px;text-shadow:0 0 14px rgba(230,255,243,.25)}
+
+/* planeta de medio tono */
+.a-planet{position:relative;width:min(78vw,420px);aspect-ratio:1;margin:18px auto -40px}
+.a-planet .dots{position:absolute;inset:0;border-radius:50%;
+  background-image:radial-gradient(circle,var(--a-hot) 1.15px,transparent 1.45px);
+  background-size:7px 7px;
+  -webkit-mask-image:radial-gradient(circle at 36% 30%,#000 0 34%,rgba(0,0,0,.6) 60%,rgba(0,0,0,.14) 84%,transparent 100%);
+  mask-image:radial-gradient(circle at 36% 30%,#000 0 34%,rgba(0,0,0,.6) 60%,rgba(0,0,0,.14) 84%,transparent 100%);
+  animation:drift 26s linear infinite}
+@keyframes drift{to{background-position:210px 0}}
+.a-planet .ring{position:absolute;left:-16%;right:-16%;top:46%;height:30%;
+  border:2px solid var(--a-hot);border-radius:50%;transform:rotate(-13deg);opacity:.7;
+  box-shadow:0 0 16px rgba(255,141,122,.45),inset 0 0 16px rgba(255,141,122,.2)}
+.a-planet .glow{position:absolute;inset:14%;border-radius:50%;
+  background:radial-gradient(circle at 36% 30%,rgba(255,141,122,.22),transparent 62%);filter:blur(10px)}
+
+/* reseñas falsas */
+.a-quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px 20px;
+  margin-top:26px;position:relative;z-index:6}
+.a-q{font-family:var(--f-dot);font-size:1.02rem;line-height:1.35;color:var(--a-hot);text-align:center}
+.a-q .st{letter-spacing:.14em;display:block;font-size:1.2rem;text-shadow:0 0 10px rgba(255,141,122,.7)}
+.a-q .who{display:block;color:var(--a-dim);font-size:.92rem;letter-spacing:.08em;margin-top:3px}
+
+/* horizonte */
+.a-horizon{position:relative;height:210px;overflow:hidden}
+.a-horizon::before{content:"";position:absolute;left:-30%;right:-30%;top:0;height:300px;
+  background-image:
+    repeating-linear-gradient(90deg,transparent 0 54px,rgba(255,141,122,.5) 54px 56px),
+    repeating-linear-gradient(0deg,transparent 0 46px,rgba(255,141,122,.5) 46px 48px);
+  transform:perspective(190px) rotateX(70deg);transform-origin:50% 0;
+  animation:grid 2.6s linear infinite}
+@keyframes grid{to{background-position:0 48px,0 48px}}
+.a-horizon::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--a-hot);
+  box-shadow:0 0 10px var(--a-hot),0 0 34px var(--a-hot2)}
+.a-band{position:relative;z-index:6;overflow:hidden;margin-top:26px;
+  border-block:1px solid rgba(255,141,122,.35);background:rgba(4,9,7,.75);padding-block:8px}
+.a-band span{display:inline-block;white-space:nowrap;padding-left:100%;
+  font-family:var(--f-pix);font-size:.52rem;letter-spacing:.14em;color:var(--a-hot);
+  animation:tick 20s linear infinite}
+@keyframes tick{to{transform:translateX(-100%)}}
+
+/* consola de datos */
+.a-console{border:1px solid rgba(255,141,122,.4);background:rgba(10,22,17,.8);
+  margin-top:-18px;position:relative;z-index:6;
+  box-shadow:0 0 0 1px rgba(255,141,122,.12),0 18px 60px rgba(0,0,0,.6)}
+.a-console-bar{display:flex;align-items:center;gap:8px;padding:9px 12px;
+  border-bottom:1px solid rgba(255,141,122,.3);background:rgba(255,141,122,.08);
+  font-family:var(--f-pix);font-size:.48rem;letter-spacing:.14em;color:var(--a-hot)}
+.a-console-bar i{width:7px;height:7px;background:var(--a-hot);display:block;border-radius:50%;
+  box-shadow:0 0 8px var(--a-hot)}
+.a-rows{display:grid;gap:1px;background:rgba(255,141,122,.18)}
+.a-row{display:grid;grid-template-columns:minmax(96px,30%) 1fr;gap:12px;
+  background:rgba(4,9,7,.92);padding:13px 14px;align-items:baseline}
+.a-row dt{font-family:var(--f-pix);font-size:.5rem;letter-spacing:.11em;color:var(--a-dim)}
+.a-row dd{margin:0;font-family:var(--f-dot);font-size:1.22rem;color:var(--a-ink);min-width:0;
+  word-break:break-word}
+.a-row dd b{color:var(--a-hot)}
+
+/* cuenta regresiva */
+.a-count{margin-top:26px;text-align:center}
+.a-count h3{font-family:var(--f-pix);font-size:.52rem;letter-spacing:.2em;color:var(--a-dim)}
+.a-clock{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.a-cell{min-width:74px;border:1px solid rgba(255,141,122,.35);padding:10px 8px;background:rgba(10,22,17,.6)}
+.a-cell b{display:block;font-family:var(--f-dot);font-size:2rem;line-height:1;color:var(--a-hot);
+  font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,141,122,.7)}
+.a-cell span{display:block;font-family:var(--f-pix);font-size:.42rem;letter-spacing:.14em;
+  color:var(--a-dim);margin-top:7px}
+
+.a-cta{display:block;width:100%;max-width:460px;margin:26px auto 0;cursor:pointer;
+  font-family:var(--f-pix);font-size:.68rem;letter-spacing:.1em;padding:20px 16px;
+  color:#120403;background:var(--a-hot);border:0;
+  box-shadow:0 0 22px rgba(255,141,122,.5),0 0 60px rgba(255,79,114,.3)}
+.a-cta:hover{background:#ffa493}
+.a-cta:disabled{opacity:.75;cursor:default}
+.a-cta:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.a-foot{text-align:center;font-family:var(--f-pix);font-size:.44rem;letter-spacing:.14em;
+  color:var(--a-dim);line-height:2.2;padding-block:30px 108px}
+
+.a .snd-btn{border:1px solid rgba(255,141,122,.55);color:var(--a-hot)}
+.a .snd-txt{color:var(--a-hot);font-family:var(--f-pix)}
+
+/* =================================================================
+   B — HOLO Y2K
+   ================================================================= */
+.b{background:var(--b-bg);color:var(--b-ink);position:relative;overflow:hidden}
+.b-glow{position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(60% 40% at 15% 8%,rgba(84,232,210,.14),transparent 70%),
+    radial-gradient(55% 45% at 88% 22%,rgba(255,94,196,.16),transparent 70%),
+    radial-gradient(70% 50% at 50% 100%,rgba(139,92,246,.18),transparent 70%)}
+.b-in{position:relative;z-index:3;max-width:960px;margin:0 auto;
+  padding-left:var(--gut);padding-right:var(--gut-r);padding-block:22px 120px}
+.deco{position:absolute;pointer-events:none;z-index:1;opacity:.85;animation:float 7s ease-in-out infinite alternate}
+@keyframes float{to{transform:translateY(-14px) rotate(6deg)}}
+.deco.d2{animation-duration:9s;animation-delay:-2s}
+.deco.d3{animation-duration:11s;animation-delay:-5s}
+.dotgrid{position:absolute;pointer-events:none;z-index:1;
+  background-image:radial-gradient(circle,var(--b-vi) 1.5px,transparent 1.8px);background-size:10px 10px;opacity:.6}
+
+.b-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:relative;z-index:3}
+.b-logo{font-family:var(--f-blk);font-style:italic;font-size:1.3rem;letter-spacing:-.03em;
+  background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;
+  color:transparent;animation:holo 7s linear infinite}
+@keyframes holo{to{background-position:200% 0}}
+.b-nav{margin-left:auto;display:flex;gap:14px;font-size:.84rem;color:var(--b-dim)}
+.b-nav a{color:var(--b-cy);text-decoration:none;border-bottom:1px dashed rgba(84,232,210,.5)}
+.b-nav a:hover{color:var(--b-pk);border-color:var(--b-pk)}
+
+.winb{border:2px solid var(--b-line);background:rgba(255,255,255,.035);position:relative;z-index:3}
+.winb-bar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--holo);
+  background-size:200% 100%;animation:holo 9s linear infinite}
+.winb-bar i{width:9px;height:9px;background:#0d0a22;display:block}
+.winb-bar span{margin-left:6px;font-family:var(--f-gro);font-weight:700;font-size:.72rem;
+  color:#17123b;letter-spacing:.02em}
+.winb-body{padding:clamp(18px,4vw,34px)}
+
+.b-hero{margin-top:18px;text-align:center}
+.b-kicker{font-family:var(--f-gro);font-weight:700;font-size:.68rem;letter-spacing:.3em;
+  color:var(--b-cy);text-transform:uppercase}
+.holo{font-family:var(--f-blk);font-style:italic;line-height:.95;letter-spacing:-.02em;
+  background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;
+  color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.18);animation:holo 7s linear infinite;
+  filter:drop-shadow(3px 4px 0 rgba(139,92,246,.55))}
+.b-name{font-size:clamp(2.4rem,13vw,6.4rem);margin:10px 0 2px}
+.b-script{font-family:var(--f-scr);font-size:clamp(1.5rem,6.4vw,2.9rem);color:var(--b-yl);
+  line-height:1.15;margin-top:6px}
+.b-arrow{display:block;margin:22px auto 0;width:2px;height:54px;
+  background:repeating-linear-gradient(#54e8d2 0 8px,transparent 8px 15px);position:relative}
+.b-arrow::after{content:"";position:absolute;left:50%;bottom:-2px;translate:-50% 0;
+  border:7px solid transparent;border-top-color:var(--b-pk)}
+
+.b-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:26px}
+.b-card .winb-body{padding:16px}
+.b-card dt{font-family:var(--f-gro);font-weight:700;font-size:.6rem;letter-spacing:.22em;
+  color:var(--b-pk);text-transform:uppercase}
+.b-card dd{margin:8px 0 0;font-size:1.22rem;font-weight:500;line-height:1.35;color:var(--b-ink);
+  word-break:break-word}
+
+.b-split{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;align-items:stretch}
+.b-split>*{flex:1 1 280px;min-width:0}
+.b-tape{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.b-tape svg{flex:0 0 auto;width:150px;height:auto;max-width:100%}
+.b-list{font-size:.95rem;line-height:2;color:var(--b-dim);min-width:0}
+.b-list b{color:var(--b-cy);font-weight:700}
+.b-eq{display:flex;align-items:flex-end;gap:3px;height:28px;margin-top:10px}
+.b-eq i{flex:1;background:var(--holo);background-size:100% 100%;height:16%}
+.playing .b-eq i{animation:eq .5s ease-in-out infinite alternate}
+.b-eq i:nth-child(2n){animation-delay:.11s}.b-eq i:nth-child(3n){animation-delay:.23s}
+@keyframes eq{to{height:100%}}
+
+.b-btn{font-family:var(--f-gro);font-weight:700;font-size:.92rem;letter-spacing:.04em;cursor:pointer;
+  padding:15px 20px;color:#17123b;border:0;background:var(--holo);background-size:200% 100%;
+  box-shadow:5px 5px 0 var(--b-vi);animation:holo 7s linear infinite}
+.b-btn:active{translate:3px 3px;box-shadow:2px 2px 0 var(--b-vi)}
+.b-btn:disabled{opacity:.8;cursor:default}
+.b-btn:focus-visible{outline:2px solid var(--b-cy);outline-offset:4px}
+.b-btn.full{width:100%;margin-top:14px}
+.b-form{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.b-form input{flex:1 1 150px;min-width:0;background:rgba(13,10,34,.8);border:2px solid var(--b-line);
+  color:var(--b-ink);font-family:var(--f-gro);font-size:.95rem;padding:13px}
+.b-form input::placeholder{color:#6f67a8}
+.b-form input:focus{outline:none;border-color:var(--b-cy)}
+.b-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding:0;list-style:none}
+.b-chips li{font-size:.86rem;padding:7px 13px;border-radius:999px;border:1px solid var(--b-line);
+  background:rgba(139,92,246,.14);color:var(--b-ink)}
+.b-chips li.me{background:var(--holo);color:#17123b;font-weight:700;border-color:transparent}
+.b-foot{text-align:center;margin-top:34px;font-size:.74rem;letter-spacing:.18em;color:#6f67a8;
+  text-transform:uppercase;line-height:2}
+
+.b .snd-btn{border:2px solid var(--b-cy);color:var(--b-cy);background:rgba(13,10,34,.8)}
+.b .snd-txt{color:var(--b-cy)}
+</style>
+
+<div class="bar">
+  <div class="bar-in">
+    <span class="bar-lab">PROPUESTA</span>
+    <button class="pill" data-ch="a" aria-pressed="true">A · Fiesta espacial</button>
+    <button class="pill" data-ch="b" aria-pressed="false">B · Holo Y2K</button>
+  </div>
+</div>
+
+<!-- ================= PROPUESTA A ================= -->
+<section class="a" id="cha">
+  <div class="a-stars"></div>
+  <div class="a-vig"></div>
+  <div class="a-crt"></div>
+
+  <div class="a-in">
+    <div class="a-hero">
+      <p class="a-eyebrow">PRODUCCIONES <b data-f="nombre"></b> PRESENTA</p>
+      <h1 class="led a-title"><span>FIESTA</span><span>ESPACIAL</span></h1>
+      <p class="a-sub"><span data-f="nombre"></span> cumple <span data-f="edad"></span> · <span data-f="fecha"></span></p>
+
+      <div class="a-planet">
+        <div class="glow"></div>
+        <div class="dots"></div>
+        <div class="ring"></div>
+      </div>
+
+      <div class="a-quotes">
+        <p class="a-q"><span class="st">★★★★★</span>«la mejor fiesta del sistema solar»<span class="who">— mamá</span></p>
+        <p class="a-q"><span class="st">★★★★★</span>«volvería a ir sin dudarlo»<span class="who">— el vecino del 3.º B</span></p>
+        <p class="a-q"><span class="st">★★★★☆</span>«le faltó más picada»<span class="who">— la tía Marta</span></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="a-band"><span>★ <span data-f="fecha"></span> ★ <span data-f="hora"></span> ★ <span data-f="lugar"></span> ★ CONFIRMÁ ANTES DEL <span data-f="limite"></span> ★ TRAÉ <span data-f="codigo"></span> ★</span></div>
+  <div class="a-horizon"></div>
+
+  <div class="a-in">
+    <div class="a-console">
+      <div class="a-console-bar"><i></i> COORDENADAS DEL EVENTO</div>
+      <dl class="a-rows">
+        <div class="a-row"><dt>FECHA</dt><dd data-f="fecha"></dd></div>
+        <div class="a-row"><dt>DESPEGUE</dt><dd data-f="hora"></dd></div>
+        <div class="a-row"><dt>BASE</dt><dd><b data-f="lugar"></b></dd></div>
+        <div class="a-row"><dt>COORD.</dt><dd data-f="direccion"></dd></div>
+        <div class="a-row"><dt>EQUIPO</dt><dd data-f="codigo"></dd></div>
+        <div class="a-row"><dt>CONTACTO</dt><dd data-f="rsvp"></dd></div>
+      </dl>
+    </div>
+
+    <div class="a-count">
+      <h3>DESPEGUE EN</h3>
+      <div class="a-clock" id="clockA">
+        <div class="a-cell"><b data-cd="d">--</b><span>DÍAS</span></div>
+        <div class="a-cell"><b data-cd="h">--</b><span>HORAS</span></div>
+        <div class="a-cell"><b data-cd="m">--</b><span>MIN</span></div>
+      </div>
+    </div>
+
+    <button class="a-cta" data-rsvp type="button">CONFIRMAR TRIPULACIÓN ▸</button>
+    <p class="a-foot">TRANSMITIDO DESDE <span data-f="lugar"></span><br>NO SE ACEPTAN EXCUSAS TERRESTRES</p>
+  </div>
+
+  <div class="snd">
+    <span class="snd-txt" data-sndtxt>MÚSICA</span>
+    <button class="snd-btn" data-mus type="button" aria-pressed="false" aria-label="Activar o silenciar la música">
+      <span class="wave"><i></i><i></i><i></i></span>
+    </button>
+  </div>
+</section>
+
+<!-- ================= PROPUESTA B ================= -->
+<section class="b" id="chb" hidden>
+  <div class="b-glow"></div>
+
+  <svg class="deco" style="top:90px;left:-10px;width:120px" viewBox="0 0 120 40" aria-hidden="true">
+    <path d="M2 24 q14-22 28 0 t28 0 t28 0 t28 0" fill="none" stroke="#ff5ec4" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+  <svg class="deco d2" style="top:230px;right:6px;width:92px" viewBox="0 0 100 90" aria-hidden="true">
+    <polygon points="50,6 94,84 6,84" fill="none" stroke="#54e8d2" stroke-width="4"/>
+  </svg>
+  <svg class="deco d3" style="top:620px;left:4px;width:74px" viewBox="0 0 100 90" aria-hidden="true">
+    <polygon points="50,6 94,84 6,84" fill="none" stroke="#8b5cf6" stroke-width="4"/>
+  </svg>
+  <span class="dotgrid" style="top:150px;right:40px;width:88px;height:66px"></span>
+  <span class="dotgrid" style="top:520px;right:12px;width:70px;height:88px"></span>
+  <span class="dotgrid" style="top:330px;left:10px;width:60px;height:60px"></span>
+
+  <div class="b-in">
+    <header class="b-head">
+      <span class="b-logo">◎ <span data-f="nombre"></span></span>
+      <nav class="b-nav"><a href="#datos">datos</a><a href="#mixtape">mixtape</a><a href="#confirmar">confirmar</a></nav>
+    </header>
+
+    <div class="winb b-hero">
+      <div class="winb-bar"><i></i><i></i><i></i><span>invitacion.exe</span></div>
+      <div class="winb-body">
+        <p class="b-kicker">estás invitad@ a</p>
+        <h1 class="holo b-name" data-f="nombre"></h1>
+        <p class="b-script">cumple <span data-f="edad"></span> años</p>
+        <span class="b-arrow" aria-hidden="true"></span>
+      </div>
+    </div>
+
+    <div class="b-cards" id="datos">
+      <div class="winb b-card"><div class="winb-bar"><i></i><i></i><i></i></div>
+        <dl class="winb-body"><dt>Fecha</dt><dd data-f="fecha"></dd></dl></div>
+      <div class="winb b-card"><div class="winb-bar"><i></i><i></i><i></i></div>
+        <dl class="winb-body"><dt>Hora</dt><dd data-f="hora"></dd></dl></div>
+      <div class="winb b-card"><div class="winb-bar"><i></i><i></i><i></i></div>
+        <dl class="winb-body"><dt>Lugar</dt><dd><span data-f="lugar"></span><br><span style="color:var(--b-dim);font-size:.95rem" data-f="direccion"></span></dd></dl></div>
+      <div class="winb b-card"><div class="winb-bar"><i></i><i></i><i></i></div>
+        <dl class="winb-body"><dt>Código</dt><dd data-f="codigo"></dd></dl></div>
+    </div>
+
+    <div class="b-split">
+      <div class="winb" id="mixtape">
+        <div class="winb-bar"><i></i><i></i><i></i><span>mixtape — lado A</span></div>
+        <div class="winb-body b-tape">
+          <svg viewBox="0 0 200 130" aria-hidden="true">
+            <defs>
+              <pattern id="ht" width="6" height="6" patternUnits="userSpaceOnUse">
+                <circle cx="3" cy="3" r="1.7" fill="#8b5cf6"/>
+              </pattern>
+              <pattern id="ht2" width="5" height="5" patternUnits="userSpaceOnUse">
+                <circle cx="2.5" cy="2.5" r="1.4" fill="#54e8d2"/>
+              </pattern>
+            </defs>
+            <rect x="3" y="3" width="194" height="124" rx="8" fill="url(#ht)" stroke="#f4f1ff" stroke-width="3"/>
+            <rect x="22" y="20" width="156" height="48" rx="4" fill="#0d0a22" stroke="#ff5ec4" stroke-width="3"/>
+            <rect x="30" y="28" width="140" height="10" fill="url(#ht2)"/>
+            <rect x="30" y="46" width="94" height="8" fill="#2e2760"/>
+            <rect x="46" y="78" width="108" height="34" rx="4" fill="#0d0a22" stroke="#54e8d2" stroke-width="3"/>
+            <circle cx="72" cy="95" r="11" fill="none" stroke="#ffe9a3" stroke-width="3"/>
+            <circle cx="128" cy="95" r="11" fill="none" stroke="#ffe9a3" stroke-width="3"/>
+            <line x1="83" y1="95" x2="117" y2="95" stroke="#ffe9a3" stroke-width="3"/>
+          </svg>
+          <div class="b-list">
+            <b>01</b> Tres acordes y a correr<br>
+            <b>02</b> No me llames, vení<br>
+            <b>03</b> La torta era mía<br>
+            <div class="b-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="winb" id="confirmar">
+        <div class="winb-bar"><i></i><i></i><i></i><span>confirmar.exe</span></div>
+        <div class="winb-body">
+          <p class="b-kicker">lista de invitados</p>
+          <ul class="b-chips" data-chips></ul>
+          <form class="b-form" data-join>
+            <input id="b-nombre" name="nombre" placeholder="tu nombre" required maxlength="22">
+            <button class="b-btn" type="submit">Sumarme</button>
+          </form>
+          <button class="b-btn full" data-rsvp type="button">Avisar por <span data-f="rsvp"></span></button>
+        </div>
+      </div>
+    </div>
+
+    <p class="b-foot">nos vemos el <span data-f="fecha"></span><br>confirmá antes del <span data-f="limite"></span></p>
+  </div>
+
+  <div class="snd">
+    <span class="snd-txt" data-sndtxt>MÚSICA</span>
+    <button class="snd-btn" data-mus type="button" aria-pressed="false" aria-label="Activar o silenciar la música">
+      <span class="wave"><i></i><i></i><i></i></span>
+    </button>
+  </div>
+</section>
+
+<script>
+/* ===== datos de la fiesta — cambiá solo esto ===== */
+const DATOS = {
+  nombre:    "TU NOMBRE",
+  edad:      "30",
+  fecha:     "sábado 14 de marzo",
+  hora:      "22:00",
+  lugar:     "Casa de siempre",
+  direccion: "Calle Falsa 123",
+  codigo:    "algo para compartir",
+  rsvp:      "WhatsApp 555 0100",
+  limite:    "10 de marzo",
+  iso:       "2027-03-14T22:00:00"
+};
+document.querySelectorAll("[data-f]").forEach(el=>{ el.textContent = DATOS[el.dataset.f] ?? ""; });
+
+/* ===== cambio de propuesta ===== */
+const SECC = {a:"cha", b:"chb"};
+let canal = "a";
+function irA(k){
+  if(!SECC[k]) return;
+  canal = k;
+  for(const [n,id] of Object.entries(SECC)) document.getElementById(id).hidden = (n !== k);
+  document.querySelectorAll("[data-ch]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ch === k));
+  try{ location.hash = "propuesta-" + k; }catch(e){}
+  if(sonando){ parar(); arrancar(); } else { sincro(); }
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("[data-ch]").forEach(b=>b.addEventListener("click",()=>irA(b.dataset.ch)));
+const leerHash = ()=>{ const m = /^#propuesta-([ab])$/.exec(location.hash||""); if(m && m[1] !== canal) irA(m[1]); };
+leerHash();
+addEventListener("hashchange", leerHash);
+
+/* ===== riff punk sintetizado (sin archivos externos) ===== */
+let AC=null, MST=null, CURVA=null, RUIDO=null, sonando=false, reloj=null, compas=0, prox=0;
+const TEMPO = 176, RIFF = [110.00, 87.31, 130.81, 98.00];
+const VOCES = {
+  a: {osc:"sawtooth", dist:true, lvl:.15, chugs:8, drums:.85, lead:.085, corte:2600},
+  b: {osc:"square",   dist:true, lvl:.12, chugs:4, drums:.6,  lead:.115, corte:4200}
+};
+function curva(k){ const n=1024, c=new Float32Array(n);
+  for(let i=0;i<n;i++){ const x=i*2/n-1; c[i]=(3+k)*x*20*Math.PI/180/(Math.PI+k*Math.abs(x)); } return c; }
+function initAudio(){
+  if(AC) return true;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!Ctx) return false;
+  AC = new Ctx();
+  MST = AC.createGain(); MST.gain.value = 0; MST.connect(AC.destination);
+  CURVA = curva(22);
+  RUIDO = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+  const d = RUIDO.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  return true;
+}
+const voz = ()=>VOCES[canal];
+function acorde(root,t,dur){
+  const v = voz(), g = AC.createGain();
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.linearRampToValueAtTime(v.lvl,t+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  if(v.dist){
+    const ws = AC.createWaveShaper(); ws.curve = CURVA; ws.oversample = "2x";
+    const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = v.corte;
+    const post = AC.createGain(); post.gain.value = .45;
+    g.connect(ws); ws.connect(lp); lp.connect(post); post.connect(MST);
+  } else g.connect(MST);
+  [1, 1.4983, 2].forEach(m=>{
+    const o = AC.createOscillator(); o.type = v.osc; o.frequency.value = root*m;
+    o.connect(g); o.start(t); o.stop(t+dur+.02);
+  });
+}
+function lead(f,t,dur){
+  const v = voz(), g = AC.createGain();
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(v.lead,t+.01);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  const o = AC.createOscillator(); o.type = "square"; o.frequency.value = f;
+  o.connect(g); g.connect(MST); o.start(t); o.stop(t+dur+.02);
+}
+function bombo(t,amp){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = "sine"; o.frequency.setValueAtTime(142,t); o.frequency.exponentialRampToValueAtTime(45,t+.12);
+  g.gain.setValueAtTime(.9*amp,t); g.gain.exponentialRampToValueAtTime(.001,t+.16);
+  o.connect(g); g.connect(MST); o.start(t); o.stop(t+.18);
+}
+function ruido(t,dur,tipo,frec,amp){
+  const s = AC.createBufferSource(); s.buffer = RUIDO;
+  const f = AC.createBiquadFilter(); f.type = tipo; f.frequency.value = frec;
+  const g = AC.createGain(); g.gain.setValueAtTime(amp,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  s.connect(f); f.connect(g); g.connect(MST); s.start(t); s.stop(t+dur);
+}
+function tocarCompas(i,t0){
+  const v = voz(), beat = 60/TEMPO, raiz = RIFF[i%4], paso = beat*4/v.chugs;
+  for(let k=0;k<v.chugs;k++) acorde(raiz, t0 + k*paso, paso*.92);
+  const mel = [0,7,12,7];
+  for(let k=0;k<4;k++) lead(raiz*4*Math.pow(2, mel[(k+i)%4]/12), t0 + k*beat, beat*.5);
+  bombo(t0, v.drums); bombo(t0 + 2*beat, v.drums);
+  ruido(t0 + beat, .14, "bandpass", 1900, .5*v.drums);
+  ruido(t0 + 3*beat, .14, "bandpass", 1900, .5*v.drums);
+  for(let k=0;k<8;k++) ruido(t0 + k*beat/2, .035, "highpass", 7800, .15*v.drums);
+}
+function planificar(){
+  if(!AC) return;
+  const largo = 4*60/TEMPO;
+  while(prox < AC.currentTime + .5){ tocarCompas(compas++, prox); prox += largo; }
+}
+function arrancar(){
+  if(!initAudio()) return;
+  if(AC.state === "suspended") AC.resume();
+  sonando = true; compas = 0; prox = AC.currentTime + .08;
+  MST.gain.cancelScheduledValues(AC.currentTime);
+  MST.gain.setValueAtTime(0, AC.currentTime);
+  MST.gain.linearRampToValueAtTime(.5, AC.currentTime + .25);
+  planificar(); reloj = setInterval(planificar, 120);
+  document.body.classList.add("playing");
+  sincro();
+}
+function parar(){
+  sonando = false;
+  if(reloj){ clearInterval(reloj); reloj = null; }
+  if(AC){ MST.gain.cancelScheduledValues(AC.currentTime); MST.gain.setTargetAtTime(0, AC.currentTime, .05); }
+  document.body.classList.remove("playing");
+  sincro();
+}
+function sincro(){
+  document.querySelectorAll("[data-mus]").forEach(b=>b.setAttribute("aria-pressed", sonando ? "true":"false"));
+  document.querySelectorAll("[data-sndtxt]").forEach(s=>s.textContent = sonando ? "SILENCIAR" : "MÚSICA");
+}
+document.querySelectorAll("[data-mus]").forEach(b=>b.addEventListener("click", ()=> sonando ? parar() : arrancar()));
+sincro();
+
+/* ===== cuenta regresiva ===== */
+function cuenta(){
+  const falta = new Date(DATOS.iso) - new Date();
+  const ok = isFinite(falta) && falta > 0;
+  const d = ok ? Math.floor(falta/86400000) : 0;
+  const h = ok ? Math.floor(falta/3600000) % 24 : 0;
+  const m = ok ? Math.floor(falta/60000) % 60 : 0;
+  const v = {d:String(d), h:String(h).padStart(2,"0"), m:String(m).padStart(2,"0")};
+  document.querySelectorAll("[data-cd]").forEach(el=> el.textContent = v[el.dataset.cd]);
+}
+cuenta(); setInterval(cuenta, 30000);
+
+/* ===== lista de invitados (propuesta B) ===== */
+const GENTE = ["Vero","Nico","Lu","Marto"];
+function pintarGente(){
+  document.querySelectorAll("[data-chips]").forEach(ul=>{
+    ul.innerHTML = "";
+    GENTE.forEach((n,i)=>{
+      const li = document.createElement("li");
+      li.textContent = n;
+      if(i === GENTE.length-1 && ul.dataset.nuevo === "1") li.className = "me";
+      ul.appendChild(li);
+    });
+  });
+}
+pintarGente();
+document.querySelectorAll("[data-join]").forEach(f=>{
+  f.addEventListener("submit", ev=>{
+    ev.preventDefault();
+    const n = f.elements.nombre.value.trim();
+    if(!n) return;
+    GENTE.push(n);
+    document.querySelectorAll("[data-chips]").forEach(ul=>ul.dataset.nuevo = "1");
+    pintarGente(); f.reset();
+  });
+});
+
+/* ===== confirmar ===== */
+const RESP = ["¡Anotado! Nos vemos ahí.","Listo, guardamos tu lugar.","Confirmado. Traé energía."];
+document.querySelectorAll("[data-rsvp]").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    b.textContent = RESP[Math.floor(Math.random()*RESP.length)];
+    b.disabled = true;
+  });
+});
+
+/* ===== parallax suave de los adornos (propuesta B) ===== */
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if(!reduce){
+  let pend = false;
+  addEventListener("scroll", ()=>{
+    if(pend) return;
+    pend = true;
+    requestAnimationFrame(()=>{
+      const y = window.scrollY;
+      document.querySelectorAll("#chb .deco, #chb .dotgrid").forEach((el,i)=>{
+        el.style.translate = "0 " + (y * (i % 2 ? -.06 : .09)).toFixed(1) + "px";
+      });
+      pend = false;
+    });
+  }, {passive:true});
+}
+</script>

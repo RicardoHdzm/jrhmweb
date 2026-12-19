@@ -1,0 +1,783 @@
+<title>Tres Invitaciones Retro</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Monoton&family=Pixelify+Sans:wght@400;700&family=Press+Start+2P&family=Special+Elite&family=VT323&display=swap">
+
+<style>
+/* Layout: panel de control fijo arriba + tres "canales" a pantalla completa, uno visible a la vez.
+   Cada canal trae su propio mundo visual cerrado (sin tema claro/oscuro): es la gracia del retro. */
+:root{
+  --panel:#2b2b33; --panel-face:#c3c3c3; --panel-ink:#121216; --panel-hot:#ff2e88;
+  --band:#2b2b33;
+  --gut: max(16px, env(safe-area-inset-left, 0px));
+  --gut-r: max(16px, env(safe-area-inset-right, 0px));
+  --f-comic:"Comic Neue","Comic Sans MS","Chalkboard SE",cursive;
+  --f-term:"VT323","Lucida Console",monospace;
+  --f-pix:"Press Start 2P","Courier New",monospace;
+  --f-ui:"Pixelify Sans",Tahoma,Verdana,sans-serif;
+  --f-zine:"Special Elite","Courier New",monospace;
+  --f-neon:"Monoton",Impact,sans-serif;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#101014;color:#fff;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--band)}
+img{max-width:100%}
+a{color:inherit}
+h1,h2,h3{text-wrap:balance;margin:0}
+
+/* ============ PANEL DE CONTROL (selector de propuesta) ============ */
+.panel{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;
+  background:linear-gradient(#3a3a44,#20202a);border-bottom:3px solid #0c0c10;
+  box-shadow:0 4px 14px rgba(0,0,0,.6)}
+.panel-in{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  padding-block:8px;padding-left:var(--gut);padding-right:var(--gut-r)}
+.panel-lab{font-family:var(--f-term);font-size:1.05rem;letter-spacing:.08em;color:#8af;
+  text-transform:uppercase;margin-right:4px}
+.btn9{font-family:var(--f-ui);font-size:.86rem;font-weight:700;letter-spacing:.02em;
+  background:var(--panel-face);color:var(--panel-ink);border:0;padding:7px 11px;cursor:pointer;
+  box-shadow:inset -1px -1px 0 #000,inset 1px 1px 0 #fff,inset -2px -2px 0 #7b7b7b,inset 2px 2px 0 #e8e8e8}
+.btn9:active,.btn9[aria-pressed="true"]{box-shadow:inset 1px 1px 0 #000,inset -1px -1px 0 #fff,inset 2px 2px 0 #7b7b7b,inset -2px -2px 0 #e8e8e8;
+  background:#b0b0b0}
+.btn9[aria-pressed="true"]{color:#0a0a0a;background:#d9d1a8}
+.btn9:focus-visible{outline:3px solid #ffe600;outline-offset:2px}
+.btn-mus{margin-left:auto;background:#1f6b2f;color:#d7ffd7;
+  box-shadow:inset -1px -1px 0 #000,inset 1px 1px 0 #6fd96f,inset -2px -2px 0 #0d3c19,inset 2px 2px 0 #3f9c52}
+.btn-mus[aria-pressed="true"]{background:#ff2e88;color:#fff}
+.vu{display:inline-flex;gap:2px;align-items:flex-end;height:12px;vertical-align:-2px;margin-left:6px}
+.vu i{width:3px;height:3px;background:currentColor;display:block}
+.playing .vu i{animation:vu .45s steps(3,end) infinite alternate}
+.vu i:nth-child(2){animation-delay:.1s}.vu i:nth-child(3){animation-delay:.2s}.vu i:nth-child(4){animation-delay:.05s}
+@keyframes vu{from{height:3px}to{height:12px}}
+
+/* ============ util retro compartido ============ */
+.blink{animation:blink 1s steps(2,end) infinite}
+@keyframes blink{50%{opacity:0}}
+.spin{display:inline-block;animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin3d{display:inline-block;animation:spin3d 3s linear infinite}
+@keyframes spin3d{to{transform:rotateY(360deg)}}
+.rainbow-hr{height:9px;border:0;margin:14px 0;
+  background:repeating-linear-gradient(90deg,#f00 0 12px,#ff8a00 12px 24px,#ffe600 24px 36px,#00d415 36px 48px,#00a2ff 48px 60px,#b400ff 60px 72px);
+  background-size:72px 100%;animation:slide 1.2s linear infinite}
+@keyframes slide{to{background-position:72px 0}}
+.ticker{overflow:hidden;white-space:nowrap}
+.ticker span{display:inline-block;padding-left:100%;animation:tick 16s linear infinite}
+@keyframes tick{to{transform:translateX(-100%)}}
+.sparkle{position:fixed;width:12px;height:12px;pointer-events:none;z-index:40;
+  background:radial-gradient(circle,#fff 0 20%,#ff5ec4 40%,transparent 70%);animation:sp .7s ease-out forwards}
+@keyframes sp{to{transform:translate(-50%,-50%) scale(.2) rotate(120deg);opacity:0}}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001s!important;animation-iteration-count:1!important}
+  .ticker span{padding-left:0}
+}
+
+/* =================================================================
+   CANAL 1 — GEOCITIES '97
+   ================================================================= */
+.c1{font-family:var(--f-comic);color:#f3f3ff;
+  background-color:#070718;
+  background-image:
+    radial-gradient(1.5px 1.5px at 18px 26px,#fff 50%,transparent 51%),
+    radial-gradient(1.5px 1.5px at 94px 72px,#9fd9ff 50%,transparent 51%),
+    radial-gradient(1px 1px at 52px 108px,#ffd6f4 50%,transparent 51%),
+    radial-gradient(1px 1px at 120px 18px,#fff 50%,transparent 51%);
+  background-size:140px 140px;
+  padding-block:18px 40px;padding-left:var(--gut);padding-right:var(--gut-r)}
+.c1 .wrap{max-width:740px;margin:0 auto}
+.c1-top{text-align:center}
+.c1 h1{font-size:clamp(1.8rem,8vw,3.1rem);font-weight:700;letter-spacing:.02em;line-height:1.05;
+  background:linear-gradient(90deg,#ff004c,#ffb300,#ffe600,#00e36a,#00bfff,#c400ff,#ff004c);
+  background-size:400% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-text-stroke:1px rgba(255,255,255,.35);animation:rb 6s linear infinite}
+@keyframes rb{to{background-position:400% 0}}
+.c1-sub{font-family:var(--f-term);font-size:1.5rem;color:#ffe600;margin-top:6px}
+.c1-badges{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+.gif-badge{font-family:var(--f-pix);font-size:.52rem;padding:5px 7px;border:2px outset #888;background:#1d1d3a;color:#7cffb2}
+.gif-badge.hot{background:#ff004c;color:#fff;animation:blink 1.1s steps(2,end) infinite}
+.gif-badge.new{background:#ffe600;color:#000}
+.c1-construction{display:flex;align-items:center;gap:10px;justify-content:center;
+  background:repeating-linear-gradient(45deg,#ffd400 0 14px,#111 14px 28px);
+  border:4px ridge #ffd400;padding:8px;margin:14px 0}
+.c1-construction b{background:#000;color:#ffd400;font-family:var(--f-pix);font-size:.6rem;padding:6px 8px}
+.c1-marq{border:3px double #00bfff;background:#000026;color:#7cffb2;font-family:var(--f-term);
+  font-size:1.35rem;padding:6px 0;margin:12px 0}
+.c1-table{width:100%;border:5px ridge #c0c0c0;background:#1b1b3c;border-collapse:collapse;
+  font-size:1.02rem}
+.c1-table caption{font-family:var(--f-pix);font-size:.66rem;color:#ffe600;background:#50007a;
+  padding:8px;border:3px outset #a24dff}
+.c1-table th{background:#2e0a52;color:#ffd6f4;text-align:left;width:40%;padding:9px 10px;
+  border:1px solid #5b5bb0;font-family:var(--f-term);font-size:1.2rem;letter-spacing:.05em}
+.c1-table td{padding:9px 10px;border:1px solid #5b5bb0;color:#fff;font-weight:700}
+.c1-table tr:nth-child(even) td{background:#222249}
+.c1-cols{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px}
+.c1-cols>*{flex:1 1 260px;min-width:0}
+.c1-box{border:4px outset #8a8aff;background:#13132f;padding:12px}
+.c1-box h3{font-family:var(--f-term);font-size:1.45rem;color:#ffe600;letter-spacing:.04em}
+.c1-counter{display:flex;gap:3px;justify-content:center;margin:8px 0}
+.c1-counter b{font-family:var(--f-pix);font-size:1rem;background:#000;color:#0f0;border:2px inset #0f0;
+  padding:6px 5px;min-width:1.5em;text-align:center}
+.c1-ring{text-align:center;font-family:var(--f-term);font-size:1.2rem;color:#9fd9ff;margin-top:8px}
+.c1 .gbform{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.c1 .gbform input{flex:1 1 120px;min-width:0;font-family:var(--f-comic);padding:7px;border:2px inset #888;background:#fff;color:#000}
+.c1 .gbbtn{font-family:var(--f-comic);font-weight:700;background:#c0c0c0;color:#000;border:3px outset #e8e8e8;padding:7px 12px;cursor:pointer}
+.c1 .gblist{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:7px}
+.c1 .gblist li{background:#000026;border-left:5px solid #ff2e88;padding:7px 9px;font-size:.95rem}
+.c1 .gblist em{color:#ffe600;font-style:normal;font-family:var(--f-term);font-size:1.15rem}
+.c1-cta{display:block;width:100%;margin-top:16px;font-family:var(--f-comic);font-weight:700;
+  font-size:1.25rem;padding:14px;cursor:pointer;color:#000;border:5px outset #ffe600;
+  background:linear-gradient(#fff2a8,#ffd400 60%,#e0a800);text-shadow:0 1px 0 #fff}
+.c1-foot{text-align:center;font-family:var(--f-term);font-size:1.15rem;color:#8a8aff;margin-top:18px}
+.c1-mail{font-family:var(--f-term);font-size:1.3rem;color:#7cffb2;text-align:center;margin-top:6px}
+
+/* =================================================================
+   CANAL 2 — WINDOWS 98 / Y2K
+   ================================================================= */
+.c2{font-family:var(--f-ui);background:#0f8a8a;
+  background-image:linear-gradient(#0e7f86,#0a6f74 55%,#075a60);
+  min-height:76vh;position:relative;padding-block:16px 86px;
+  padding-left:var(--gut);padding-right:var(--gut-r)}
+.c2-desk{max-width:1000px;margin:0 auto;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.c2-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px;
+  flex:1 1 170px;max-width:200px;min-width:0}
+.c2-icon{display:grid;justify-items:center;gap:4px;text-align:center;color:#fff;font-size:.68rem;
+  text-shadow:1px 1px 2px #000;cursor:default}
+.c2-icon .ic{width:34px;height:34px;display:grid;place-items:center;font-size:1.3rem;
+  background:#c3c3c3;box-shadow:inset -1px -1px 0 #000,inset 1px 1px 0 #fff,inset -2px -2px 0 #7b7b7b,inset 2px 2px 0 #e8e8e8}
+.c2-stack{flex:1 1 420px;min-width:0;display:grid;gap:14px}
+.win{background:#c3c3c3;color:#0a0a0a;min-width:0;
+  box-shadow:inset -1px -1px 0 #000,inset 1px 1px 0 #fff,inset -2px -2px 0 #7b7b7b,inset 2px 2px 0 #e8e8e8,3px 3px 10px rgba(0,0,0,.4)}
+.win-bar{display:flex;align-items:center;gap:6px;padding:3px 3px 3px 6px;
+  background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-size:.78rem;font-weight:700;
+  cursor:grab;touch-action:none}
+.win-bar .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.win-bar button{width:19px;height:17px;font-size:.6rem;line-height:1;background:#c3c3c3;border:0;color:#000;
+  cursor:pointer;box-shadow:inset -1px -1px 0 #000,inset 1px 1px 0 #fff,inset -2px -2px 0 #7b7b7b,inset 2px 2px 0 #e8e8e8}
+.win-body{padding:12px;font-size:.84rem;line-height:1.55}
+.c2-note{background:#fff;box-shadow:inset 1px 1px 0 #7b7b7b,inset -1px -1px 0 #fff,inset 2px 2px 0 #000;
+  padding:14px;font-family:var(--f-term);font-size:1.3rem;line-height:1.35;color:#000;white-space:pre-wrap}
+.c2-note .k{color:#000080;font-weight:700}
+.c2-note .hi{background:#000080;color:#fff;padding:0 4px}
+.c2-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.c2-prog{height:18px;background:#fff;box-shadow:inset 1px 1px 0 #7b7b7b,inset 2px 2px 0 #000;
+  padding:2px;display:flex;gap:2px;overflow:hidden}
+.c2-prog i{width:11px;background:#000080;flex:0 0 auto}
+.c2-media{display:flex;align-items:flex-end;gap:3px;height:52px;background:#000;padding:6px;
+  box-shadow:inset 2px 2px 0 #000,inset -1px -1px 0 #fff}
+.c2-media i{flex:1;background:linear-gradient(#7cffb2,#00a2ff);height:12%}
+.playing .c2-media i{animation:eq .6s ease-in-out infinite alternate}
+.c2-media i:nth-child(2n){animation-delay:.12s}.c2-media i:nth-child(3n){animation-delay:.24s}
+.c2-media i:nth-child(5n){animation-delay:.36s}
+@keyframes eq{to{height:100%}}
+.c2-clip{display:flex;gap:10px;align-items:flex-start}
+.c2-bubble{background:#ffffcc;box-shadow:inset -1px -1px 0 #000,inset 1px 1px 0 #fff,inset -2px -2px 0 #7b7b7b;
+  padding:9px 10px;font-size:.82rem;flex:1;min-width:0}
+.c2-dlg .win-body{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.c2-dlg .q{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;
+  background:#000080;color:#fff;font-weight:700;font-size:1.2rem}
+.c2-tasks{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;
+  background:#c3c3c3;box-shadow:inset 0 1px 0 #fff,inset 0 2px 0 #e8e8e8;
+  padding-top:3px;padding-bottom:calc(3px + env(safe-area-inset-bottom,0px));
+  padding-left:var(--gut);padding-right:var(--gut-r);min-height:34px}
+.c2-start{display:flex;align-items:center;gap:5px;font-weight:700;font-size:.82rem}
+.c2-flag{display:grid;grid-template-columns:7px 7px;grid-template-rows:7px 7px;gap:1px}
+.c2-flag i{display:block}
+.c2-flag i:nth-child(1){background:#ff2a2a}.c2-flag i:nth-child(2){background:#2ad44a}
+.c2-flag i:nth-child(3){background:#2a7bff}.c2-flag i:nth-child(4){background:#ffd400}
+.c2-tray{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:.78rem;
+  box-shadow:inset 1px 1px 0 #7b7b7b,inset -1px -1px 0 #fff;padding:4px 8px;
+  font-variant-numeric:tabular-nums}
+
+/* =================================================================
+   CANAL 3 — FANZINE PUNK / MYSPACE '03
+   ================================================================= */
+.c3{background:#09090b;color:#f2f2f2;font-family:var(--f-zine);position:relative;
+  padding-block:0 34px}
+.c3::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='0.22'/></svg>")}
+.c3-in{position:relative;max-width:900px;margin:0 auto;padding-left:var(--gut);padding-right:var(--gut-r)}
+.c3-hero{background:#111;border-bottom:4px solid #c7ff00;
+  margin-top:calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top:calc(env(safe-area-inset-top, 0px) + 26px);padding-bottom:22px;position:relative;overflow:hidden}
+.c3-hero::after{content:"";position:absolute;inset:auto 0 -1px 0;height:16px;
+  background:repeating-linear-gradient(-45deg,#c7ff00 0 10px,#111 10px 20px)}
+.c3-tape{display:inline-block;background:#d8d2b6;color:#1a1a1a;padding:5px 16px;
+  font-family:var(--f-pix);font-size:.58rem;letter-spacing:.06em;transform:rotate(-2.5deg);
+  box-shadow:2px 2px 0 rgba(0,0,0,.6);opacity:.92}
+.ransom{display:flex;flex-wrap:wrap;gap:2px;margin:14px 0 10px;line-height:1}
+.ransom .rn{font-family:var(--f-pix);font-size:clamp(1.05rem,5.4vw,2.2rem);padding:5px 6px;
+  transform:rotate(var(--r));display:inline-block}
+.ransom .sp{width:.5em}
+.c3-strap{font-family:var(--f-neon);font-size:clamp(1.3rem,6vw,2.6rem);color:#ff2e88;
+  text-shadow:0 0 6px #ff2e88,0 0 22px #ff2e88,0 0 44px #8a0040;letter-spacing:.04em}
+.c3-ticker{background:#c7ff00;color:#111;font-family:var(--f-pix);font-size:.56rem;
+  padding:7px 0;border-block:3px solid #111;margin-top:14px}
+.c3-grid{display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;align-items:flex-start}
+.c3-main{flex:1 1 320px;min-width:0;display:grid;gap:16px}
+.c3-side{flex:1 1 230px;min-width:0;max-width:300px;display:grid;gap:16px}
+.c3-card{background:#141416;border:2px solid #2a2a30;padding:14px;position:relative}
+.c3-card.flyer{background:#ece7d6;color:#141414;border:0;transform:rotate(-.6deg);
+  box-shadow:6px 6px 0 #c7ff00, 0 0 0 2px #141414;
+  clip-path:polygon(0 1%,100% 0,99.4% 99%,.5% 100%)}
+.c3-card.flyer h2{font-family:var(--f-pix);font-size:.82rem;line-height:1.6;letter-spacing:-.02em}
+.c3-pin{position:absolute;top:-10px;left:16px;width:26px;height:26px}
+.c3-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:14px 0 0;
+  font-family:var(--f-pix);font-size:.56rem;line-height:1.9}
+.c3-dl dt{color:#8a0040;letter-spacing:.04em}
+.c3-dl dd{margin:0;color:#141414;font-family:var(--f-zine);font-size:1.02rem;letter-spacing:.01em}
+.c3-h{font-family:var(--f-pix);font-size:.62rem;color:#c7ff00;letter-spacing:.06em;
+  border-bottom:2px solid #2a2a30;padding-bottom:7px;margin-bottom:10px}
+.glitter{background:linear-gradient(90deg,#ff2e88,#ffe600,#c7ff00,#00e5ff,#ff2e88);
+  background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:rb 4s linear infinite;font-family:var(--f-pix);font-size:.7rem}
+.c3-mood{font-size:1rem;line-height:1.7}
+.c3-mood b{color:#c7ff00;font-family:var(--f-pix);font-size:.55rem;display:block;letter-spacing:.05em}
+.top8{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.top8 div{aspect-ratio:1;background:#1f1f24;border:1px solid #33333c;display:grid;place-items:center;
+  font-family:var(--f-pix);font-size:.45rem;color:#6a6a76;text-align:center;padding:2px;max-width:100%}
+.top8 div.on{background:#2a0d1c;border-color:#ff2e88;color:#ff8ac4}
+.c3-player{display:grid;gap:8px}
+.c3-player .np{font-family:var(--f-pix);font-size:.52rem;color:#9f9fb0;line-height:1.7}
+.c3-eq{display:flex;align-items:flex-end;gap:2px;height:36px}
+.c3-eq i{flex:1;background:#ff2e88;height:14%}
+.playing .c3-eq i{animation:eq .5s ease-in-out infinite alternate}
+.c3-eq i:nth-child(2n){animation-delay:.1s}.c3-eq i:nth-child(3n){animation-delay:.22s}
+.c3-btn{font-family:var(--f-pix);font-size:.6rem;letter-spacing:.04em;padding:13px 14px;cursor:pointer;
+  background:#c7ff00;color:#111;border:0;box-shadow:4px 4px 0 #ff2e88;width:100%}
+.c3-btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #ff2e88}
+.c3-btn:focus-visible,.c1-cta:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.c3-wall{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+.c3-wall li{background:#1a1a1e;border-left:4px solid #c7ff00;padding:8px 10px;font-size:.98rem}
+.c3-wall strong{display:block;font-family:var(--f-pix);font-size:.5rem;color:#ff2e88;margin-bottom:4px}
+.c3-form{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.c3-form input{flex:1 1 120px;min-width:0;background:#09090b;border:2px solid #33333c;color:#f2f2f2;
+  font-family:var(--f-zine);padding:9px}
+.c3-foot{text-align:center;font-family:var(--f-pix);font-size:.5rem;color:#5a5a66;margin-top:22px;line-height:2}
+
+/* nota de propuesta (pie de cada canal) */
+.note{max-width:900px;margin:22px auto 0;padding:12px 14px;border:1px dashed #6a6a76;
+  font-family:var(--f-term);font-size:1.15rem;color:#cfcfe0;background:rgba(0,0,0,.35)}
+.note b{color:#ffe600}
+</style>
+
+<div class="panel">
+  <div class="panel-in">
+    <span class="panel-lab">Propuesta</span>
+    <button class="btn9" data-ch="1" aria-pressed="true">1 · GeoCities '97</button>
+    <button class="btn9" data-ch="2" aria-pressed="false">2 · Win98 / Y2K</button>
+    <button class="btn9" data-ch="3" aria-pressed="false">3 · Fanzine punk '03</button>
+    <button class="btn9 btn-mus" id="mus" aria-pressed="false">♪ Música<span class="vu"><i></i><i></i><i></i><i></i></span></button>
+  </div>
+</div>
+
+<!-- ===================== CANAL 1 ===================== -->
+<section class="c1" id="ch1">
+  <div class="wrap">
+    <div class="c1-top">
+      <div class="c1-badges">
+        <span class="gif-badge new">★ NUEVO ★</span>
+        <span class="gif-badge">MIDI: ON</span>
+        <span class="gif-badge hot">¡¡ FIESTA !!</span>
+      </div>
+      <h1>¡Bienvenid@ a la<br>fiesta de <span data-f="nombre"></span>!</h1>
+      <p class="c1-sub"><span class="spin3d">🌐</span> La página oficial del cumple n.º <span data-f="edad"></span> <span class="spin">💿</span></p>
+    </div>
+
+    <hr class="rainbow-hr">
+
+    <div class="c1-construction">
+      <span class="spin">🔧</span>
+      <b>¡SITIO EN CONSTRUCCIÓN!</b>
+      <span class="spin">⚙️</span>
+    </div>
+
+    <div class="c1-marq ticker"><span>★·.·´¯`·.·★ CONFIRMÁ TU ASISTENCIA ANTES DEL <span data-f="limite"></span> ★·.·´¯`·.·★ HABRÁ TORTA, POGO Y CINTA DE CASETE ★·.·´¯`·.·★ NO TRAIGAS A TU PRIMO ★·.·´¯`·.·★</span></div>
+
+    <table class="c1-table">
+      <caption>:: DATOS DEL EVENTO ::</caption>
+      <tbody>
+        <tr><th>¿Qué?</th><td>Cumpleaños de <span data-f="nombre"></span> <span class="blink">★</span></td></tr>
+        <tr><th>¿Cuándo?</th><td data-f="fecha"></td></tr>
+        <tr><th>¿A qué hora?</th><td data-f="hora"></td></tr>
+        <tr><th>¿Dónde?</th><td><span data-f="lugar"></span> — <span data-f="direccion"></span></td></tr>
+        <tr><th>Código</th><td data-f="codigo"></td></tr>
+        <tr><th>Confirmar a</th><td data-f="rsvp"></td></tr>
+      </tbody>
+    </table>
+
+    <div class="c1-cols">
+      <div class="c1-box">
+        <h3>&gt;&gt; Contador de visitas</h3>
+        <div class="c1-counter" id="cnt1"></div>
+        <p style="text-align:center;margin:4px 0 0">Sos el visitante número... ¡y seguimos sumando!</p>
+        <div class="c1-ring">« anterior | <b>WEBRING DE CUMPLES</b> | siguiente »</div>
+      </div>
+      <div class="c1-box">
+        <h3>&gt;&gt; Libro de visitas</h3>
+        <form class="gbform" data-gb="1">
+          <input id="gb1-name" name="nombre" placeholder="Tu nombre" required maxlength="24">
+          <input id="gb1-msg" name="mensaje" placeholder="Dejá tu firma" required maxlength="70">
+          <button class="gbbtn" type="submit">Firmar</button>
+        </form>
+        <ul class="gblist" data-gblist="1"></ul>
+      </div>
+    </div>
+
+    <button class="c1-cta" data-rsvp>🎉 ¡SÍ, VOY A IR! (hacé clic acá) 🎉</button>
+    <p class="c1-mail"><span class="blink">✉</span> escribime: <span data-f="rsvp"></span> <span class="blink">✉</span></p>
+    <hr class="rainbow-hr">
+    <p class="c1-foot">Esta página se ve mejor en Netscape Navigator 4.0 a 800×600<br>© 1997 — Hecho con mucho amor y un poco de HTML</p>
+  </div>
+
+  <p class="note"><b>Propuesta 1 — GeoCities '97.</b> Fondo de estrellas, tipografía Comic, texto arcoíris, GIF girando, cartel de obra, marquesina, contador de visitas, webring y libro de visitas. La más dulce y nostálgica de las tres; funciona muy bien si querés que la gente se ría al abrirla.</p>
+</section>
+
+<!-- ===================== CANAL 2 ===================== -->
+<section class="c2" id="ch2" hidden>
+  <div class="c2-desk">
+    <div class="c2-icons">
+      <div class="c2-icon"><span class="ic">📁</span>Mis fotos<br>vergonzosas</div>
+      <div class="c2-icon"><span class="ic">💿</span>mix_punk.mp3</div>
+      <div class="c2-icon"><span class="ic">🗑️</span>Excusas</div>
+      <div class="c2-icon"><span class="ic">📞</span>Marcado<br>telefónico</div>
+    </div>
+
+    <div class="c2-stack">
+      <div class="win" data-drag>
+        <div class="win-bar"><span class="t">📝 invitacion.txt — Bloc de notas</span>
+          <button type="button" aria-label="Minimizar">_</button><button type="button" aria-label="Maximizar">□</button><button type="button" data-close aria-label="Cerrar">✕</button></div>
+        <div class="win-body">
+          <div class="c2-note">C:\FIESTA&gt; <span class="k">leer invitacion.txt</span>
+
+<span class="hi"> CUMPLEAÑOS DE <span data-f="nombre"></span> </span>
+
+  Cumplo <span data-f="edad"></span> y lo festejo como se
+  festejaba antes: con cables, CDs
+  y la música muy fuerte.
+
+  FECHA .... <span data-f="fecha"></span>
+  HORA ..... <span data-f="hora"></span>
+  LUGAR .... <span data-f="lugar"></span>
+  DIRECC ... <span data-f="direccion"></span>
+  CÓDIGO ... <span data-f="codigo"></span>
+
+  Confirmar a <span data-f="rsvp"></span>
+  antes del <span data-f="limite"></span>.
+
+C:\FIESTA&gt; _</div>
+          <div class="c2-row" style="align-items:center">
+            <span style="font-size:.74rem">Descargando entusiasmo…</span>
+            <div class="c2-prog" style="flex:1 1 140px;min-width:0"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <span style="font-size:.74rem">97 %</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="win" data-drag>
+        <div class="win-bar"><span class="t">🎵 Reproductor multimedia</span>
+          <button type="button" aria-label="Minimizar">_</button><button type="button" data-close aria-label="Cerrar">✕</button></div>
+        <div class="win-body">
+          <div class="c2-media"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="c2-row">
+            <button class="btn9" data-mus-alt type="button">▶ Reproducir</button>
+            <span style="font-size:.74rem;align-self:center">Pista 01 — «Tres acordes y a correr»</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="win" data-drag>
+        <div class="win-bar"><span class="t">📎 Asistente de fiestas</span>
+          <button type="button" data-close aria-label="Cerrar">✕</button></div>
+        <div class="win-body c2-clip">
+          <svg width="40" height="54" viewBox="0 0 40 54" aria-hidden="true" style="flex:0 0 auto">
+            <g fill="none" stroke="#9aa0a6" stroke-width="4" stroke-linecap="round">
+              <path d="M14 48V14a9 9 0 0 1 18 0v30a15 15 0 0 1-30 0V18"/>
+            </g>
+            <circle cx="12" cy="20" r="6" fill="#fff" stroke="#333" stroke-width="2"/>
+            <circle cx="28" cy="20" r="6" fill="#fff" stroke="#333" stroke-width="2"/>
+            <circle cx="13.5" cy="21" r="2.4" fill="#111"/><circle cx="26.5" cy="21" r="2.4" fill="#111"/>
+          </svg>
+          <div class="c2-bubble" id="clippy">Parece que estás intentando inventar una excusa. ¿Querés ayuda con eso?</div>
+        </div>
+      </div>
+
+      <div class="win c2-dlg" data-drag>
+        <div class="win-bar"><span class="t">Confirmar asistencia</span>
+          <button type="button" data-close aria-label="Cerrar">✕</button></div>
+        <div class="win-body">
+          <span class="q">?</span>
+          <p style="flex:1 1 180px;min-width:0;margin:0">¿Confirmás que vas a venir al cumpleaños de <b data-f="nombre"></b>?</p>
+          <div class="c2-row" style="margin:0;width:100%">
+            <button class="btn9" data-rsvp type="button">Aceptar</button>
+            <button class="btn9" data-excusa type="button">Cancelar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="c2-tasks">
+    <button class="btn9 c2-start" type="button" data-inicio>
+      <span class="c2-flag"><i></i><i></i><i></i><i></i></span> Inicio
+    </button>
+    <span class="btn9" aria-pressed="true" style="font-size:.74rem">📝 invitacion.txt</span>
+    <span class="c2-tray">🔊 <span id="clock">--:--</span></span>
+  </div>
+
+  <p class="note"><b>Propuesta 2 — Escritorio Windows 98 / Y2K.</b> La invitación es un archivo .txt abierto en el Bloc de notas, con ventanas que se pueden arrastrar, reproductor multimedia, asistente tipo clip y barra de tareas con reloj real. La más ingeniosa: la gente juega con el escritorio antes de leer.</p>
+</section>
+
+<!-- ===================== CANAL 3 ===================== -->
+<section class="c3" id="ch3" hidden>
+  <div class="c3-hero">
+    <div class="c3-in">
+      <span class="c3-tape">FANZINE N.º 1 — EDICIÓN ÚNICA — GRATIS</span>
+      <div class="ransom" data-ransom>CUMPLEAÑOS DE <span data-f="nombre"></span></div>
+      <div class="c3-strap">¡pogo, torta y nada de orden!</div>
+    </div>
+  </div>
+
+  <div class="c3-ticker ticker"><span>★ SE CUMPLEN <span data-f="edad"></span> AÑOS ★ ENTRADA LIBRE ★ TRAÉ LO TUYO ★ NO HAY LISTA DE INVITADOS, HAY AMIGOS ★ CONFIRMÁ ANTES DEL <span data-f="limite"></span> ★</span></div>
+
+  <div class="c3-in">
+    <div class="c3-grid">
+      <div class="c3-main">
+        <div class="c3-card flyer">
+          <svg class="c3-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v12a6 6 0 0 0 12 0V8" fill="none" stroke="#8a0040" stroke-width="2.4" stroke-linecap="round"/><circle cx="6" cy="4" r="2.6" fill="#8a0040"/></svg>
+          <h2>SÁBADO DE RUIDO<br>Y VELITAS</h2>
+          <dl class="c3-dl">
+            <dt>FECHA</dt><dd data-f="fecha"></dd>
+            <dt>HORA</dt><dd data-f="hora"></dd>
+            <dt>LUGAR</dt><dd><span data-f="lugar"></span></dd>
+            <dt>DIRECCIÓN</dt><dd data-f="direccion"></dd>
+            <dt>CÓDIGO</dt><dd data-f="codigo"></dd>
+            <dt>CONFIRMÁ</dt><dd data-f="rsvp"></dd>
+          </dl>
+        </div>
+
+        <div class="c3-card">
+          <h3 class="c3-h">▓ MURO DE FIRMAS</h3>
+          <form class="c3-form" data-gb="3">
+            <input id="gb3-name" name="nombre" placeholder="tu nombre" required maxlength="24">
+            <input id="gb3-msg" name="mensaje" placeholder="dejá tu mensaje" required maxlength="70">
+            <button class="c3-btn" type="submit" style="flex:0 0 auto;width:auto">PEGAR</button>
+          </form>
+          <ul class="c3-wall" data-gblist="3"></ul>
+        </div>
+
+        <button class="c3-btn" data-rsvp type="button">▶ CUENTEN CONMIGO</button>
+      </div>
+
+      <aside class="c3-side">
+        <div class="c3-card">
+          <h3 class="c3-h">▓ SUENA AHORA</h3>
+          <div class="c3-player">
+            <div class="c3-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <p class="np">01 · «TRES ACORDES Y A CORRER»<br>02 · «NO ME LLAMES, VENÍ»<br>03 · «LA TORTA ERA MÍA»</p>
+            <button class="c3-btn" data-mus-alt type="button">▶ DARLE PLAY</button>
+          </div>
+        </div>
+        <div class="c3-card">
+          <h3 class="c3-h">▓ ESTADO</h3>
+          <p class="c3-mood"><b>ÁNIMO</b> contando los días 🤘</p>
+          <p class="c3-mood"><b>EDAD NUEVA</b> <span data-f="edad"></span></p>
+          <p class="c3-mood"><b>FALTAN</b> <span id="dias">—</span> días</p>
+          <p class="glitter">·°·☆ GRACIAS POR VENIR ☆·°·</p>
+        </div>
+        <div class="c3-card">
+          <h3 class="c3-h">▓ MIS 8 DE SIEMPRE</h3>
+          <div class="top8">
+            <div class="on">VOS</div><div>?</div><div>?</div><div>?</div>
+            <div>?</div><div>?</div><div>?</div><div>?</div>
+          </div>
+          <p class="np" style="margin-top:8px">confirmá y te pongo primero</p>
+        </div>
+      </aside>
+    </div>
+
+    <p class="c3-foot">COPIALO · PEGALO · PASALO<br>hecho en una fotocopiadora imaginaria</p>
+  </div>
+
+  <p class="note"><b>Propuesta 3 — Fanzine punk / MySpace '03.</b> Papel fotocopiado, titular de letras recortadas, neón sobre negro, cinta adhesiva, alfiler de gancho, reproductor con el riff punk, estado de ánimo, «mis 8 de siempre» y muro de firmas. La más con actitud: menos tierna, más fiesta de verdad.</p>
+</section>
+
+<script>
+/* ===== datos de la fiesta — cambiá solo esto ===== */
+const DATOS = {
+  nombre:    "TU NOMBRE",
+  edad:      "30",
+  fecha:     "sábado 14 de marzo",
+  hora:      "22:00 hs",
+  lugar:     "Casa de siempre",
+  direccion: "Calle Falsa 123",
+  codigo:    "traé algo para compartir",
+  rsvp:      "WhatsApp 555 0100",
+  limite:    "10 de marzo",
+  iso:       "2027-03-14T22:00:00"
+};
+document.querySelectorAll("[data-f]").forEach(el=>{ el.textContent = DATOS[el.dataset.f] ?? ""; });
+
+/* ===== titular de letras recortadas (fanzine) ===== */
+const PAP = ["#ece7d6|#141414","#141414|#c7ff00","#ff2e88|#fff","#c7ff00|#141414","#fff|#141414","#8a0040|#fff"];
+document.querySelectorAll("[data-ransom]").forEach(el=>{
+  const txt = el.textContent.trim(); el.textContent = "";
+  [...txt].forEach(ch=>{
+    const s = document.createElement("span");
+    if(ch === " "){ s.className = "sp"; }
+    else{
+      s.className = "rn"; s.textContent = ch;
+      const [bg,fg] = PAP[Math.floor(Math.random()*PAP.length)].split("|");
+      s.style.background = bg; s.style.color = fg;
+      s.style.setProperty("--r",(Math.random()*14-7).toFixed(1)+"deg");
+    }
+    el.appendChild(s);
+  });
+});
+
+/* ===== cambio de propuesta ===== */
+const CANALES = {1:"ch1",2:"ch2",3:"ch3"};
+const VOZ = {1:"midi",2:"chip",3:"punk"};
+let canal = 1;
+function irA(n){
+  canal = n;
+  for(const [k,id] of Object.entries(CANALES)) document.getElementById(id).hidden = (String(n) !== k);
+  document.querySelectorAll("[data-ch]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ch === String(n)));
+  document.body.className = "c-"+n + (sonando ? " playing" : "");
+  if(history.replaceState) try{ location.hash = "propuesta-"+n; }catch(e){}
+  if(sonando){ parar(); arrancar(); }
+  window.scrollTo({top:0,behavior:"instant"});
+}
+document.querySelectorAll("[data-ch]").forEach(b=>b.addEventListener("click",()=>irA(+b.dataset.ch)));
+(function(){ const m=/^#propuesta-([123])$/.exec(location.hash||""); if(m) irA(+m[1]); })();
+addEventListener("hashchange",()=>{ const m=/^#propuesta-([123])$/.exec(location.hash||""); if(m && +m[1]!==canal) irA(+m[1]); });
+
+/* ===== canción punk sintetizada (sin archivos externos) ===== */
+let AC=null, MST=null, CURVA=null, RUIDO=null, sonando=false, reloj=null, compas=0, prox=0;
+const TEMPO = 176, RIFF = [110.00, 87.31, 130.81, 98.00];
+const VOCES = {
+  midi: {osc:"square", dist:false, lvl:.16, chugs:2, drums:.35, lead:.10},
+  chip: {osc:"square", dist:true,  lvl:.13, chugs:4, drums:.55, lead:.12},
+  punk: {osc:"sawtooth",dist:true, lvl:.17, chugs:8, drums:1.0, lead:.07}
+};
+function curva(k){ const n=1024, c=new Float32Array(n);
+  for(let i=0;i<n;i++){ const x=i*2/n-1; c[i]=(3+k)*x*20*Math.PI/180/(Math.PI+k*Math.abs(x)); } return c; }
+function initAudio(){
+  if(AC) return true;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!Ctx) return false;
+  AC = new Ctx();
+  MST = AC.createGain(); MST.gain.value = 0; MST.connect(AC.destination);
+  CURVA = curva(22);
+  RUIDO = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+  const d = RUIDO.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  return true;
+}
+function voz(){ return VOCES[VOZ[canal]]; }
+function acorde(root,t,dur){
+  const v = voz(), g = AC.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(v.lvl,t+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  if(v.dist){ const ws=AC.createWaveShaper(); ws.curve=CURVA; ws.oversample="2x";
+    const lp=AC.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=3200;
+    const post=AC.createGain(); post.gain.value=.45;
+    g.connect(ws); ws.connect(lp); lp.connect(post); post.connect(MST);
+  } else g.connect(MST);
+  [1,1.4983,2].forEach(m=>{ const o=AC.createOscillator(); o.type=v.osc;
+    o.frequency.value=root*m; o.connect(g); o.start(t); o.stop(t+dur+.02); });
+}
+function lead(f,t,dur){
+  const v=voz(), g=AC.createGain();
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(v.lead,t+.01);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  const o=AC.createOscillator(); o.type="square"; o.frequency.value=f;
+  o.connect(g); g.connect(MST); o.start(t); o.stop(t+dur+.02);
+}
+function bombo(t,amp){ const o=AC.createOscillator(), g=AC.createGain();
+  o.type="sine"; o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(45,t+.12);
+  g.gain.setValueAtTime(.9*amp,t); g.gain.exponentialRampToValueAtTime(.001,t+.16);
+  o.connect(g); g.connect(MST); o.start(t); o.stop(t+.18); }
+function ruido(t,dur,tipo,frec,amp){ const s=AC.createBufferSource(); s.buffer=RUIDO;
+  const f=AC.createBiquadFilter(); f.type=tipo; f.frequency.value=frec;
+  const g=AC.createGain(); g.gain.setValueAtTime(amp,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  s.connect(f); f.connect(g); g.connect(MST); s.start(t); s.stop(t+dur); }
+function tocarCompas(i,t0){
+  const v = voz(), beat = 60/TEMPO, raiz = RIFF[i%4], paso = beat*4/v.chugs;
+  for(let k=0;k<v.chugs;k++) acorde(raiz, t0+k*paso, paso*.92);
+  const mel=[0,7,12,7];
+  for(let k=0;k<4;k++) lead(raiz*4*Math.pow(2,mel[(k+i)%4]/12), t0+k*beat, beat*.5);
+  if(v.drums>0){
+    bombo(t0,v.drums); bombo(t0+2*beat,v.drums);
+    ruido(t0+beat,.14,"bandpass",1900,.5*v.drums);
+    ruido(t0+3*beat,.14,"bandpass",1900,.5*v.drums);
+    for(let k=0;k<8;k++) ruido(t0+k*beat/2,.035,"highpass",7800,.16*v.drums);
+  }
+}
+function planificar(){
+  if(!AC) return;
+  const largo = 4*60/TEMPO;
+  while(prox < AC.currentTime + .5){ tocarCompas(compas++, prox); prox += largo; }
+}
+function arrancar(){
+  if(!initAudio()) return;
+  if(AC.state === "suspended") AC.resume();
+  sonando = true; compas = 0; prox = AC.currentTime + .08;
+  MST.gain.cancelScheduledValues(AC.currentTime);
+  MST.gain.setValueAtTime(0, AC.currentTime);
+  MST.gain.linearRampToValueAtTime(.5, AC.currentTime + .25);
+  planificar(); reloj = setInterval(planificar, 120);
+  document.body.classList.add("playing");
+  sincroBotones();
+}
+function parar(){
+  sonando = false;
+  if(reloj){ clearInterval(reloj); reloj = null; }
+  if(AC){ MST.gain.cancelScheduledValues(AC.currentTime);
+    MST.gain.setTargetAtTime(0, AC.currentTime, .05); }
+  document.body.classList.remove("playing");
+  sincroBotones();
+}
+function sincroBotones(){
+  const b = document.getElementById("mus");
+  b.setAttribute("aria-pressed", sonando ? "true" : "false");
+  b.firstChild.textContent = sonando ? "■ Silencio" : "♪ Música";
+  document.querySelectorAll("[data-mus-alt]").forEach(x=>{
+    x.textContent = sonando ? (canal===3 ? "■ PARAR" : "■ Detener") : (canal===3 ? "▶ DARLE PLAY" : "▶ Reproducir");
+  });
+}
+function alternar(){ sonando ? parar() : arrancar(); }
+document.getElementById("mus").addEventListener("click",alternar);
+document.querySelectorAll("[data-mus-alt]").forEach(b=>b.addEventListener("click",alternar));
+
+/* ===== contador de visitas ===== */
+(function(){
+  let n = 418;
+  try{ const g = localStorage.getItem("visitas"); n = g ? +g+1 : n; localStorage.setItem("visitas", n); }catch(e){}
+  const caja = document.getElementById("cnt1");
+  String(n).padStart(6,"0").split("").forEach(d=>{ const b=document.createElement("b"); b.textContent=d; caja.appendChild(b); });
+})();
+
+/* ===== libro de visitas / muro ===== */
+const FIRMAS = [
+  {n:"Vero", m:"primera en firmar, como siempre"},
+  {n:"Nico", m:"llevo el equipo de música, no discutan"},
+  {n:"Lu",   m:"¿hay torta de chocolate? voto torta de chocolate"}
+];
+function pintarFirmas(){
+  document.querySelectorAll("[data-gblist]").forEach(ul=>{
+    const tres = ul.dataset.gblist === "3";
+    ul.innerHTML = "";
+    FIRMAS.slice(-6).reverse().forEach(f=>{
+      const li = document.createElement("li");
+      if(tres){ const s=document.createElement("strong"); s.textContent=f.n; li.appendChild(s);
+        li.appendChild(document.createTextNode(f.m)); }
+      else { const e=document.createElement("em"); e.textContent=f.n+": "; li.appendChild(e);
+        li.appendChild(document.createTextNode(f.m)); }
+      ul.appendChild(li);
+    });
+  });
+}
+pintarFirmas();
+document.querySelectorAll("[data-gb]").forEach(form=>{
+  form.addEventListener("submit", ev=>{
+    ev.preventDefault();
+    const n = form.elements.nombre.value.trim(), m = form.elements.mensaje.value.trim();
+    if(!n || !m) return;
+    FIRMAS.push({n,m}); pintarFirmas(); form.reset();
+    chispas(window.innerWidth/2, window.innerHeight/2, 12);
+  });
+});
+
+/* ===== confirmar ===== */
+const RESP = ["¡Anotado! Nos vemos ahí.","Perfecto. Guardamos un lugar.","Confirmado. Traé energía."];
+document.querySelectorAll("[data-rsvp]").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    b.textContent = RESP[Math.floor(Math.random()*RESP.length)];
+    b.disabled = true;
+    const r = b.getBoundingClientRect();
+    chispas(r.left + r.width/2, r.top + r.height/2, 18);
+  });
+});
+document.querySelectorAll("[data-excusa]").forEach(b=>{
+  const burbuja = document.getElementById("clippy");
+  const EX = ["Error 404: excusa no encontrada.","Esa excusa ya la usaste en 1999.","Operación no permitida por el administrador del cumpleaños."];
+  b.addEventListener("click", ()=>{ if(burbuja) burbuja.textContent = EX[Math.floor(Math.random()*EX.length)]; });
+});
+document.querySelectorAll("[data-inicio]").forEach(b=>{
+  const burbuja = document.getElementById("clippy");
+  b.addEventListener("click", ()=>{ if(burbuja) burbuja.textContent = "El menú Inicio está ocupado festejando. Probá de nuevo el sábado."; });
+});
+document.querySelectorAll("[data-close]").forEach(b=>{
+  b.addEventListener("click", ()=>{ const w = b.closest(".win"); if(w) w.hidden = true; });
+});
+
+/* ===== reloj de la barra de tareas ===== */
+(function(){
+  const el = document.getElementById("clock");
+  const tic = ()=>{ const d=new Date();
+    el.textContent = String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
+  tic(); setInterval(tic, 20000);
+})();
+
+/* ===== días que faltan ===== */
+(function(){
+  const el = document.getElementById("dias");
+  const d = Math.ceil((new Date(DATOS.iso) - new Date())/86400000);
+  el.textContent = isFinite(d) ? Math.max(0,d) : "—";
+})();
+
+/* ===== ventanas arrastrables (solo pantalla grande) ===== */
+document.querySelectorAll("[data-drag]").forEach(win=>{
+  const barra = win.querySelector(".win-bar");
+  let ax=0, ay=0, ox=0, oy=0, activo=false;
+  barra.addEventListener("pointerdown", e=>{
+    if(window.innerWidth < 760 || e.target.tagName === "BUTTON") return;
+    activo = true; barra.setPointerCapture(e.pointerId);
+    const r = win.getBoundingClientRect();
+    if(win.style.position !== "relative"){ win.style.position = "relative"; }
+    ax = e.clientX; ay = e.clientY;
+    ox = parseFloat(win.dataset.x || 0); oy = parseFloat(win.dataset.y || 0);
+    barra.style.cursor = "grabbing";
+    void r;
+  });
+  barra.addEventListener("pointermove", e=>{
+    if(!activo) return;
+    const x = ox + (e.clientX - ax), y = oy + (e.clientY - ay);
+    win.dataset.x = x; win.dataset.y = y;
+    win.style.transform = "translate("+x+"px,"+y+"px)";
+  });
+  const fin = ()=>{ activo = false; barra.style.cursor = "grab"; };
+  barra.addEventListener("pointerup", fin);
+  barra.addEventListener("pointercancel", fin);
+});
+
+/* ===== estelas de brillitos ===== */
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function chispas(x,y,n){
+  if(reduce) return;
+  for(let i=0;i<n;i++){
+    const s = document.createElement("div");
+    s.className = "sparkle";
+    s.style.left = (x + (Math.random()*60-30)) + "px";
+    s.style.top  = (y + (Math.random()*60-30)) + "px";
+    document.body.appendChild(s);
+    setTimeout(()=>s.remove(), 700);
+  }
+}
+let ultimo = 0;
+addEventListener("pointermove", e=>{
+  if(reduce || canal === 2) return;
+  const t = performance.now();
+  if(t - ultimo < 90) return;
+  ultimo = t;
+  const s = document.createElement("div");
+  s.className = "sparkle";
+  s.style.left = e.clientX + "px"; s.style.top = e.clientY + "px";
+  document.body.appendChild(s);
+  setTimeout(()=>s.remove(), 700);
+}, {passive:true});
+
+document.body.className = "c-1";
+sincroBotones();
+</script>
