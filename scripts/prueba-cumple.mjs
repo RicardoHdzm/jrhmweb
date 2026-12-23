@@ -2747,6 +2747,15 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "la pantalla tiene boton de VS CPU");
   vale(pagina.includes("if(mios.maquina){"),
     "que solo sale si el servidor dice quien es la maquina");
+
+  // Y fuera del panel de admin: ahi se cuentan cabezas para la comida, y un
+  // invitado de mentira sin confirmar en esa lista es un numero mal el dia de
+  // la fiesta. El envio masivo no hace falta tocarlo: filtra asiste = 1 y la
+  // maquina lo tiene en NULL, asi que no recibe correo jamas.
+  vale(/FROM usuarios u\s*\n\s*WHERE u\.correo <> \?\s*\n\s*ORDER BY u\.creado DESC/.test(fuente),
+    "la maquina tampoco sale en el panel de admin");
+  vale(/WHERE asiste = 1 AND \(platillo IS NULL/.test(fuente),
+    "y el envio masivo solo mira a quien confirmo, asi que nunca le escribe");
   // Sin este indice el panel de admin se recorre las ligas enteras una vez
   // por invitado: era la carga mas cara del sitio, unas 9000 filas por
   // apertura con 57 invitados.

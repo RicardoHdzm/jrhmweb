@@ -2092,8 +2092,9 @@ async function adminGente(request, env) {
               (SELECT COUNT(*) FROM ligas   l WHERE l.correo = u.correo) AS ligas,
                 (SELECT COALESCE(ganados, 0) FROM duelo_premios p WHERE p.usuario = u.id) AS duelo_ganados
          FROM usuarios u
+        WHERE u.correo <> ?
         ORDER BY u.creado DESC`
-    ),
+    ).bind(CORREO_MAQUINA),
     // Las dos cuentas que importan para no pasarse del tope de Resend. Se dan
     // las dos porque no damos por hecho a que hora reinicia el proveedor: la
     // del dia UTC y la de las ultimas 24 horas, que es cota de cualquier
