@@ -906,7 +906,11 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .perf-dorso .perf-elige{margin-top:0;max-height:104px;overflow-y:auto;padding-right:2px}
 /* El boton y, al lado, en que estado esta. El boton dice lo que pasa al
    pulsarlo; el estado se lee aparte, que si no se confunden. */
-.perf-avisos{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:8px 0 0}
+/* En columna y no en fila: con el boton nombrando las notificaciones y el
+   pie explicando de que avisa, los dos juntos no caben de lado en un
+   telefono y quedaban partidos por la mitad. */
+.perf-avisos{display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+  margin:8px 0 0}
 .perf-avisos .perf-edita{margin:0}
 .perf-avisos-pie{font-family:var(--pix);font-size:5px;color:var(--dim2);
   letter-spacing:.06em;line-height:2}
@@ -6807,7 +6811,10 @@ var musicaBatalla;
     ponAvisos = function(donde, mete){
       if(!puedeAlgo) return;
 
-      mete(donde, "p", "perf-d-rot", "AVISOS AL TELEFONO");
+      // SIN ROTULO encima, al reves que el nombre, el color y la carta. Esos
+      // tres encabezan un campo que por si solo no dice lo que es; este es un
+      // boton, y un boton se nombra a si mismo. Rick: "el boton solo dice
+      // activar o apagado, no hace referencia a que estas activando".
       var caja = mete(donde, "div", "perf-avisos");
       var boton = mete(caja, "button", "perf-edita", "");
       boton.type = "button";
@@ -6818,9 +6825,11 @@ var musicaBatalla;
       // El estado va al lado y en aria-pressed.
       function pinta(){
         boton.setAttribute("aria-pressed", suscripcion ? "true" : "false");
-        boton.textContent = suscripcion ? "APAGAR" : "ACTIVAR";
-        pie.textContent = suscripcion ? "ESTAN PUESTOS"
-          : (hayApi ? "AHORA NO TE LLEGA NADA" : "HAY QUE INSTALAR LA APP");
+        // El texto dice QUE se activa, no solo que se activa algo: en el dorso
+        // hay otro boton (GUARDAR) y un "ACTIVAR" suelto no dice de que va.
+        boton.textContent = suscripcion ? "APAGAR NOTIFICACIONES" : "ACTIVAR NOTIFICACIONES";
+        pie.textContent = suscripcion ? "TE AVISAMOS DE INTERCAMBIOS, AMIGOS Y BATALLAS"
+          : (hayApi ? "AHORA NO TE LLEGA NINGUNA" : "HAY QUE INSTALAR LA APP");
         pie.className = "perf-avisos-pie" + (suscripcion ? " si" : "");
       }
       var vuelve = null;

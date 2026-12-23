@@ -4149,8 +4149,7 @@ console.log("\n--- los avisos al telefono ---");
   // --- la pagina ---
   // VIVE EN EL DORSO DEL PERFIL, no en la botonera: es otra cosa tuya que se
   // configura una vez, como el nombre o el color. Lo mando ahi Rick el 23 dic.
-  vale(/if\(ponAvisos\) ponAvisos\(dorso, mete\);/.test(paginaAv) &&
-    /mete\(donde, "p", "perf-d-rot", "AVISOS AL TELEFONO"\)/.test(paginaAv),
+  vale(/if\(ponAvisos\) ponAvisos\(dorso, mete\);/.test(paginaAv),
     "el control de avisos vive en el dorso del perfil");
   vale(!/id="avisos"/.test(paginaAv),
     "y ya no esta en la botonera");
@@ -4170,8 +4169,15 @@ console.log("\n--- los avisos al telefono ---");
     "y se repinta cuando por fin se sabe si ya estaban activados");
   // El boton dice lo que pasa AL PULSARLO. Uno que ponga "ACTIVADOS" se lee
   // como si hubiera que pulsarlo para activar.
-  vale(/boton\.textContent = suscripcion \? "APAGAR" : "ACTIVAR";/.test(paginaAv),
-    "el boton dice lo que hace, y el estado se lee al lado");
+  // El boton NOMBRA LO QUE ACTIVA. Un "ACTIVAR" suelto no dice de que va, y
+  // menos con un GUARDAR al lado en el mismo dorso. Rick, 23 dic: "el boton
+  // solo dice activar o apagado, no hace referencia a que estas activando".
+  vale(/boton\.textContent = suscripcion \? "APAGAR NOTIFICACIONES" : "ACTIVAR NOTIFICACIONES";/.test(paginaAv),
+    "el boton nombra lo que activa, no solo que activa algo");
+  // Y sin rotulo encima: los otros tres encabezan un campo que por si solo no
+  // dice lo que es; este es un boton y se nombra a si mismo.
+  vale(!/"AVISOS AL TELEFONO"/.test(paginaAv),
+    "y sin rotulo encima, que repetirlo sobra");
   vale(/userVisibleOnly: true/.test(paginaAv),
     "cada aviso que llega se ve, que sin esa promesa no dan suscripcion");
   // El permiso se pide CON EL DEDO ENCIMA. Safari no lo acepta de otra forma,
