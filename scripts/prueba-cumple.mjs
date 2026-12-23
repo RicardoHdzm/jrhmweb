@@ -839,11 +839,20 @@ console.log("\n--- el perfil ---");
   vale(JSON.stringify(mio).indexOf('"001":2') < 0 && !/\bcopiasPorCarta\b/.test(JSON.stringify(mio)),
     "y en ningun sitio dice cuantas tiene de cada una");
 
+  // Cuantos sobres ha abierto tampoco sale, ni en el propio. Lo pidio Rick. Se
+  // mira en la respuesta y no en la pantalla porque esconderlo al pintar lo
+  // dejaria viajando, y cualquiera que abra la respuesta lo leeria igual.
+  vale(mio.sobres === undefined, "el perfil no dice cuantos sobres ha abierto");
+  // Pero el logro que depende de esa cuenta sigue funcionando: la cuenta se
+  // hace en el servidor y solo sale la marca, no el numero.
+  vale(mio.logros.some((l) => l.id === "abridor"), "y el logro de Abridor sigue estando");
+
   // El perfil de otro: lo mismo, pero sin poder tocarlo.
   const suyo = (await dosP("perfil?id=" + idA)).datos;
   vale(suyo.yo === false, "el perfil de otro no se marca como mio");
   vale(suyo.tiene.join() === "001,002", "y tambien dice cuales tiene");
   vale(JSON.stringify(suyo).indexOf("@") < 0, "sin el correo de nadie");
+  vale(suyo.sobres === undefined, "ni cuantos sobres ha abierto");
 
   // La maquina no es una persona: tiene todas las cartas y ganaria cualquier
   // comparacion que se mire.
@@ -904,6 +913,39 @@ console.log("\n--- el perfil ---");
   // asi que lo unico que podria resucitarlo es que alguien lo calculara aqui.
   vale(!/perf-r[^]{0,400}"x"/.test(paginaP),
     "la rejilla del perfil no pinta cuantas tiene de cada una");
+  vale(paginaP.indexOf("perf-stats") > 0 &&
+    !/"SOBRES"/.test(paginaP.slice(paginaP.indexOf("perf-stats"), paginaP.indexOf("perf-stats") + 900)),
+    "y las cifras del perfil no llevan la de sobres abiertos");
+
+  // --- el perfil es una carta, no un documento ---
+  // Lo de abajo no es gusto: eran cuatro bloques del mismo peso y un avatar de
+  // 74 pixeles en un juego que va de ilustraciones. Si alguien lo deshace sin
+  // querer, que se entere aqui.
+  vale(/\.perf-carta\{[^}]*border:2px solid var\(--oro\)/.test(paginaP),
+    "el perfil se enmarca como una carta");
+  vale(paginaP.includes(".perf-art{") && paginaP.includes(".perf-sobre{"),
+    "con la ilustracion grande y el nombre encima de ella");
+  // El alto se pone con height y NO con aspect-ratio mas un tope: con los dos
+  // juntos el ancho se encoge tambien para mantener la proporcion, y en
+  // escritorio la carta queda a media anchura con un hueco negro al lado.
+  vale(/\.perf-art\{[^}]*height:min\(/.test(paginaP) &&
+    !/\.perf-art\{[^}]*aspect-ratio/.test(paginaP),
+    "y crece a lo alto sin encogerse de ancho");
+  // Columnas fijas: con auto-fill y un minimo en pixeles el mismo numero daba
+  // dos columnas en el telefono y ocho en escritorio, y las dos puntas estaban
+  // mal. A ocho no se reconoce ningun dibujo, que es a lo que se viene aqui.
+  vale(/\.perf-rej\{[^}]*grid-template-columns:repeat\(3,1fr\)/.test(paginaP),
+    "la rejilla va a tres columnas en el telefono");
+  vale(/@media \(min-width:620px\)\{ \.perf-rej\{grid-template-columns:repeat\(5,1fr\)\} \}/.test(paginaP),
+    "y a cinco en escritorio");
+  // Las medallas son botones porque en el telefono no hay raton que se pose
+  // encima: sin esto, quien no tenga un logro no puede enterarse de cual es.
+  vale(/mete\(med, "button", "perf-m"/.test(paginaP), "cada logro es un boton que se puede tocar");
+  vale(/aria-label[\s\S]{0,120}te falta: " \+ l\.pista/.test(paginaP),
+    "y dice en voz alta que le falta");
+  // Una medalla, no una estrella: la estrella ya significa rareza en este sitio.
+  vale(paginaP.includes("function medalla()") && !paginaP.includes("palomita("),
+    "el logro se dibuja con una medalla");
   // El tono de "guardado" se llama listo, no bien: blip() ignora el que no
   // conoce, asi que un nombre mal escrito no falla, simplemente no suena.
   vale(!/blip\("bien"\)/.test(paginaP), "no se llama a ningun sonido que no exista");

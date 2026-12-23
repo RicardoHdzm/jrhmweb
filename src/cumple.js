@@ -1324,7 +1324,10 @@ async function juntaPerfil(db, fila, ahora) {
       id: s.id, nombre: s.nombre, color: s.color,
       tiene: porSerie[s.id] || 0, de: s.cartas,
     })),
-    sobres: c.sobres,
+    // Cuantos sobres ha abierto NO sale de aqui. La cuenta se sigue haciendo
+    // arriba porque de ella vive el logro de Abridor, pero el numero se queda
+    // en el servidor: lo que el logro dice es "paso de veinticinco", que es
+    // una marca, no un historial de cuanto ha jugado alguien.
     batallas: c.batallas,
     trueques: c.trueques,
     logros: LOGROS

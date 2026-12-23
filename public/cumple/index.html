@@ -832,30 +832,84 @@ button.due-t-n{background:none;border:0;padding:0;font:inherit;color:inherit;
   letter-spacing:inherit;text-align:left;cursor:pointer}
 button.due-t-n:hover,button.due-t-n:focus-visible{outline:none;color:var(--hot);text-decoration:underline}
 
-.perf-cab{display:flex;gap:14px;align-items:center;margin:0 0 18px}
-.perf-foto{width:74px;height:74px;flex:none;border:2px solid var(--line);background:#0a0a0a;
-  position:relative;overflow:hidden;padding:0;cursor:default}
-.perf-foto img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.88)}
-.perf-foto::after{content:"";position:absolute;inset:0;
-  background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.4) 2px 4px)}
-.perf-foto.mia{cursor:pointer}
-.perf-foto.mia:hover,.perf-foto.mia:focus-visible{outline:none;border-color:var(--hot)}
-.perf-foto .vacia{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-family:var(--pix);font-size:6px;color:var(--dim2);letter-spacing:.1em;text-align:center;
-  line-height:2;padding:4px}
-.perf-quien{min-width:0;flex:1}
-.perf-nom{font-family:var(--pix);font-size:11px;color:var(--hot);letter-spacing:.04em;
-  line-height:1.8;margin:0;word-break:break-word}
-.perf-desde{font-family:var(--pix);font-size:6px;color:var(--dim2);letter-spacing:.1em;margin:7px 0 0}
-.perf-edita{background:none;border:1px solid var(--line);color:var(--dim);font-family:var(--pix);
-  font-size:6px;letter-spacing:.1em;padding:6px 9px;cursor:pointer;margin:9px 6px 0 0}
-.perf-edita:hover,.perf-edita:focus-visible{outline:none;color:var(--ink);border-color:var(--ink)}
+/* EL PERFIL ES UNA CARTA. Todo el sitio habla en cartas —la pantalla de entrar
+   es una que gira— y el perfil era un documento: cuatro bloques apilados del
+   mismo peso, como un panel de administracion, con el avatar a 74 pixeles en un
+   juego que va de ilustraciones. Aqui manda el dibujo, el nombre va encima de
+   el, y las cifras caen debajo como la linea de datos de una carta de verdad. */
+.perf-carta{border:2px solid var(--oro);background:#0a0a0a;margin:0 0 6px}
+/* Alto en vez de proporcion fija. Con aspect-ratio y un tope de alto el ancho
+   se encogia tambien para mantener la proporcion, y en escritorio la carta
+   quedaba a media anchura con un hueco negro al lado. Asi ocupa todo el ancho
+   siempre y solo deja de crecer a lo alto: en el telefono da unos 225, y en el
+   escritorio se queda en 300 en vez de irse a 475, que es media pantalla para
+   una sola imagen. */
+.perf-art{position:relative;height:min(60vw,300px);min-height:150px;overflow:hidden;
+  background:#0d0d0d;border-bottom:2px solid var(--oro)}
+/* Sin avatar la carta no necesita el alto entero: un rectangulo negro de ese
+   tamaño no enseña nada. Y hoy no lo tiene nadie, asi que es lo que mas se ve.
+   Al encogerla el aviso centrado caia encima del nombre, que vive abajo: ahi
+   arriba a la izquierda no estorba, y el boton de cambiar ocupa la derecha. */
+.perf-art.sin{height:min(30vw,120px);min-height:104px}
+.perf-art.sin .perf-vacia{align-items:flex-start;justify-content:flex-start;
+  padding:10px 12px;font-size:5px}
+.perf-art img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.9)}
+/* El degradado es lo que deja leer el nombre encima de CUALQUIER ilustracion,
+   clara u oscura. Las rayas son las mismas que llevan las cartas. */
+.perf-art::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 42%,rgba(0,0,0,.93) 100%),
+             repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.34) 2px 4px)}
+.perf-vacia{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--pix);font-size:7px;color:var(--dim2);letter-spacing:.1em;text-align:center;
+  line-height:2;padding:10px}
+.perf-sobre{position:absolute;left:12px;right:12px;bottom:10px;z-index:2}
+.perf-nom{font-family:var(--pix);font-size:12px;color:#fff;margin:0;line-height:1.7;
+  letter-spacing:.03em;word-break:break-word;text-shadow:0 2px 6px #000,0 0 12px #000}
+.perf-desde{font-family:var(--pix);font-size:5px;color:var(--oro);margin:7px 0 0;
+  letter-spacing:.14em;text-shadow:0 1px 4px #000}
+.perf-cambiar{position:absolute;top:9px;right:9px;z-index:3;background:rgba(0,0,0,.72);
+  border:1px solid var(--oro);color:var(--oro);font-family:var(--pix);font-size:5px;
+  letter-spacing:.09em;padding:6px 8px;cursor:pointer}
+.perf-cambiar:hover,.perf-cambiar:focus-visible{outline:none;background:var(--oro);color:#000}
 
-.perf-cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:7px;margin:0 0 18px}
-.perf-c{border:1px solid var(--line);padding:9px 7px;text-align:center;background:#0a0a0a}
-.perf-c b{display:block;font-family:var(--pix);font-size:12px;color:var(--hot);font-weight:normal;line-height:1.7}
-.perf-c span{display:block;font-family:var(--pix);font-size:5px;color:var(--dim2);letter-spacing:.1em;
-  margin-top:5px;line-height:1.9}
+.perf-linea{display:flex;align-items:center;gap:9px;padding:11px 12px;
+  border-bottom:1px solid var(--line)}
+.perf-gran{font-family:var(--pix);font-size:17px;color:var(--oro);line-height:1;flex:none}
+.perf-prog{flex:1;height:8px;background:#161616;position:relative;min-width:26px}
+.perf-prog i{position:absolute;inset:0 auto 0 0;background:var(--oro);display:block}
+.perf-gl{font-family:var(--pix);font-size:5px;color:var(--dim2);letter-spacing:.1em;
+  line-height:1.9;flex:none}
+
+.perf-stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+.perf-s{padding:10px 4px;text-align:center;border-right:1px solid var(--line)}
+.perf-s:last-child{border-right:0}
+.perf-s b{display:block;font-family:var(--pix);font-size:12px;color:var(--hot);
+  font-weight:normal;line-height:1.5}
+.perf-s span{display:block;font-family:var(--pix);font-size:4.5px;color:var(--dim2);
+  margin-top:5px;letter-spacing:.09em}
+
+/* Las medallas sustituyen a doce cajas de las que nueve estaban apagadas: como
+   habia mas apagadas que encendidas, lo que gritaba la seccion era lo que te
+   faltaba, no lo que lograste. El dibujo es una medalla y no una estrella a
+   proposito: la estrella ya significa rareza en este sitio. Tocar una dice cual
+   es, porque en el telefono no hay raton que se pose encima. */
+.perf-med{display:flex;gap:5px;padding:11px 12px 0;flex-wrap:wrap;align-items:center}
+.perf-m{width:26px;height:26px;border:1px solid var(--oro);background:rgba(240,191,63,.1);
+  padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.perf-m svg{width:13px;height:13px;fill:var(--oro)}
+.perf-m.no{border-color:#242424;background:none}
+.perf-m.no svg{fill:#242424}
+.perf-m:hover,.perf-m:focus-visible{outline:none;border-color:var(--hot)}
+.perf-cuenta{font-family:var(--pix);font-size:5px;color:var(--dim2);letter-spacing:.09em;
+  margin-left:auto}
+.perf-pie{font-family:var(--pix);font-size:5px;color:var(--dim2);letter-spacing:.07em;
+  line-height:2.1;margin:10px 12px 12px;min-height:12px}
+.perf-pie.si{color:var(--oro)}
+
+.perf-edita{background:none;border:1px solid var(--line);color:var(--dim);font-family:var(--pix);
+  font-size:6px;letter-spacing:.1em;padding:7px 9px;cursor:pointer;margin:0 6px 0 0}
+.perf-edita:hover,.perf-edita:focus-visible{outline:none;color:var(--ink);border-color:var(--ink)}
+.perf-acc{margin:0 0 4px}
 
 .perf-tit{font-family:var(--pix);font-size:7px;letter-spacing:.12em;color:var(--dim);
   margin:20px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
@@ -867,28 +921,29 @@ button.due-t-n:hover,button.due-t-n:focus-visible{outline:none;color:var(--hot);
 .perf-barra{height:7px;background:#161616;position:relative}
 .perf-barra i{position:absolute;inset:0 auto 0 0;background:var(--c,var(--hot));display:block}
 
-.perf-logros{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:7px}
-.perf-l{border:1px solid var(--line);padding:9px 10px;background:#0a0a0a;opacity:.42}
-.perf-l.si{opacity:1;border-color:var(--oro)}
-.perf-l-n{display:flex;align-items:center;gap:6px;font-family:var(--pix);font-size:6px;
-  letter-spacing:.06em;color:var(--dim);line-height:1.9}
-.perf-l.si .perf-l-n{color:var(--oro)}
-.perf-l-n svg{width:11px;height:11px;flex:none;fill:currentColor}
-.perf-l-p{font-family:var(--pix);font-size:5px;color:var(--dim2);letter-spacing:.06em;
-  line-height:2.1;margin:5px 0 0}
-
-/* La rejilla del perfil enseña CUALES tiene, nunca cuantas de cada una: no
-   lleva el "x2" que si sale en tu propia coleccion. Lo pidio Rick, y la razon
-   es que el perfil lo ve cualquiera: saber que a alguien le sobran tres copias
-   de una carta cambia lo que esa carta vale en un trueque. */
-.perf-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px}
-.perf-r{aspect-ratio:16/9;border:1px solid var(--line);background:#0d0d0d;position:relative;
+/* La rejilla enseña CUALES tiene, nunca cuantas de cada una: no lleva el x2 que
+   si sale en tu propia coleccion. Lo pidio Rick, y la razon es que el perfil lo
+   ve cualquiera: saber que a alguien le sobran tres copias de una carta cambia
+   lo que esa carta vale en un trueque.
+   Van anchas y no a ocho por fila: a 42 pixeles no se reconocia ningun dibujo,
+   que es justo lo que la gente viene a mirar aqui. El nombre solo sale en las
+   que tiene; una carta que todavia no ha sacado no se destripa. */
+/* Columnas fijas y no auto-fill: con un minimo en pixeles el mismo numero
+   daba dos columnas en el telefono y ocho en escritorio, y las dos puntas
+   estaban mal. Tres y cinco se eligen aqui y no cambian solas. */
+.perf-rej{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+@media (min-width:620px){ .perf-rej{grid-template-columns:repeat(5,1fr)} }
+.perf-r{aspect-ratio:16/10;border:1px solid var(--line);background:#0d0d0d;position:relative;
   overflow:hidden}
-.perf-r img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.88)}
-.perf-r.no{opacity:.17}
-.perf-r.no img{filter:grayscale(1) brightness(.5)}
-.perf-r b{position:absolute;left:2px;bottom:1px;font-family:var(--pix);font-size:5px;
-  color:var(--ink);text-shadow:0 0 3px #000,0 0 3px #000;font-weight:normal}
+.perf-r img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.9)}
+.perf-r::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.3) 2px 4px)}
+.perf-r b{position:absolute;left:0;right:0;bottom:0;z-index:2;font-family:var(--pix);
+  font-size:5px;color:#fff;font-weight:normal;padding:4px;letter-spacing:.04em;line-height:1.6;
+  background:linear-gradient(0deg,rgba(0,0,0,.92),transparent)}
+.perf-r.no{border-style:dashed;border-color:#1e1e1e}
+.perf-r.no img{filter:grayscale(1) brightness(.22)}
+.perf-r.no b{color:#333;background:none}
 
 .perf-elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px;margin-top:10px}
 .perf-e{aspect-ratio:16/9;border:1px solid var(--line);background:#0d0d0d;padding:0;cursor:pointer;
@@ -2972,11 +3027,12 @@ var pedirGato = null;
     return e;
   }
 
-  function palomita(si){
-    return si
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19L2 12l2.5-2.5L9 14l10.5-10.5L22 6z"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 3a3.5 3.5 0 013.5 3.5c0 2-3 2.2-3 4.5h-1c0-3 3-3 3-4.5A2.5 2.5 0 0012 6zm-.5 10h1v1.5h-1z"/></svg>';
-  }
+  // Una medalla con cintas. No una estrella: la estrella ya significa rareza en
+    // este sitio, y el mismo dibujo con dos sentidos se presta a confusion. La
+    // fuente no trae ninguno de los dos, asi que va en SVG.
+    function medalla(){
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6a6.4 6.4 0 100 12.8 6.4 6.4 0 000-12.8zm0 2.2a4.2 4.2 0 110 8.4 4.2 4.2 0 010-8.4zM8.3 15.2L5.6 22.4l3.5-1.7 1.7 1.7.9-6.2a8.6 8.6 0 01-3.4-1zm7.4 0a8.6 8.6 0 01-3.4 1l.9 6.2 1.7-1.7 3.5 1.7z"/></svg>';
+    }
 
   function dia(ms){
     try{
@@ -2992,96 +3048,119 @@ var pedirGato = null;
   }
 
   function pinta(p){
-    cuerpo.innerHTML = "";
-    cuenta.textContent = p.cartas.distintas + "/" + p.cartas.total;
+      cuerpo.innerHTML = "";
+      cuenta.textContent = p.cartas.distintas + "/" + p.cartas.total;
 
-    /* --- quien es --- */
-    var cab = mete(cuerpo, "div", "perf-cab");
-    var foto = document.createElement(p.yo ? "button" : "div");
-    foto.className = "perf-foto" + (p.yo ? " mia" : "");
-    if(p.yo){ foto.type = "button"; foto.setAttribute("aria-label", "Cambiar avatar"); }
-    if(p.avatar){
-      var im = document.createElement("img");
-      im.src = p.avatar.img; im.alt = p.avatar.alt; im.loading = "lazy";
-      foto.appendChild(im);
-    }else{
-      mete(foto, "span", "vacia", p.yo ? "ELIGE UNA" : "SIN FOTO");
-    }
-    cab.appendChild(foto);
+      /* --- la carta de jugador --- */
+      var carta = mete(cuerpo, "div", "perf-carta");
+      var art = mete(carta, "div", "perf-art" + (p.avatar ? "" : " sin"));
+      if(p.avatar){
+        var im = document.createElement("img");
+        im.src = p.avatar.img; im.alt = p.avatar.alt; im.loading = "lazy";
+        art.appendChild(im);
+      }else{
+        mete(art, "span", "perf-vacia", p.yo ? "ELIGE UNA DE TUS CARTAS" : "SIN CARTA");
+      }
+      var sobre = mete(art, "div", "perf-sobre");
+      mete(sobre, "p", "perf-nom", p.nombre);
+      if(p.desde) mete(sobre, "p", "perf-desde", "DESDE EL " + dia(p.desde).toUpperCase());
+      if(p.yo){
+        var bc = mete(art, "button", "perf-cambiar", "CAMBIAR");
+        bc.type = "button";
+        bc.setAttribute("aria-label", "Cambiar tu avatar");
+        bc.addEventListener("click", function(){ blip("sel"); eligeAvatar(p); });
+      }
 
-    var quien = mete(cab, "div", "perf-quien");
-    mete(quien, "p", "perf-nom", p.nombre);
-    if(p.desde) mete(quien, "p", "perf-desde", "DESDE EL " + dia(p.desde).toUpperCase());
-    if(p.yo){
-      var bn = mete(quien, "button", "perf-edita", "CAMBIAR NOMBRE");
-      bn.type = "button";
-      bn.addEventListener("click", function(){ blip("sel"); nombreForm(quien, p); });
-      var ba = mete(quien, "button", "perf-edita", "ELEGIR AVATAR");
-      ba.type = "button";
-      ba.addEventListener("click", function(){ blip("sel"); eligeAvatar(p); });
-      foto.addEventListener("click", function(){ blip("sel"); eligeAvatar(p); });
-    }
+      // La cifra que manda. Antes eran cuatro casillas iguales y ninguna pesaba
+      // mas que otra; lo que la gente mira aqui es cuanto le falta.
+      var fila = mete(carta, "div", "perf-linea");
+      mete(fila, "span", "perf-gran", p.cartas.distintas + "/" + p.cartas.total);
+      var pr = mete(fila, "span", "perf-prog");
+      var dentro = mete(pr, "i", "");
+      dentro.style.width = (p.cartas.total ? (p.cartas.distintas / p.cartas.total * 100) : 0) + "%";
+      mete(fila, "span", "perf-gl", "DE LA COLECCION");
 
-    /* --- las cifras --- */
-    var cif = mete(cuerpo, "div", "perf-cifras");
-    var datos = [
-      [p.cartas.distintas + "/" + p.cartas.total, "CARTAS"],
-      [p.cartas.strickes, "STRICKES"],
-      [p.sobres, "SOBRES"],
-      [p.batallas, "BATALLAS"],
-      [p.trueques, "TRUEQUES"]
-    ];
-    for(var i = 0; i < datos.length; i++){
-      var c = mete(cif, "div", "perf-c");
-      mete(c, "b", "", String(datos[i][0]));
-      mete(c, "span", "", datos[i][1]);
-    }
+      // Sin los sobres abiertos: lo pidio Rick. El servidor tampoco los manda ya,
+      // asi que esto no es esconder un dato que sigue viajando.
+      var st = mete(carta, "div", "perf-stats");
+      var datos = [
+        [p.cartas.strickes, "STRICKES"],
+        [p.batallas, "BATALLAS"],
+        [p.trueques, "TRUEQUES"]
+      ];
+      for(var i = 0; i < datos.length; i++){
+        var c = mete(st, "div", "perf-s");
+        mete(c, "b", "", String(datos[i][0]));
+        mete(c, "span", "", datos[i][1]);
+      }
 
-    /* --- cuanto lleva de cada serie --- */
-    if(p.series && p.series.length){
-      mete(cuerpo, "p", "perf-tit", "LA COLECCION");
-      for(var j = 0; j < p.series.length; j++){
-        var s = p.series[j];
-        var caja = mete(cuerpo, "div", "perf-serie");
-        var fila = mete(caja, "div", "perf-serie-n");
-        mete(fila, "span", "", s.nombre);
-        mete(fila, "b", "", s.tiene + " de " + s.de);
-        var ba2 = mete(caja, "div", "perf-barra");
-        var dentro = mete(ba2, "i", "");
-        dentro.style.width = (s.de ? (s.tiene / s.de * 100) : 0) + "%";
-        if(s.color) dentro.style.background = s.color;
+      /* --- las medallas --- */
+      if(p.logros && p.logros.length){
+        var hechos = p.logros.filter(function(l){ return l.hecho; }).length;
+        var med = mete(carta, "div", "perf-med");
+        // El pie se crea despues del bucle, pero para cuando alguien toca una
+        // medalla ya existe: el que lo lee es el manejador del click.
+        var pie = null;
+        for(var k = 0; k < p.logros.length; k++){
+          (function(l){
+            var m = mete(med, "button", "perf-m" + (l.hecho ? "" : " no"));
+            m.type = "button";
+            m.innerHTML = medalla();
+            m.setAttribute("aria-label",
+              l.nombre + (l.hecho ? ", conseguido" : ", te falta: " + l.pista));
+            m.addEventListener("click", function(){
+              blip("tic");
+              pie.className = "perf-pie" + (l.hecho ? " si" : "");
+              pie.textContent = l.nombre.toUpperCase() + " \u00b7 " +
+                (l.hecho ? "CONSEGUIDO" : l.pista.toUpperCase());
+            });
+          })(p.logros[k]);
+        }
+        mete(med, "span", "perf-cuenta", hechos + " DE " + p.logros.length);
+        pie = mete(carta, "p", "perf-pie", "TOCA UNA MEDALLA PARA VER QUE ES");
+      }
+
+      /* --- cambiar el nombre --- */
+      if(p.yo){
+        var acc = mete(cuerpo, "div", "perf-acc");
+        var bn = mete(acc, "button", "perf-edita", "CAMBIAR NOMBRE");
+        bn.type = "button";
+        bn.addEventListener("click", function(){ blip("sel"); nombreForm(acc, p); });
+      }
+
+      /* --- cuanto lleva de cada serie. Solo cuando hay mas de una: con una sola
+         repetiria la cifra grande de arriba. --- */
+      if(p.series && p.series.length > 1){
+        mete(cuerpo, "p", "perf-tit", "POR SERIE");
+        for(var j = 0; j < p.series.length; j++){
+          var s = p.series[j];
+          var caja = mete(cuerpo, "div", "perf-serie");
+          var f2 = mete(caja, "div", "perf-serie-n");
+          mete(f2, "span", "", s.nombre);
+          mete(f2, "b", "", s.tiene + " de " + s.de);
+          var ba2 = mete(caja, "div", "perf-barra");
+          var d2 = mete(ba2, "i", "");
+          d2.style.width = (s.de ? (s.tiene / s.de * 100) : 0) + "%";
+          if(s.color) d2.style.background = s.color;
+        }
+      }
+
+      /* --- que cartas tiene. CUALES, no cuantas de cada una. --- */
+      mete(cuerpo, "p", "perf-tit", "SUS CARTAS");
+      var tiene = {};
+      for(var t = 0; t < (p.tiene || []).length; t++) tiene[p.tiene[t]] = true;
+      var rej2 = mete(cuerpo, "div", "perf-rej");
+      for(var n = 0; n < ARTES.length; n++){
+        var ca = ARTES[n];
+        var lo = !!tiene[ca.num];
+        var cas = mete(rej2, "div", "perf-r" + (lo ? "" : " no"));
+        var img = document.createElement("img");
+        img.src = ca.img; img.alt = lo ? ca.alt : ""; img.loading = "lazy";
+        cas.appendChild(img);
+        // textContent, que el nombre sale del catalogo pero el molde es el mismo.
+        mete(cas, "b", "", lo ? ca.nombre.toUpperCase() : "No. " + ca.num);
       }
     }
-
-    /* --- los logros --- */
-    if(p.logros && p.logros.length){
-      var hechos = p.logros.filter(function(l){ return l.hecho; }).length;
-      mete(cuerpo, "p", "perf-tit", "LOGROS " + hechos + "/" + p.logros.length);
-      var rej = mete(cuerpo, "div", "perf-logros");
-      for(var k = 0; k < p.logros.length; k++){
-        var l = p.logros[k];
-        var caja2 = mete(rej, "div", "perf-l" + (l.hecho ? " si" : ""));
-        var tit = mete(caja2, "div", "perf-l-n");
-        tit.innerHTML = palomita(l.hecho);
-        mete(tit, "span", "", l.nombre);
-        mete(caja2, "p", "perf-l-p", l.pista);
-      }
-    }
-
-    /* --- que cartas tiene. CUALES, no cuantas de cada una. --- */
-    mete(cuerpo, "p", "perf-tit", "SUS CARTAS");
-    var tiene = {};
-    for(var t = 0; t < (p.tiene || []).length; t++) tiene[p.tiene[t]] = true;
-    var rej2 = mete(cuerpo, "div", "perf-rej");
-    for(var n = 0; n < ARTES.length; n++){
-      var carta = ARTES[n];
-      var cas = mete(rej2, "div", "perf-r" + (tiene[carta.num] ? "" : " no"));
-      var img = document.createElement("img");
-      img.src = carta.img; img.alt = tiene[carta.num] ? carta.alt : ""; img.loading = "lazy";
-      cas.appendChild(img);
-      mete(cas, "b", "", carta.num);
-    }
-  }
 
   /* --- cambiar el nombre --- */
   function nombreForm(donde, p){
@@ -3169,7 +3248,8 @@ var pedirGato = null;
         })(suyas[i]);
       }
     }
-    cuerpo.insertBefore(caja, cuerpo.children[2] || null);
+    // Antes de la primera seccion con titulo, que es donde se espera verlo.
+        cuerpo.insertBefore(caja, cuerpo.querySelector(".perf-tit"));
     eligiendo = false;
   }
 
