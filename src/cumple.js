@@ -23,6 +23,7 @@
 //   CUMPLE_DB       — binding de D1 (ver wrangler.jsonc)
 
 import CATALOGO from '../datos/cartas.json';
+import { manda as mandaPush } from './push.js';
 
 const CARTAS = CATALOGO.cartas;
 const POR_NUM = new Map(CARTAS.map((c) => [c.num, c]));
@@ -1535,7 +1536,142 @@ async function misAmigos(request, env) {
   return json({ amigos, recibidas, enviadas, todos: todos || [] });
 }
 
-async function pideAmigo(request, env) {
+// ===== los avisos al telefono =====
+//
+// Solo estos servicios. Un endpoint es una direccion a la que el worker hace
+// POST, asi que sin esta lista cualquiera con sesion podria registrar la suya
+// y usar el sitio para mandar peticiones a donde quisiera. Son los cuatro que
+// existen: Chrome y Android, Safari y iOS, Firefox, y Edge.
+const PUSH_BUENOS = [
+  'fcm.googleapis.com',
+  'web.push.apple.com',
+  'updates.push.services.mozilla.com',
+];
+const PUSH_SUFIJOS = ['.push.apple.com', '.notify.windows.com', '.googleapis.com'];
+
+function endpointVale(e) {
+  let u;
+  try { u = new URL(e); } catch { return false; }
+  if (u.protocol !== 'https:') return false;
+  if (e.length > 700) return false;
+  if (PUSH_BUENOS.indexOf(u.hostname) >= 0) return true;
+  return PUSH_SUFIJOS.some((s) => u.hostname.endsWith(s));
+}
+
+// Manda un aviso al telefono de alguien, si lo tiene activado.
+//
+// NO SE ESPERA A QUE LLEGUE. El aviso es un extra y la respuesta de la pagina
+// no puede quedarse colgada mientras un servicio de push ajeno se lo piensa:
+// quien propone un intercambio veria la rueda girando por algo que no es suyo.
+// Por eso va en waitUntil, que lo deja corriendo despues de contestar.
+//
+// Y no tira nunca: si falla, falla el aviso, no la jugada.
+async function avisa(env, ctx, aQuien, aviso) {
+  if (!env.VAPID_PRIVADA || !env.VAPID_PUBLICA) return;
+  if (!aQuien) return;
+
+  const tarea = (async () => {
+    try {
+      const db = env.CUMPLE_DB;
+      const { results } = await db
+        .prepare('SELECT endpoint, p256dh, auth FROM avisos WHERE usuario = ?')
+        .bind(aQuien)
+        .all();
+      if (!results || !results.length) return;
+
+      const texto = JSON.stringify(aviso);
+      const muertos = [];
+      for (const s of results) {
+        const codigo = await mandaPush(s, texto, env);
+        // 404 y 410 quieren decir "esa suscripcion ya no existe": desinstalo
+        // la app, limpio los datos del navegador o quito el permiso. Se borran
+        // o se quedarian para siempre haciendo un envio fallido cada vez.
+        if (codigo === 404 || codigo === 410) muertos.push(s.endpoint);
+      }
+      if (muertos.length) {
+        await db
+          .prepare(
+            'DELETE FROM avisos WHERE endpoint IN (' +
+              muertos.map(() => '?').join(',') + ')'
+          )
+          .bind(...muertos)
+          .run();
+      }
+    } catch {
+      // Sin avisos se juega igual.
+    }
+  })();
+
+  if (ctx && ctx.waitUntil) ctx.waitUntil(tarea);
+  else await tarea;
+}
+
+// Como se llama una carta en un aviso. El aviso lo lee una persona en la
+// pantalla de bloqueo, no la fuente del juego, asi que aqui si valen acentos:
+// los que no caben son los de Press Start 2P, que no se usa fuera de la web.
+function nombraCarta(num, gold) {
+  const c = POR_NUM.get(num);
+  if (!c) return gold ? 'una STRICKE' : 'una carta';
+  return (gold ? 'la STRICKE ' : 'la ') + 'No.' + num + ' ' + c.nombre;
+}
+
+// La clave publica con la que el navegador se suscribe. Es publica de verdad:
+// con ella solo se puede comprobar una firma, no hacerla.
+function clavePush(env) {
+  return json({ clave: env.VAPID_PUBLICA || null });
+}
+
+async function apuntaAvisos(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return mal('Peticion invalida.'); }
+  const endpoint = cuerpo && typeof cuerpo.endpoint === 'string' ? cuerpo.endpoint : '';
+  const p256dh = cuerpo && typeof cuerpo.p256dh === 'string' ? cuerpo.p256dh : '';
+  const auth = cuerpo && typeof cuerpo.auth === 'string' ? cuerpo.auth : '';
+
+  if (!endpointVale(endpoint)) return mal('Peticion invalida.');
+  // Longitudes de las claves: 65 bytes y 16 bytes en base64url. Se comprueban
+  // para no guardar basura que luego falle en cada envio sin decir por que.
+  if (!/^[A-Za-z0-9_-]{80,100}$/.test(p256dh)) return mal('Peticion invalida.');
+  if (!/^[A-Za-z0-9_-]{16,32}$/.test(auth)) return mal('Peticion invalida.');
+
+  // REPLACE y no INSERT: al volver a suscribirse el navegador manda el mismo
+  // endpoint, y sin esto se acumularian filas muertas de la misma persona.
+  // Tambien cambia de dueño si el aparato lo usa otro invitado, que en una
+  // fiesta pasa.
+  await env.CUMPLE_DB
+    .prepare(
+      'INSERT OR REPLACE INTO avisos (endpoint, usuario, p256dh, auth, creado)' +
+        ' VALUES (?, ?, ?, ?, ?)'
+    )
+    .bind(endpoint, usuario.id, p256dh, auth, Date.now())
+    .run();
+
+  return json({ estado: 'activado' });
+}
+
+async function quitaAvisos(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return mal('Peticion invalida.'); }
+  const endpoint = cuerpo && typeof cuerpo.endpoint === 'string' ? cuerpo.endpoint : '';
+  if (!endpoint) return mal('Peticion invalida.');
+
+  // Atado al usuario: nadie puede dar de baja el aparato de otro aunque sepa
+  // su endpoint.
+  await env.CUMPLE_DB
+    .prepare('DELETE FROM avisos WHERE endpoint = ? AND usuario = ?')
+    .bind(endpoint, usuario.id)
+    .run();
+
+  return json({ estado: 'apagado' });
+}
+
+async function pideAmigo(request, env, ctx) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
 
@@ -1560,6 +1696,12 @@ async function pideAmigo(request, env) {
   if (ya && ya.estado === 'pendiente' && ya.para === usuario.id) {
     await db.prepare("UPDATE amigos SET estado = 'si', movido = ? WHERE de = ? AND para = ?")
       .bind(ahora, id, usuario.id).run();
+    // El otro lo habia pedido y nunca le dijeron que si: se entera por aqui.
+    await avisa(env, ctx, id, {
+      t: 'Ya son amigos',
+      c: usuario.nombre + ' acepto tu solicitud',
+      g: 'ami'
+    });
     return json({ estado: 'si' });
   }
   if (ya && ya.estado === 'pendiente') return json({ estado: 'pendiente' });
@@ -1570,6 +1712,11 @@ async function pideAmigo(request, env) {
     `INSERT INTO amigos (de, para, estado, creado, movido) VALUES (?, ?, 'pendiente', ?, ?)
        ON CONFLICT (de, para) DO UPDATE SET estado = 'pendiente', creado = ?, movido = ?`
   ).bind(usuario.id, id, ahora, ahora, ahora, ahora).run();
+  await avisa(env, ctx, id, {
+    t: 'Solicitud de amistad',
+    c: usuario.nombre + ' quiere ser tu amigo',
+    g: 'ami'
+  });
   return json({ estado: 'pendiente' });
 }
 
@@ -1598,7 +1745,7 @@ async function quitaAmigo(request, env) {
   return json({ estado: 'fuera' });
 }
 
-async function respondeAmigo(request, env) {
+async function respondeAmigo(request, env, ctx) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
 
@@ -1618,6 +1765,15 @@ async function respondeAmigo(request, env) {
 
   await db.prepare('UPDATE amigos SET estado = ?, movido = ? WHERE de = ? AND para = ?')
     .bind(si ? 'si' : 'no', Date.now(), id, usuario.id).run();
+  // Solo cuando es que si. Un "no" no se avisa: decirle a alguien que le
+  // dijeron que no es una crueldad que no hace falta.
+  if (si) {
+    await avisa(env, ctx, id, {
+      t: 'Ya son amigos',
+      c: usuario.nombre + ' acepto tu solicitud',
+      g: 'ami'
+    });
+  }
   return json({ estado: si ? 'si' : 'no' });
 }
 
@@ -1704,7 +1860,7 @@ async function gente(request, env) {
   });
 }
 
-async function creaTrueque(request, env) {
+async function creaTrueque(request, env, ctx) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
 
@@ -1777,6 +1933,16 @@ async function creaTrueque(request, env) {
     .bind(usuario.id, para, ofrece, pide, Date.now(), gold)
     .first();
 
+  // El grupo 'tru' hace que un aviso nuevo de intercambio sustituya al
+  // anterior en la pantalla en vez de apilarse: quien juega mucho se
+  // encontraria veinte iguales.
+  await avisa(env, ctx, para, {
+    t: 'Te proponen un intercambio',
+    c: usuario.nombre + ' quiere ' + nombraCarta(pide, gold),
+    g: 'tru',
+    u: '/cumple/'
+  });
+
   return json({ id: r.id, hecho: true });
 }
 
@@ -1821,7 +1987,7 @@ async function misTrueques(request, env) {
   });
 }
 
-async function respondeTrueque(request, env) {
+async function respondeTrueque(request, env, ctx) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
 
@@ -1854,6 +2020,11 @@ async function respondeTrueque(request, env) {
     await db.prepare("UPDATE trueques SET estado = 'rechazado', resuelto = ? WHERE id = ? AND estado = 'abierto'")
       .bind(ahora, id)
       .run();
+    await avisa(env, ctx, t.de, {
+      t: 'No quisieron cambiar',
+      c: usuario.nombre + ' rechazo tu oferta por ' + nombraCarta(t.pide, t.gold),
+      g: 'tru'
+    });
     return json({ estado: 'rechazado' });
   }
 
@@ -1905,6 +2076,13 @@ async function respondeTrueque(request, env) {
   )
     .bind(ahora, id, t.gold, t.de, t.ofrece, t.para, t.pide, t.de, t.ofrece, t.para, t.pide)
     .run();
+
+  // Al que propuso: es el unico que no estaba mirando cuando paso.
+  await avisa(env, ctx, t.de, {
+    t: 'Intercambio hecho',
+    c: usuario.nombre + ' te dio ' + nombraCarta(t.pide, t.gold),
+    g: 'tru'
+  });
 
   return json({ estado: 'hecho' });
 }
@@ -2183,7 +2361,7 @@ async function caducaSiToca(db, d, ahora) {
 // Retar a alguien. El reto no reparte cartas: las manos se echan al aceptar,
 // que si no, un reto que se queda ahi dos horas llega con una mano hecha de
 // una coleccion que ya no es la que tienes.
-async function creaDuelo(request, env) {
+async function creaDuelo(request, env, ctx) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
 
@@ -2294,12 +2472,21 @@ async function creaDuelo(request, env) {
     .bind(usuario.id, contra, ahora, ahora)
     .first();
 
+  // Aqui no hace falta mirar si es la maquina: la rama de arriba (esMaquina)
+  // ya se fue con su return, asi que si se llega hasta aqui hay una persona al
+  // otro lado.
+  await avisa(env, ctx, contra, {
+    t: 'Te retaron a una batalla',
+    c: usuario.nombre + ' quiere jugar contigo',
+    g: 'due'
+  });
+
   return json({ id: r.id, hecho: true });
 }
 
 // Aceptar, rechazar, cancelar o rendirse. Las cuatro caben aqui porque las
 // cuatro son lo mismo visto desde la base: cerrar o abrir una fila, y nada mas.
-async function respondeDuelo(request, env) {
+async function respondeDuelo(request, env, ctx) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
 
@@ -2335,9 +2522,14 @@ async function respondeDuelo(request, env) {
     if (d.estado !== 'abierto' || d.contra !== usuario.id) return mal('Ese reto ya no esta.');
     await db
       .prepare("UPDATE duelos SET estado = 'rechazado', resuelto = ? WHERE id = ? AND estado = 'abierto'")
-      .bind(ahora, id)
-      .run();
-    return json({ hecho: true });
+        .bind(ahora, id)
+        .run();
+      await avisa(env, ctx, d.reta, {
+        t: 'No quisieron pelear',
+        c: usuario.nombre + ' rechazo tu reto',
+        g: 'due'
+      });
+      return json({ hecho: true });
   }
 
   if (que === 'rendirse') {
@@ -2351,6 +2543,21 @@ async function respondeDuelo(request, env) {
     // dentro del if para no apuntar nada si el UPDATE no cambio nada, que es
     // lo que pasa cuando dos peticiones iguales llegan a la vez.
     if (r.meta && r.meta.changes === 1) await apuntaVictorias(db, otro);
+    // Rendirse es ganar para el otro, y el otro no esta mirando: para el, la
+    // batalla sigue abierta hasta que vuelva a abrir el juego. Sin esto es el
+    // unico final de batalla del que nadie te avisa.
+    //
+    // A la maquina no, que no tiene telefono.
+    if (r.meta && r.meta.changes === 1) {
+      const maqui = await idMaquina(db);
+      if (otro !== maqui) {
+        await avisa(env, ctx, otro, {
+          t: 'Ganaste la batalla',
+          c: usuario.nombre + ' se rindio',
+          g: 'due'
+        });
+      }
+    }
     return json({ hecho: true });
   }
 
@@ -2378,12 +2585,21 @@ async function respondeDuelo(request, env) {
     .run();
   if (!puesto.meta || puesto.meta.changes !== 1) return mal('Ese reto ya no esta.');
 
+  // El que reto no esta mirando: acepto el otro, no el. Sin este aviso se
+  // entera cuando vuelva a abrir el juego, y para entonces la batalla puede
+  // haber caducado esperandolo.
+  await avisa(env, ctx, d.reta, {
+    t: 'Empezo la batalla',
+    c: usuario.nombre + ' acepto tu reto. Te toca.',
+    g: 'due'
+  });
+
   return json({ hecho: true });
 }
 
 // Poner una carta. Se queda boca abajo hasta que el otro pone la suya; la
 // ronda la resuelve quien llega segundo.
-async function poneDuelo(request, env) {
+async function poneDuelo(request, env, ctx) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
 
@@ -2491,6 +2707,21 @@ async function poneDuelo(request, env) {
   // este orden a proposito, que el UPDATE de arriba es el que decide quien
   // gano y solo lo gana uno aunque lleguen las dos cartas a la vez.
   if (fin) await apuntaVictorias(db, fin);
+
+  // Al OTRO, que es el que no esta mirando: quien manda esta peticion ve el
+  // resultado en su pantalla al instante. Y solo al cerrarse, no en cada
+  // ronda, que serian cinco avisos por partida.
+  if (fin) {
+    const otro = d.reta === usuario.id ? d.contra : d.reta;
+    const maqui = await idMaquina(db);
+    if (otro !== maqui) {
+      await avisa(env, ctx, otro, {
+        t: fin === otro ? 'Ganaste la batalla' : 'Perdiste la batalla',
+        c: (fin === otro ? 'Le ganaste a ' : 'Te gano ') + usuario.nombre,
+        g: 'due'
+      });
+    }
+  }
 
   return json({ hecho: true, espera: false, cerro: !!fin });
 }
@@ -3100,7 +3331,7 @@ async function adminBorrar(request, env) {
 
 // ---------------------------------------------------------------- el ruteo
 
-export async function atiende(request, env, ruta) {
+export async function atiende(request, env, ruta, ctx) {
   if (!env.CUMPLE_DB) {
     console.error('Falta el binding CUMPLE_DB en el Worker.');
     return mal('El juego todavia no esta conectado.', 503);
@@ -3122,17 +3353,20 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'nombre' && post) return cambiaNombre(request, env);
   if (ruta === 'avatar' && post) return cambiaAvatar(request, env);
   if (ruta === 'color' && post) return cambiaColor(request, env);
+  if (ruta === 'avisos-clave' && get) return clavePush(env);
+  if (ruta === 'avisos' && post) return apuntaAvisos(request, env);
+  if (ruta === 'avisos-fuera' && post) return quitaAvisos(request, env);
   if (ruta === 'amigos' && get) return misAmigos(request, env);
-  if (ruta === 'amigo' && post) return pideAmigo(request, env);
-  if (ruta === 'amigo-responder' && post) return respondeAmigo(request, env);
+  if (ruta === 'amigo' && post) return pideAmigo(request, env, ctx);
+  if (ruta === 'amigo-responder' && post) return respondeAmigo(request, env, ctx);
   if (ruta === 'amigo-quitar' && post) return quitaAmigo(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);
-  if (ruta === 'trueque' && post) return creaTrueque(request, env);
-  if (ruta === 'responder' && post) return respondeTrueque(request, env);
+  if (ruta === 'trueque' && post) return creaTrueque(request, env, ctx);
+  if (ruta === 'responder' && post) return respondeTrueque(request, env, ctx);
   if (ruta === 'duelos' && get) return misDuelos(request, env);
-  if (ruta === 'duelo' && post) return creaDuelo(request, env);
-  if (ruta === 'duelo-responder' && post) return respondeDuelo(request, env);
-  if (ruta === 'duelo-pone' && post) return poneDuelo(request, env);
+  if (ruta === 'duelo' && post) return creaDuelo(request, env, ctx);
+  if (ruta === 'duelo-responder' && post) return respondeDuelo(request, env, ctx);
+  if (ruta === 'duelo-pone' && post) return poneDuelo(request, env, ctx);
   if (ruta === 'duelo-tabla' && get) return tablaDuelos(request, env);
 
   // El panel. Cada uno comprueba el admin por su cuenta.

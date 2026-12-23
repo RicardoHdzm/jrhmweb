@@ -20,7 +20,7 @@
 import { execSync } from "node:child_process";
 import { webcrypto as crypto } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -4013,6 +4013,168 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
     const cols = ELS.map((e) => (pagina.match(new RegExp("\\.el-" + e + "\\{color:(#[0-9a-f]{6})")) || [])[1]);
     vale(new Set(cols).size === 3 && cols.every(Boolean), "y los tres son distintos");
   }
+}
+
+
+console.log("\n--- los avisos al telefono ---");
+{
+  const paginaAv = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+  const esqAv = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+  const fuenteAv = readFileSync(join(RAIZ, "src/cumple.js"), "utf8").split("\r\n").join("\n");
+  const push = readFileSync(join(RAIZ, "src/push.js"), "utf8").split("\r\n").join("\n");
+  let sw = "";
+  try { sw = readFileSync(join(RAIZ, "public/cumple/sw.js"), "utf8"); } catch {}
+
+  // --- la tabla ---
+  vale(/CREATE TABLE IF NOT EXISTS avisos/.test(esqAv) &&
+    /endpoint TEXT    PRIMARY KEY/.test(esqAv),
+    "una base nueva ya nace con la tabla de avisos");
+  // UNA FILA POR APARATO: la misma persona puede tener el juego en el telefono
+  // y en el ordenador. Si la clave fuera el usuario, activarlos en el segundo
+  // apagaria los del primero sin decirselo a nadie.
+  vale(!/usuario  INTEGER NOT NULL PRIMARY KEY/.test(esqAv) &&
+    /CREATE INDEX IF NOT EXISTS avisos_usuario/.test(esqAv),
+    "y la clave es el aparato, no la persona");
+  {
+    const mig = readdirSync(join(RAIZ, "migraciones")).filter((f) => f.includes("avisos"));
+    vale(mig.length === 1, "y la base que ya existia tiene su migracion");
+    const t = mig.length ? readFileSync(join(RAIZ, "migraciones", mig[0]), "utf8") : "";
+    vale(/CREATE TABLE IF NOT EXISTS avisos/.test(t), "que crea la tabla");
+    vale(/ANTES de desplegar el worker nuevo/.test(t),
+      "y dice que va antes del despliegue, que es el orden que no se puede equivocar");
+  }
+
+  // --- el cifrado ---
+  // Esto es lo unico de todo el juego que, si se rompe, NO SE VE: el aviso
+  // simplemente no llega y no hay error en ninguna parte. Asi que se cifra uno
+  // de verdad y se abre con las claves de un navegador de mentira.
+  {
+    const parMio = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const miPub = new Uint8Array(await crypto.subtle.exportKey("raw", parMio.publicKey));
+    const miAuth = crypto.getRandomValues(new Uint8Array(16));
+    const b64t = (u) => Buffer.from(u).toString("base64url");
+
+    const { cifra } = await import(pathToFileURL(join(RAIZ, "src/push.js")).href);
+    const MENS = JSON.stringify({ t: "Te proponen un intercambio", c: "Fulano quiere la No.015 Barras" });
+    const cuerpo = await cifra(b64t(miPub), b64t(miAuth), MENS);
+
+    vale(cuerpo[20] === 65, "la clave efimera va entera en la cabecera del aviso");
+
+    const junta = (...t) => { let n = 0; for (const x of t) n += x.length; const o = new Uint8Array(n); let i = 0; for (const x of t) { o.set(x, i); i += x.length; } return o; };
+    const tx = (s) => new TextEncoder().encode(s);
+    const hk = async (sal, ikm, info, bytes) => {
+      const k = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+      return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: sal, info }, k, bytes * 8));
+    };
+    const sal = cuerpo.slice(0, 16);
+    const suPub = cuerpo.slice(21, 21 + cuerpo[20]);
+    const suya = await crypto.subtle.importKey("raw", suPub, { name: "ECDH", namedCurve: "P-256" }, false, []);
+    const comp = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: suya }, parMio.privateKey, 256));
+    const ikm = await hk(miAuth, comp, junta(tx("WebPush: info"), new Uint8Array([0]), miPub, suPub), 32);
+    const cek = await hk(sal, ikm, junta(tx("Content-Encoding: aes128gcm"), new Uint8Array([0])), 16);
+    const non = await hk(sal, ikm, junta(tx("Content-Encoding: nonce"), new Uint8Array([0])), 12);
+    const ll = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["decrypt"]);
+    let claro = null;
+    try { claro = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: non }, ll, cuerpo.slice(21 + cuerpo[20]))); } catch {}
+    vale(claro !== null, "un aviso cifrado se abre con las claves del navegador");
+    vale(claro !== null && claro[claro.length - 1] === 2,
+      "y acaba en el 0x02 que dice que es el ultimo trozo; sin el, el aviso se tira entero");
+    vale(claro !== null && new TextDecoder().decode(claro.slice(0, -1)) === MENS,
+      "y lo que sale es LO MISMO que entro");
+
+    const otro = await cifra(b64t(miPub), b64t(miAuth), MENS);
+    vale(Buffer.from(cuerpo).toString("hex") !== Buffer.from(otro).toString("hex"),
+      "dos avisos iguales no viajan iguales, que la clave efimera es por mensaje");
+  }
+
+  // --- el JWT ---
+  {
+    const { autoriza } = await import(pathToFileURL(join(RAIZ, "src/push.js")).href);
+    const par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const jwk = await crypto.subtle.exportKey("jwk", par.privateKey);
+    const jwt = await autoriza("https://fcm.googleapis.com/fcm/send/xyz", jwk, "https://jrhm.studio");
+    const p = jwt.split(".");
+    vale(p.length === 3, "el JWT que firma los avisos tiene sus tres partes");
+    const car = JSON.parse(Buffer.from(p[1], "base64url").toString());
+    // Con la ruta entera en el aud, el servicio de push lo rechaza y no dice
+    // por que: el aviso no llega y no hay nada que mirar.
+    vale(car.aud === "https://fcm.googleapis.com", "y el aud es el ORIGEN, no la ruta entera");
+    vale(!JSON.stringify(car).includes("@"), "y no lleva ningun correo dentro");
+    const bien = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, par.publicKey,
+      Buffer.from(p[2], "base64url"), new TextEncoder().encode(p[0] + "." + p[1]));
+    vale(bien, "y la firma cuadra con la clave publica que se publica en la pagina");
+  }
+
+  // --- a donde se deja mandar ---
+  // Un endpoint es una direccion a la que el worker hace POST. Sin esta lista,
+  // cualquiera con sesion podria apuntar la suya y usar el sitio para mandar
+  // peticiones a donde quisiera.
+  vale(/const PUSH_BUENOS = \[/.test(fuenteAv) && /fcm\.googleapis\.com/.test(fuenteAv) &&
+    /web\.push\.apple\.com/.test(fuenteAv),
+    "solo se mandan avisos a los servicios de push de verdad");
+  vale(/if \(u\.protocol !== 'https:'\) return false;/.test(fuenteAv),
+    "y siempre cifrado");
+  // Su propio usuario: este bloque corre el ultimo de todos y para entonces
+  // las sesiones de mas arriba ya han pasado por media suite.
+  const avi = await entra("avisos@ejemplo.test", "Avisa", 0);
+  for (const [donde, codigo] of [
+    ["https://fcm.googleapis.com/fcm/send/abc", 200],
+    ["https://web.push.apple.com/abc", 200],
+    ["https://ejemplo.com/recoge", 400],
+    ["https://192.168.1.1/x", 400],
+    ["http://fcm.googleapis.com/x", 400],
+  ]) {
+    const r = await avi("avisos", {
+      endpoint: donde,
+      p256dh: "BCibgZbM4-RBTx-ZCjhyS10RGABtsQuSwkJjHfLj3NOvwsTW8NqNF84tc5JRZYZOlrKEZeD-4BbfR7y1XfPgnp4",
+      auth: "abcdefghijklmnop0123",
+    });
+    vale(r.status === codigo, "apuntarse desde " + donde + " contesta " + codigo + " (" + r.status + ")");
+  }
+  vale((await sinSesion("avisos", { endpoint: "https://fcm.googleapis.com/x" })).status === 401,
+    "y sin sesion no se apunta nadie");
+
+  // --- el service worker ---
+  vale(sw.length > 0, "el service worker existe");
+  vale(/addEventListener\('push'/.test(sw) && /showNotification/.test(sw),
+    "y enseña el aviso que le llega");
+  vale(/addEventListener\('notificationclick'/.test(sw) && /openWindow|focus\(\)/.test(sw),
+    "y al tocarlo abre el juego");
+  // NO TIENE MANEJADOR DE FETCH, y es a proposito. Un service worker que
+  // cachea puede dejar a alguien clavado en una version vieja hasta que borre
+  // los datos del navegador, y aqui se despliega varias veces al dia.
+  vale(!/addEventListener\(['"]fetch['"]/.test(sw) && !/caches\./.test(sw),
+    "y NO toca el fetch ni cachea nada, que dejaria a alguien clavado en una version vieja");
+
+  // --- la pagina ---
+  vale(/id="avisos"[^>]*hidden/.test(paginaAv),
+    "el boton nace escondido: solo sale si este navegador puede");
+  vale(/userVisibleOnly: true/.test(paginaAv),
+    "cada aviso que llega se ve, que sin esa promesa no dan suscripcion");
+  // El permiso se pide CON EL DEDO ENCIMA. Safari no lo acepta de otra forma,
+  // y pedirlo al cargar es la manera mas rapida de que te digan que no para
+  // siempre.
+  vale(/boton\.addEventListener\("click", async function\(\)\{[\s\S]{0,2000}Notification\.requestPermission\(\)/.test(paginaAv),
+    "y el permiso se pide al tocar el boton, nunca al cargar");
+  vale(/dilo\(esIOS \? "INSTALA LA APP"/.test(paginaAv),
+    "y en iPhone sin instalar lo dice, en vez de desaparecer sin explicar nada");
+
+  // --- donde se avisa ---
+  for (const [que, cuantos] of [["'Te proponen un intercambio'", 1], ["'Solicitud de amistad'", 1],
+    ["'Te retaron a una batalla'", 1], ["'Intercambio hecho'", 1]]) {
+    vale(fuenteAv.split(que).length - 1 === cuantos, "se avisa de: " + que);
+  }
+  // Decirle a alguien que le dijeron que no es una crueldad que no hace falta.
+  vale(/if \(si\) \{\s*\n\s*await avisa\(env, ctx, id, \{/.test(fuenteAv),
+    "un 'no' a una solicitud de amistad no se avisa");
+  // En waitUntil: la pagina no puede quedarse esperando a un servicio ajeno.
+  vale(/if \(ctx && ctx\.waitUntil\) ctx\.waitUntil\(tarea\);/.test(fuenteAv),
+    "el envio no deja esperando a quien jugo");
+  // 404 y 410 quieren decir que esa suscripcion ya no existe.
+  vale(/if \(codigo === 404 \|\| codigo === 410\) muertos\.push/.test(fuenteAv),
+    "y una suscripcion muerta se borra sola");
+  vale(/sub: quienSoy/.test(push) && !/mailto:/.test(push),
+    "y en los avisos no viaja ningun correo");
 }
 
 console.log("\n" + (fallos === 0 ? "TODO BIEN" : fallos + " FALLAS"));

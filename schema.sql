@@ -220,3 +220,22 @@ CREATE TABLE IF NOT EXISTS amigos (
 CREATE INDEX IF NOT EXISTS amigos_para ON amigos (para, estado);
 -- Y para la lista de mis amigos, que mira el otro lado de la pareja.
 CREATE INDEX IF NOT EXISTS amigos_de ON amigos (de, estado);
+
+-- LOS AVISOS AL TELEFONO (Web Push). UNA FILA POR APARATO, no por persona: la
+-- misma persona puede tener el juego instalado en el telefono y abierto en el
+-- ordenador, y cada navegador da su propia suscripcion. La clave es el
+-- endpoint porque es lo unico que el navegador garantiza unico, y porque al
+-- volver a suscribirse manda el mismo: asi un REPLACE deja una sola fila en
+-- vez de ir acumulando copias muertas.
+CREATE TABLE IF NOT EXISTS avisos (
+  endpoint TEXT    PRIMARY KEY,
+  usuario  INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  -- Las claves con las que se cifra cada aviso. Sin ellas el navegador recibe
+  -- un cuerpo que no sabe abrir y lo tira sin decir nada.
+  p256dh   TEXT    NOT NULL,
+  auth     TEXT    NOT NULL,
+  creado   INTEGER NOT NULL
+);
+
+-- Siempre se pregunta "los aparatos de esta persona", nunca al reves.
+CREATE INDEX IF NOT EXISTS avisos_usuario ON avisos (usuario);

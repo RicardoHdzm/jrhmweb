@@ -43,7 +43,17 @@
     // dirección personal, para no meter un correo privado en un repo público.
     // Cloudflare Email Routing ya reenvía hello@jrhm.studio al destino real.
     "NOTIFY_EMAIL": "hello@jrhm.studio",
-    "FROM_EMAIL": "JRHM Web Studio <hello@jrhm.studio>"
+    "FROM_EMAIL": "JRHM Web Studio <hello@jrhm.studio>",
+
+    // La clave PUBLICA de los avisos al telefono. Va aquí y no en el
+    // dashboard porque es pública de verdad: la página se la da a cualquiera
+    // que active los avisos, y con ella solo se puede comprobar una firma, no
+    // hacerla. Escrita aquí se ve de un vistazo a qué par pertenece; su
+    // pareja privada es un secreto y se pone con "wrangler secret put".
+    //
+    // Si algún día se cambia el par, TODAS las suscripciones de todos dejan
+    // de valer y hay que volver a activarlas una por una.
+    "VAPID_PUBLICA": "BCibgZbM4-RBTx-ZCjhyS10RGABtsQuSwkJjHfLj3NOvwsTW8NqNF84tc5JRZYZOlrKEZeD-4BbfR7y1XfPgnp4"
   },
   // Por defecto, "wrangler deploy" borra del Worker toda variable de texto
   // plano que no esté declarada aquí. Con esto respeta las que estén puestas

@@ -232,7 +232,10 @@ async function servirVideo(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  // ctx hace falta para los avisos al telefono: waitUntil deja el envio
+  // corriendo despues de haber contestado, que si no la pagina se quedaria
+  // esperando a un servicio de push ajeno.
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
 
     if (pathname === '/api/contact') {
@@ -241,7 +244,7 @@ export default {
 
     // El juego de cartas de la invitacion (ver src/cumple.js).
     if (pathname.startsWith('/api/cumple/')) {
-      return atiendeCumple(request, env, pathname.slice('/api/cumple/'.length));
+      return atiendeCumple(request, env, pathname.slice('/api/cumple/'.length), ctx);
     }
 
     if (pathname.startsWith('/assets/projects/') && pathname.endsWith('.mp4')) {
