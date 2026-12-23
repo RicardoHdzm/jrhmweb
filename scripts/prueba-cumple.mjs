@@ -850,14 +850,17 @@ console.log("\n--- el perfil ---");
   vale(mio.cartas.distintas === 2, "cuenta 2 cartas distintas, no 3 copias");
   vale(mio.cartas.strickes === 1, "y una STRICKE aparte");
 
-  // LO QUE RICK PIDIO, y se comprueba en la respuesta y no en la pantalla: el
-  // perfil dice CUALES tiene, nunca cuantas de cada una. Tiene dos copias de la
-  // 001; si ese 2 saliera por aqui, cualquiera sabria que le sobra una, y eso
-  // cambia lo que esa carta vale en un trueque sin que ella se entere.
+  // LO QUE RICK PIDIO, y se comprueba en la respuesta y no en la pantalla.
+  //
+  // La regla empezo siendo "el perfil nunca dice cuantas de cada una" y el 23
+  // de diciembre Rick la abrio: la ven TU y TUS AMIGOS, nadie mas. Lo que
+  // protege sigue siendo lo mismo: a un desconocido no se le dice que a alguien
+  // le sobra una copia, porque eso cambia lo que esa carta vale en un trueque
+  // sin que el que la da se entere. A un amigo se le dice porque para eso
+  // aceptaste serlo.
   vale(Array.isArray(mio.tiene) && mio.tiene.join() === "001,002",
     "dice cuales tiene, en orden");
-  vale(JSON.stringify(mio).indexOf('"001":2') < 0 && !/\bcopiasPorCarta\b/.test(JSON.stringify(mio)),
-    "y en ningun sitio dice cuantas tiene de cada una");
+  vale(mio.copias && mio.copias["001"] === 2, "en el tuyo si dice cuantas de cada una");
 
   // Cuantos sobres ha abierto tampoco sale, ni en el propio. Lo pidio Rick. Se
   // mira en la respuesta y no en la pantalla porque esconderlo al pintar lo
@@ -870,6 +873,11 @@ console.log("\n--- el perfil ---");
   // El perfil de otro: lo mismo, pero sin poder tocarlo.
   const suyo = (await dosP("perfil?id=" + idA)).datos;
   vale(suyo.yo === false, "el perfil de otro no se marca como mio");
+  // EL QUE IMPORTA: un desconocido no recibe el numero. Ni escondido en la
+  // respuesta para que lo tape la pantalla: no viaja.
+  vale(suyo.copias === undefined, "pero a quien no es tu amigo no le dice cuantas de cada una");
+  vale(suyo.amigo === false, "y le dice que no sois amigos");
+  vale(JSON.stringify(suyo).indexOf('"001":2') < 0, "ese numero no viaja por ningun otro sitio");
   vale(suyo.tiene.join() === "001,002", "y tambien dice cuales tiene");
   vale(JSON.stringify(suyo).indexOf("@") < 0, "sin el correo de nadie");
   vale(suyo.sobres === undefined, "ni cuantos sobres ha abierto");
@@ -953,11 +961,14 @@ console.log("\n--- el perfil ---");
   // victorias: un perfil lo ve quien acepto que lo vieras.
   // El nombre lo escribe un invitado: nunca por innerHTML.
   vale(!/innerHTML\s*=\s*[^;]*p\.nombre/.test(paginaP), "el nombre del perfil no entra por innerHTML");
-  // Y la rejilla del perfil no lleva el "x2" que si lleva tu coleccion. Se mira
-  // el codigo que la pinta, no la respuesta: el servidor ya no manda ese numero,
-  // asi que lo unico que podria resucitarlo es que alguien lo calculara aqui.
-  vale(!/perf-r[^]{0,400}"x"/.test(paginaP),
-    "la rejilla del perfil no pinta cuantas tiene de cada una");
+  // La rejilla pinta el "x2" SOLO si el numero llego. Quien decide si llega es
+  // el servidor, que se lo manda a sus amigos y a nadie mas; la pantalla no
+  // calcula nada, y por eso aqui se comprueba que lo que pinta salga de
+  // p.copias y no de contar por su cuenta.
+  vale(/if\(lo && p\.copias && p\.copias\[ca\.num\] > 1\)/.test(paginaP),
+    "la rejilla solo pinta cuantas de cada una si el servidor las mando");
+  vale(/mete\(cas, "span", "perf-x", "x" \+ p\.copias\[ca\.num\]\)/.test(paginaP),
+    "y las pinta tal cual llegaron, sin recalcular");
   vale(paginaP.indexOf("perf-stats") > 0 &&
     !/"SOBRES"/.test(paginaP.slice(paginaP.indexOf("perf-stats"), paginaP.indexOf("perf-stats") + 900)),
     "y las cifras del perfil no llevan la de sobres abiertos");
@@ -992,11 +1003,30 @@ console.log("\n--- el perfil ---");
   // no se puede presumir, que es para lo que esta.
   vale(/pie\.textContent[\s\S]{0,200}l\.pista\.toUpperCase\(\)/.test(paginaP),
     "el logro ya conseguido tambien dice como se saca");
-  // Y la rejilla no enseña la ilustracion de lo que no tienes: en el resto del
-  // sitio una carta bloqueada se queda en el signo y ni se descarga.
-  vale(/if\(lo\)\{[\s\S]{0,200}createElement\("img"\)/.test(paginaP) &&
-    /mete\(cas, "span", "cerrada", "\?"\)/.test(paginaP),
-    "el perfil no enseña la ilustracion de las cartas que no tiene");
+  // LA ILUSTRACION ES DE QUIEN LA TIENE, y "quien" eres TU, no el perfil que
+  // miras. Rick lo pidio asi el 23 dic y es la regla de todo el sitio: el
+  // dibujo se gana abriendo sobres. La condicion es `mia`, NO `lo`: si fuera
+  // `lo`, abrir el perfil de alguien con la coleccion llena te enseñaria las
+  // treinta y una sin haber abierto un sobre.
+  vale(/if\(mia\)\{[\s\S]{0,200}createElement\("img"\)/.test(paginaP) &&
+    !/if\(lo\)\{[\s\S]{0,200}createElement\("img"\)/.test(paginaP),
+    "la ilustracion sale si la tienes TU, no si la tiene el");
+  vale(/mete\(cas, "span", "cerrada", "\?"\)/.test(paginaP),
+    "y la que no tienes se queda en el signo, sin descargar nada");
+  // Y `mia` cuenta las dos versiones, igual que en el intercambio: si te salio
+  // la STRICKE ya has visto el dibujo y taparlo no guarda ningun secreto.
+  vale(/var mias = SESION\.coleccion \|\| \{\}, miasOro = SESION\.golds \|\| \{\}/.test(paginaP) &&
+    /var mia = !!\(mias\[ca\.num\] \|\| miasOro\[ca\.num\]\)/.test(paginaP),
+    "y vale tenerla en normal o en STRICKE");
+  // TUYA Y EL NO LA TIENE: el dibujo en blanco y negro, con el MISMO filtro
+  // que la carta que pierde una ronda, que es donde ya se aprendio que eso
+  // quiere decir "esta, no".
+  const filPierde = (paginaP.match(/\.due-pierde\{filter:([^}]+)\}/) || [])[1];
+  const filApaga = (paginaP.match(/\.perf-r\.apagada img\{filter:([^}]+)\}/) || [])[1];
+  vale(!!filApaga && filApaga === filPierde,
+    "la tuya que el no tiene sale apagada, con el filtro de la carta que pierde");
+  vale(/\(mia && !lo \? " apagada" : ""\)/.test(paginaP),
+    "y solo esa: ni las suyas ni los huecos");
   // Una medalla, no una estrella: la estrella ya significa rareza en este sitio.
   vale(paginaP.includes("function medalla()") && !paginaP.includes("palomita("),
     "el logro se dibuja con una medalla");
@@ -1101,6 +1131,47 @@ console.log("\n--- los amigos ---");
   vale((await uno("amigos")).datos.amigos.length === 1 &&
        (await uno("amigos")).datos.recibidas.length === 0, "y no queda nada pendiente");
 
+  // --- lo que se abre al ser amigos ---
+  // Rick abrio la regla el 23 dic: las copias las ven tu y tus amigos. Lo que
+  // sigue protegido es el desconocido, que es de quien venia el problema.
+  sql("DELETE FROM amigos");
+  sql("DELETE FROM cartas");
+  const ahoraA = Date.now();
+  sql("INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (" + idB + ", '001', 'sobre', " + ahoraA + ")");
+  sql("INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (" + idB + ", '001', 'sobre', " + ahoraA + ")");
+  sql("INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (" + idB + ", '002', 'sobre', " + ahoraA + ")");
+
+  const deLejos = (await uno("perfil?id=" + idB)).datos;
+  vale(deLejos.amigo === false, "sin ser amigos, el perfil lo dice");
+  vale(deLejos.copias === undefined, "y no manda cuantas tiene de cada una");
+  vale(deLejos.tiene.join() === "001,002", "pero si cuales tiene");
+
+  await uno("amigo", { id: idB });
+  await dos("amigo-responder", { id: idA, si: true });
+  const deCerca = (await uno("perfil?id=" + idB)).datos;
+  vale(deCerca.amigo === true, "siendo amigos, el perfil lo dice");
+  vale(deCerca.copias && deCerca.copias["001"] === 2 && deCerca.copias["002"] === 1,
+    "y ahora si manda cuantas tiene de cada una");
+
+  // --- dejar de ser amigo ---
+  // BORRA la fila y no la deja en 'no': dejar de serlo no es rechazar a nadie,
+  // y con la fila fuera cualquiera de los dos puede volver a pedirlo.
+  vale((await dos("amigo-quitar", { id: idA })).datos.estado === "fuera",
+    "cualquiera de los dos puede dejar de serlo, lo pidiera quien lo pidiera");
+  vale((await uno("amigos")).datos.amigos.length === 0, "y deja de serlo por los dos lados");
+  vale((await dos("amigos")).datos.amigos.length === 0, "los dos, que la amistad era mutua");
+  vale(sql("SELECT COUNT(*) AS n FROM amigos")[0].n === 0, "la fila se borra, no se queda en 'no'");
+
+  // Y en cuanto deja de serlo, el numero deja de viajar. Esto es lo que
+  // convierte la regla en una regla: si se quedara, bastaria con ser amigo un
+  // rato para verlo siempre.
+  vale((await uno("perfil?id=" + idB)).datos.copias === undefined,
+    "y el numero deja de viajar en cuanto dejais de serlo");
+
+  vale((await uno("amigo-quitar", { id: idB })).status === 404, "no se puede dejar lo que no era");
+  vale((await uno("amigo-quitar", { id: 999999 })).status === 404, "ni con alguien que no existe");
+  vale((await sinSesion("amigo-quitar", { id: idB })).status === 401, "ni sin sesion");
+
   vale((await sinSesion("amigos")).status === 401, "un desconocido no ve amigos de nadie");
   vale((await sinSesion("amigo", { id: idB })).status === 401, "ni pide amistad");
   vale((await sinSesion("amigo-responder", { id: idA, si: true })).status === 401, "ni contesta por otro");
@@ -1136,10 +1207,22 @@ console.log("\n--- los amigos ---");
     "una vez al abrir y no en el sondeo de cada dos segundos");
 
   // La carta de un amigo lleva derecho a proponerle el cambio por ella.
-  vale(/var cas = mete\(rej2, lo \? "button" : "div", "perf-r"/.test(paginaA),
+  vale(/var cas = mete\(rej2, lo \? "button" : "div",/.test(paginaA),
     "en el perfil de otro, las cartas que SI tiene son botones");
-  vale(/aria-label", "Pedirle " \+ ca\.nombre/.test(paginaA) && /pideEsta\(num\)/.test(paginaA),
+  vale(/aria-label", "Pedirle " \+ ca\.nombre/.test(paginaA) && /pideEsta\(num, p\.id\)/.test(paginaA),
     "y llevan a proponerle el intercambio por esa carta");
+  // Y SE LA PIDEN A EL. Sin pasar el id, el formulario elegia por su cuenta al
+  // que mas copias tuviera, que casi nunca es el amigo cuyo perfil mirabas:
+  // con sesenta jugadores eso es mandarle la oferta a un desconocido creyendo
+  // que se la mandas a el.
+  vale(/pideEsta = function\(num, aQuien\)/.test(paginaA) &&
+    /pedidaParaId = aQuien \|\| null/.test(paginaA),
+    "y el recado lleva tambien a quien, no solo que carta");
+  vale(/var quiero = vengoDeColeccion, aQuienId = vengoPara/.test(paginaA),
+    "que entra en el formulario ya elegido");
+  // Desde tu coleccion no va nadie: ahi no estas mirando a una persona.
+  vale(/pideEsta\(a\.num\);/.test(paginaA),
+    "pero desde tu coleccion no, que ahi no miras a nadie");
   // Entrar al intercambio cierra lo que lo tape: amigos (54) y el perfil (55)
   // van por encima de esa ventana (50), asi que si se quedan abiertos parece
   // que no ha pasado nada.
@@ -1156,6 +1239,32 @@ console.log("\n--- los amigos ---");
   const bloqueAmi = paginaA.slice(paginaA.indexOf('id="ver-ami"'));
   vale(!/innerHTML\s*=\s*[^;]*(q\.nombre|g\.nombre)/.test(bloqueAmi),
     "ningun nombre del panel de amigos entra por innerHTML");
+
+  // --- la pregunta de dejar de ser amigo ---
+  vale(paginaA.includes('id="ami-seguro"') && paginaA.includes('id="ami-seg-si"'),
+    "dejar de ser amigo se pregunta antes");
+  // Por encima del perfil (55), que es desde donde se abre. Un .col normal
+  // (50) se quedaria debajo y no se veria: ese fallo ya nos paso dos veces el
+  // mismo dia, con la imagen de compartir y con el intercambio.
+  const zSeg = Number((paginaA.match(/#ami-seguro\{z-index:(\d+)\}/) || [])[1]);
+  const zPer = Number((paginaA.match(/#perf\{z-index:(\d+)\}/) || [])[1]);
+  vale(zSeg > zPer, "y se ve por encima del perfil (" + zSeg + " > " + zPer + ")");
+  // La pregunta dice DE QUIEN: este panel se abre con mucha gente distinta y
+  // un "¿seguro?" a secas no dice nada.
+  vale(/txt\.textContent = "Dejas de ser amigo de " \+ p\.nombre/.test(paginaA),
+    "y dice de quien, no un seguro a secas");
+  // Con la pregunta delante, Escape cierra la pregunta y nada mas: el perfil
+  // de debajo escucha la misma tecla.
+  vale(/function porEscape\(ev\)\{[\s\S]{0,200}stopImmediatePropagation/.test(paginaA),
+    "Escape sobre la pregunta no cierra el perfil de debajo");
+  vale(/removeEventListener\("keydown", porEscape, true\)/.test(paginaA),
+    "y ese oyente se quita al cerrar, que si no se van amontonando");
+  // El boton solo sale si lo sois, y quien lo decide es el servidor.
+  vale(/if\(p\.amigo\)\{[\s\S]{0,200}DEJAR DE SER AMIGOS/.test(paginaA),
+    "el boton solo sale en el perfil de un amigo");
+  // Al dejarlo, la lista de detras todavia lo tiene.
+  vale(/window\.recargaAmigos\(\)/.test(paginaA) && /window\.recargaAmigos = function/.test(paginaA),
+    "y la lista de amigos de detras se refresca");
 
   sql("DELETE FROM amigos");
 }
@@ -2721,7 +2830,7 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // ---- entrar desde la coleccion ----
   // Ves que te falta la 19 estando en la coleccion: ese es el momento en que
   // nace la gana de cambiar, y hasta ahora el hueco no hacia nada.
-  vale(pagina.includes("pideEsta = function(num){"),
+  vale(pagina.includes("pideEsta = function(num, aQuien){"),
     "tocar un hueco de la coleccion lleva al intercambio");
   vale(pagina.includes("var quiero = vengoDeColeccion,"),
     "y esa carta llega ya elegida, sin buscarla otra vez entre treinta y una");

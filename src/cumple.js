@@ -1287,7 +1287,11 @@ async function tieneCarta(db, usuario, num) {
   return !!f;
 }
 
-async function juntaPerfil(db, fila, ahora) {
+// conCopias dice si en la respuesta va CUANTAS tiene de cada carta. Es un
+// argumento y no algo que decida la pagina porque el perfil lo ve cualquiera:
+// si el numero viaja siempre y solo se esconde al pintar, se lee abriendo la
+// respuesta. Lo ven: tu mismo, y tus amigos desde que Rick lo pidio. Nadie mas.
+async function juntaPerfil(db, fila, ahora, conCopias) {
   // Una sola pasada por las cartas de esa persona, que con el indice
   // cartas_usuario son solo las suyas. De aqui salen todas las cuentas.
   const { results: suyas } = await db
@@ -1357,6 +1361,14 @@ async function juntaPerfil(db, fila, ahora) {
     // carta en un trueque, y quien la mira no se entera de que la esta dando.
     // Lo que si se enseña es el total, que no delata ninguna carta concreta.
     tiene: [...distintas].sort(),
+    // Cuantas de cada una. Solo para quien puede verlas; para el resto ni
+    // siquiera va el campo, que un objeto vacio ya diria algo.
+    copias: conCopias
+      ? normales.reduce((cuenta, c) => {
+          cuenta[c.num] = (cuenta[c.num] || 0) + 1;
+          return cuenta;
+        }, {})
+      : undefined,
     cartas: {
       distintas: c.distintas,
       copias: c.copias,
@@ -1397,8 +1409,16 @@ async function perfil(request, env) {
   // saldria la primera en cualquier cosa que se mire.
   if (!fila || fila.correo === CORREO_MAQUINA) return mal('No encontramos a esa persona.', 404);
 
-  const datos = await juntaPerfil(db, fila, Date.now());
-  datos.yo = fila.id === usuario.id;
+  // Si sois amigos. En el tuyo no se pregunta: ahi ya puedes verlo todo.
+  const propio = fila.id === usuario.id;
+  const lazo = propio ? null : await entreDos(db, usuario.id, fila.id);
+  const amigo = !!lazo && lazo.estado === 'si';
+
+  const datos = await juntaPerfil(db, fila, Date.now(), propio || amigo);
+  datos.yo = propio;
+  // Para que la pagina sepa si ofrecer dejar de ser amigo, y de paso si
+  // enseñar las copias. Quien decide las dos cosas es el servidor.
+  datos.amigo = amigo;
   // La lista de colores solo viaja en el tuyo: es para pintarte el selector, y
   // en el de otra persona no hay nada que elegir. Va desde aqui para que la
   // pantalla no tenga su propia copia que se quede vieja.
@@ -1551,6 +1571,31 @@ async function pideAmigo(request, env) {
        ON CONFLICT (de, para) DO UPDATE SET estado = 'pendiente', creado = ?, movido = ?`
   ).bind(usuario.id, id, ahora, ahora, ahora, ahora).run();
   return json({ estado: 'pendiente' });
+}
+
+// Dejar de ser amigo. BORRA la fila, no la deja en 'no': dejar de serlo no es
+// rechazar a nadie, y con la fila fuera cualquiera de los dos puede volver a
+// pedirlo sin arrastrar un historial que no le importa a nadie.
+async function quitaAmigo(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return mal('Peticion invalida.'); }
+  const id = Number(cuerpo && cuerpo.id);
+  if (!Number.isInteger(id) || id < 1) return mal('Peticion invalida.');
+
+  // Cualquiera de los dos lados: no importa quien lo pidio en su dia.
+  const r = await env.CUMPLE_DB
+    .prepare(
+      `DELETE FROM amigos
+        WHERE estado = 'si' AND ((de = ? AND para = ?) OR (de = ? AND para = ?))`
+    )
+    .bind(usuario.id, id, id, usuario.id)
+    .run();
+  const fuera = r && r.meta ? r.meta.changes : 0;
+  if (!fuera) return mal('No erais amigos.', 404);
+  return json({ estado: 'fuera' });
 }
 
 async function respondeAmigo(request, env) {
@@ -3042,6 +3087,7 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'amigos' && get) return misAmigos(request, env);
   if (ruta === 'amigo' && post) return pideAmigo(request, env);
   if (ruta === 'amigo-responder' && post) return respondeAmigo(request, env);
+  if (ruta === 'amigo-quitar' && post) return quitaAmigo(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);
   if (ruta === 'responder' && post) return respondeTrueque(request, env);

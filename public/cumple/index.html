@@ -843,6 +843,10 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    persona es .tru-g, el buscador es .due-busca, el titulo de seccion es
    .perf-tit. Aqui solo esta lo que de verdad no existia. */
 #ami{z-index:54}
+/* La pregunta va por encima del perfil (55), que es desde donde se abre. Un
+   .col normal se quedaria debajo y no se veria, que es el fallo que ya nos
+   paso dos veces hoy con la imagen de compartir y con el intercambio. */
+#ami-seguro{z-index:56}
 /* Debajo del perfil (55), que se abre DESDE aqui al tocar un amigo, y encima
    de los demas paneles (50), por si se llega con otro abierto. */
 .ami-par{display:flex;gap:6px;flex:none}
@@ -988,6 +992,17 @@ button.perf-r:hover,button.perf-r:focus-visible{outline:none;border-color:var(--
 .perf-r img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.9)}
 .perf-r::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.3) 2px 4px)}
+/* El "x2" en la esquina, igual que en tu coleccion y en el mismo sitio: quien
+   ya lo conoce de la suya lo reconoce sin que nadie se lo explique. */
+/* TUYA, PERO EL NO LA TIENE. En blanco y negro, como la carta que pierde una
+   ronda de batalla (.due-pierde), que es donde ya se aprendio que ese filtro
+   quiere decir "esta, no". No es un boton: no hay nada que pedirle. Lo que
+   dice de un vistazo es lo que PUEDES OFRECERLE. */
+.perf-r.apagada img{filter:grayscale(1) brightness(.55)}
+.perf-r.apagada b{color:var(--dim2)}
+.perf-x{position:absolute;top:3px;right:3px;z-index:3;font-family:var(--pix);
+  font-size:5px;color:var(--hot);letter-spacing:.04em;padding:2px 3px;
+  background:rgba(0,0,0,.72)}
 .perf-r b{position:absolute;left:0;right:0;bottom:0;z-index:2;font-family:var(--pix);
   font-size:5px;color:#fff;font-weight:normal;padding:4px;letter-spacing:.04em;line-height:1.6;
   background:linear-gradient(0deg,rgba(0,0,0,.92),transparent)}
@@ -1888,6 +1903,20 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 <!-- Forjar no se deshace, asi que se pregunta. El texto lo rellena el
      manejador con la carta y las copias de verdad: un aviso generico aqui
      seria el tipo de cosa que la gente acepta sin leer. -->
+<!-- Dejar de ser amigo se pregunta antes. Lo pidio Rick, y ademas es la unica
+     cosa del panel que no se deshace sola: volver a serlo necesita que el otro
+     acepte otra vez. -->
+<div class="col pregunta" id="ami-seguro" hidden>
+  <div class="col-in caja" role="dialog" aria-modal="true" aria-labelledby="ami-seg-tit">
+    <p class="col-tit" id="ami-seg-tit">DEJAR DE SER AMIGOS</p>
+    <p class="pregunta-txt" id="ami-seg-txt"></p>
+    <div class="pregunta-bot">
+      <button class="btn" id="ami-seg-no" type="button">MEJOR NO</button>
+      <button class="btn lleno" id="ami-seg-si" type="button">DEJARLO</button>
+    </div>
+  </div>
+</div>
+
 <div class="col pregunta" id="forja-seguro" hidden>
   <div class="col-in caja" role="dialog" aria-modal="true" aria-labelledby="forja-tit">
     <p class="col-tit" id="forja-tit">FORJAR STRICKE</p>
@@ -3287,17 +3316,44 @@ var pedirGato = null;
         return;
       }
 
+      // Dejar de ser amigo va ANTES de sus cartas y despues de la carta de
+      // jugador: ahi es donde se mira a la persona. Entre las cartas estaria
+      // pegado a los botones que proponen cambios, y son dos cosas muy distintas
+      // para estar juntas.
+      if(p.amigo){
+        var accA = mete(cuerpo, "div", "perf-acc");
+        var bq = mete(accA, "button", "perf-edita", "DEJAR DE SER AMIGOS");
+        bq.type = "button";
+        bq.addEventListener("click", function(){ blip("sel"); preguntaQuitar(p); });
+      }
+
       mete(cuerpo, "p", "perf-tit", "SUS CARTAS");
       mete(cuerpo, "p", "perf-pista", "TOCA UNA DE LAS SUYAS PARA PEDIRSELA");
       var tiene = {};
       for(var t = 0; t < (p.tiene || []).length; t++) tiene[p.tiene[t]] = true;
+      // LAS ILUSTRACIONES SON DE QUIEN LAS TIENE, no de quien estas mirando. Ver
+      // el perfil de alguien no te enseña dibujos que a ti no te han tocado: esa
+      // es la regla de todo el sitio y ser amigos no la cambia. Vale tenerla en
+      // cualquiera de las dos versiones, igual que en el intercambio: si te salio
+      // la STRICKE ya has visto el dibujo.
+      var mias = SESION.coleccion || {}, miasOro = SESION.golds || {};
       var rej2 = mete(cuerpo, "div", "perf-rej");
       for(var n = 0; n < ARTES.length; n++){
         var ca = ARTES[n];
         var lo = !!tiene[ca.num];
+        var mia = !!(mias[ca.num] || miasOro[ca.num]);
+        // Cuatro casos, y los dos de en medio son los que piden algo distinto:
+        //   la tengo y el tambien -> el dibujo, normal
+        //   la tengo y el no      -> el dibujo APAGADO: es tuya, pero no hay nada
+        //                            que pedirle, y de un vistazo ves lo que
+        //                            puedes ofrecerle
+        //   no la tengo y el si   -> el signo, como cualquier hueco, pero se toca
+        //                            para pedirsela
+        //   no la tiene nadie     -> el signo y ya
         // Las SUYAS son botones y llevan derecho a proponerle el cambio por esa
         // carta. Las que no tiene, no: pedirle algo que no tiene no es nada.
-        var cas = mete(rej2, lo ? "button" : "div", "perf-r" + (lo ? "" : " no"));
+        var cas = mete(rej2, lo ? "button" : "div",
+          "perf-r" + (lo ? "" : " no") + (mia && !lo ? " apagada" : ""));
         if(lo){
           cas.type = "button";
           cas.setAttribute("aria-label", "Pedirle " + ca.nombre + " a " + p.nombre);
@@ -3306,21 +3362,31 @@ var pedirGato = null;
               if(!pideEsta) return;
               blip("sel");
               capa.hidden = true;
-              pideEsta(num);
+              pideEsta(num, p.id);
             });
           })(ca.num);
         }
-        if(lo){
+        if(mia){
           var img = document.createElement("img");
           img.src = ca.img; img.alt = ca.alt; img.loading = "lazy";
           cas.appendChild(img);
         }else{
-          // Igual que en la coleccion: la bloqueada se queda en el signo y ni
-          // siquiera descarga la ilustracion.
+          // Igual que en la coleccion: la que no te ha tocado se queda en el
+          // signo y ni siquiera descarga la ilustracion. Da igual que el la
+          // tenga: el dibujo se gana abriendo sobres, no mirando perfiles.
           mete(cas, "span", "cerrada", "?");
         }
         // textContent, que el nombre sale del catalogo pero el molde es el mismo.
-        mete(cas, "b", "", lo ? ca.nombre.toUpperCase() : "No. " + ca.num);
+        // El nombre va con el dibujo —si la ves, sabes como se llama— y tambien
+        // en las suyas que no tienes: ahi el nombre no es ningun secreto, el
+        // formulario de intercambio ya te deja buscarlas por el.
+        mete(cas, "b", "", mia || lo ? ca.nombre.toUpperCase() : "No. " + ca.num);
+        // CUANTAS tiene de cada una. Solo sale si el servidor la mando, y la
+        // manda solo a sus amigos: aqui no se decide nada, solo se pinta lo que
+        // llego. Si no sois amigos el campo ni siquiera viene.
+        if(lo && p.copias && p.copias[ca.num] > 1){
+          mete(cas, "span", "perf-x", "x" + p.copias[ca.num]);
+        }
       }
     }
 
@@ -3424,6 +3490,66 @@ var pedirGato = null;
     var p = await trae(id);
     if(!p){ cargando.className = "perf-aviso mal"; cargando.textContent = "NO SE PUDO CARGAR EL PERFIL."; return; }
     pinta(p);
+  }
+
+  // La pregunta de dejar de ser amigo. Vive aqui porque la abre el perfil, y
+  // se arma cada vez con el nombre delante: "¿seguro?" a secas no dice de
+  // quien, y este panel se abre con mucha gente distinta.
+  function preguntaQuitar(p){
+    var seg = document.getElementById("ami-seguro");
+    var txt = document.getElementById("ami-seg-txt");
+    var si = document.getElementById("ami-seg-si");
+    var no = document.getElementById("ami-seg-no");
+    if(!seg || !txt || !si || !no) return;
+    // textContent: el nombre lo escribe un invitado.
+    txt.textContent = "Dejas de ser amigo de " + p.nombre + ". Se le quita de tu" +
+      " lista y de la suya, y para volver a serlo tendra que aceptarte otra vez.";
+    seg.hidden = false;
+    // El foco arranca en MEJOR NO, que es lo que no rompe nada.
+    setTimeout(function(){ no.focus(); }, 0);
+
+    // Con la pregunta delante, Escape cierra LA PREGUNTA y nada mas. El perfil
+    // de debajo escucha la misma tecla, asi que sin esto se cerraban los dos y
+    // ni siquiera sabias si habias dicho que si. Va en captura, que corre antes
+    // que todos los de burbuja, y se quita al cerrar.
+    function porEscape(ev){
+      if(ev.key !== "Escape") return;
+      ev.stopImmediatePropagation();
+      blip("tic");
+      cierra();
+    }
+    addEventListener("keydown", porEscape, true);
+
+    function cierra(){
+      seg.hidden = true;
+      si.disabled = false;
+      si.onclick = null; no.onclick = null;
+      removeEventListener("keydown", porEscape, true);
+    }
+    no.onclick = function(){ blip("tic"); cierra(); };
+    si.onclick = async function(){
+      si.disabled = true;
+      try{
+        var r = await fetch("/api/cumple/amigo-quitar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ id: p.id })
+        });
+        if(!r.ok) throw new Error("mal");
+        blip("listo");
+        cierra();
+        // Se cierra el perfil entero: lo que estabas mirando era el perfil de
+        // un amigo y ya no lo es. Dejarlo abierto con el boton desaparecido
+        // deja la pantalla contando algo que ya no es verdad.
+        capa.hidden = true;
+        // Y detras queda la lista de amigos, que todavia lo tiene. Se vuelve a
+        // pedir: si no, sigue ahi hasta que cierres y abras el panel.
+        if(window.recargaAmigos) window.recargaAmigos();
+      }catch(e){
+        blip("error");
+        si.disabled = false;
+      }
+    };
   }
 
   // Desde fuera: tocar el nombre de alguien abre su perfil.
@@ -3666,6 +3792,11 @@ y el buscador al final. */
       mete(cuerpo, "p", "tru-vacio", "No se pudo cargar. Revisa la conexion.");
     }
   }
+
+  // Desde fuera: el perfil llama a esto cuando dejas de ser amigo de alguien,
+  // que esta ventana se queda detras y seguiria enseñandolo. Solo si esta
+  // abierta: si no lo esta, ya se pedira al abrirla.
+  window.recargaAmigos = function(){ if(!capa.hidden) trae(); };
 
   boton.addEventListener("click", function(){
     blip("sel");
@@ -4222,6 +4353,11 @@ var pideEsta = null;
   var capa = document.getElementById("tru");
   if(!boton || !capa) return;
   var pedidaDesdeColeccion = null;
+  // Y a QUIEN. Viene del perfil de un amigo: si solo se pasara la carta, el
+  // formulario elegiria por su cuenta al que mas copias tenga, que casi nunca
+  // es el amigo cuyo perfil estabas mirando. Con sesenta jugadores eso es
+  // mandarle la oferta a un desconocido creyendo que se la mandas a el.
+  var pedidaParaId = null;
   var cuerpo = document.getElementById("tru-cuerpo");
   var cuenta = document.getElementById("tru-num");
   var estado = document.getElementById("tru-estado");
@@ -4609,6 +4745,8 @@ var pideEsta = null;
     // se repinta el panel volveria a saltar a esa carta.
     var vengoDeColeccion = pedidaDesdeColeccion;
     pedidaDesdeColeccion = null;
+    var vengoPara = pedidaParaId;
+    pedidaParaId = null;
     // Cada seccion se pliega, y la cabecera dice cuantas cosas guarda. Antes
     // estaban las cuatro abiertas a la vez: con dos ofertas, una propuesta
     // tuya y dos en el historial eso ya era mas largo que la pantalla de un
@@ -4776,7 +4914,9 @@ var pideEsta = null;
       //
       // quiero puede venir ya puesto desde la coleccion: tocas un hueco de la
       // rejilla y llegas aqui con esa carta elegida.
-      var quiero = vengoDeColeccion, aQuienId = null, leDoy = null;
+      // aQuienId puede venir ya puesto desde el perfil de un amigo. Si resulta
+      // que esa persona no tiene la carta, el bloque de abajo lo deshace solo.
+      var quiero = vengoDeColeccion, aQuienId = vengoPara, leDoy = null;
       var leDoyEsMio = false;
 
       function dibuja(){
@@ -5021,8 +5161,11 @@ var pideEsta = null;
   // La entrada desde la coleccion. Es el camino natural —veo un hueco, lo
   // quiero llenar— y se salta la decision mas dificil del formulario, que es
   // saber que buscar entre treinta y una.
-  pideEsta = function(num){
+  pideEsta = function(num, aQuien){
     pedidaDesdeColeccion = num;
+    // Desde la coleccion no va nadie: ahi no estas mirando a una persona, asi
+    // que el formulario elige, que es lo que hacia antes.
+    pedidaParaId = aQuien || null;
     dilo("");
     // Aqui se llega desde tres sitios: la coleccion, el perfil de un amigo y
     // la propia lista de amigos. Todos ellos van POR ENCIMA de esta ventana
