@@ -2017,8 +2017,22 @@ async function idMaquina(db) {
 // Su mano sale del catalogo y no de la tabla de cartas: las tiene todas,
 // siempre, y cuando entre el set 2 las tendra tambien sin tocar nada. Sin
 // repetir dentro de la misma mano, igual que las de verdad.
+//
+// SOLO DE SERIES ABIERTAS, y esto no es un detalle. El catalogo que recibe el
+// navegador trae nada mas lo abierto, asi que una carta de una serie que aun
+// no sale no existe para la pantalla del jugador: sale un "?" sin elemento ni
+// estrellas, y sin elemento no se puede contar cuanto le falta al rival para
+// cerrar. El 23 dic 2026, con la Expansion 1 todavia sin abrir, 19 de las 25
+// batallas contra la maquina se jugaron asi y la gente lo conto como que la
+// maquina ganaba sin cumplir las condiciones. Las cumplia; no se veia.
+//
+// Entre personas no pasaba: las cartas de una persona salen de su coleccion y
+// de una serie cerrada no hay cartas.
 function reparteMaquina(mano, cuantas) {
-  const quedan = CARTAS.map((c) => c.num).filter((n) => mano.indexOf(n) < 0);
+  const ahora = Date.now();
+  const quedan = CARTAS.filter((c) => serieAbierta(c.serie, ahora))
+    .map((c) => c.num)
+    .filter((n) => mano.indexOf(n) < 0);
   const sale = [];
   for (let i = 0; i < cuantas && quedan.length; i++) {
     const j = Math.floor(Math.random() * quedan.length);
@@ -2032,6 +2046,23 @@ function reparteMaquina(mano, cuantas) {
 // poner, que esta boca abajo, asi que decide con la misma informacion que
 // tendrias tu. Con todas las cartas ya tiene bastante ventaja en los empates
 // del mismo elemento, que los gana la de mas estrellas.
+// Quita de una mano lo que la pantalla del rival no sabria dibujar y rellena
+// el hueco con algo que si. Es para las partidas que ya estaban empezadas
+// cuando se arreglo lo de arriba, y para el dia que una serie se cierre.
+//
+// RELLENA, no se limita a quitar: una mano vacia dejaria a la maquina sin
+// carta que poner, y la partida colgada esperando para siempre una jugada que
+// no llega. Eso seria peor que el problema que arregla.
+function manoVisible(mano) {
+  const ahora = Date.now();
+  const vale = mano.filter((n) => {
+    const c = POR_NUM.get(n);
+    return c && serieAbierta(c.serie, ahora);
+  });
+  if (vale.length === mano.length) return mano;
+  return vale.concat(reparteMaquina(vale, mano.length - vale.length));
+}
+
 function juegaMaquina(mano) {
   if (!mano.length) return null;
   return mano[Math.floor(Math.random() * mano.length)];
@@ -2398,11 +2429,18 @@ async function poneDuelo(request, env) {
   // sitio, y hay que seguir sin pasarle d.pone_reta.
   const maqui = await idMaquina(db);
   if (maqui !== null && d.contra === maqui) {
-    const suya = juegaMaquina(leeLista(d.mano_contra));
+    // La mano se repasa antes de jugar: si trae algo de una serie cerrada se
+    // cambia por algo que el rival pueda ver. Se guarda ademas de usarse, que
+    // si no habria que repasarla otra vez en cada ronda.
+    const suMano = manoVisible(leeLista(d.mano_contra));
+    const suya = juegaMaquina(suMano);
     if (suya) {
       await db
-        .prepare("UPDATE duelos SET pone_contra = ?, movido = ? WHERE id = ? AND estado = 'jugando' AND pone_contra IS NULL")
-        .bind(suya, ahora, id)
+        .prepare(
+          `UPDATE duelos SET pone_contra = ?, mano_contra = ?, movido = ?
+            WHERE id = ? AND estado = 'jugando' AND pone_contra IS NULL`
+        )
+        .bind(suya, JSON.stringify(suMano), ahora, id)
         .run();
     }
   }

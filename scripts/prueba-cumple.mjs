@@ -1223,6 +1223,32 @@ console.log("\n--- los amigos ---");
   // Desde tu coleccion no va nadie: ahi no estas mirando a una persona.
   vale(/pideEsta\(a\.num\);/.test(paginaA),
     "pero desde tu coleccion no, que ahi no miras a nadie");
+
+  // --- tus amigos, arriba en "a quien" ---
+  // De sesenta nombres los que importan son tres o cuatro. No es una lista
+  // aparte: los mismos salen tambien abajo, es un atajo a la misma gente.
+  vale(/var deAmigos = tienen\.filter\(function\(g\)\{ return amigos\[g\.id\]; \}\);/.test(paginaA),
+    "en intercambios, los amigos que tienen esa carta salen aparte");
+  vale(/rotA\.textContent = "AMIGOS"/.test(paginaA) &&
+    /rotQ\.textContent = deAmigos\.length \? "O CUALQUIERA" : "A QUIEN"/.test(paginaA),
+    "y van ANTES que la lista entera");
+  vale(/function fichaDe\(g\)/.test(paginaA),
+    "el boton se arma una vez, que sale en las dos listas");
+  // Una peticion al abrir, NUNCA en el sondeo: el panel de intercambios se
+  // refresca solo, y una consulta de mas cada pocos segundos por sesenta
+  // personas es justo lo que no cabe en el tope de lecturas de D1.
+  vale(/await traeAmigos\(\);\s*\n\s*pinta\(\);/.test(paginaA) &&
+    /traeAmigos\(\)\.then\(pinta\)/.test(paginaA),
+    "se piden al abrir por los dos caminos");
+
+  // --- su carta sin dibujo tambien se pide ---
+  // Es un boton y NO lleva .no: .no es de las que el no tiene, que no son
+  // botones. Asi que ya sale con borde solido y el signo en claro; lo unico
+  // que le faltaba era que la pista lo dijera.
+  vale(!/button\.perf-r\.no/.test(paginaA),
+    "no hay CSS apuntando a un boton con .no, que no existe");
+  vale(/\(p\.tiene \|\| \[\]\)\.length[\s\S]{0,120}TODAVIA NO TIENE NINGUNA/.test(paginaA),
+    "y si no tiene ni una, la pista no manda tocar lo que no hay");
   // Entrar al intercambio cierra lo que lo tape: amigos (54) y el perfil (55)
   // van por encima de esa ventana (50), asi que si se quedan abiertos parece
   // que no ha pasado nada.
@@ -3287,18 +3313,42 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   // tiene todas y seguira teniendolas cuando entre el set 2.
   vale(!/INSERT INTO cartas[\s\S]{0,200}maquina/.test(esq),
     "no se le siembran cartas: las saca del catalogo");
+  // SU MANO SALE DEL CATALOGO, PERO SOLO DE LO ABIERTO. Esto es lo que mas
+  // caro ha salido de todo el modo batalla, asi que va con nombre y apellidos:
+  //
+  // El catalogo que recibe el navegador trae nada mas las series abiertas. Si
+  // la maquina juega una carta de una serie que todavia no sale, la pantalla
+  // del rival no sabe que es: la pinta como un "?" SIN ELEMENTO NI ESTRELLAS.
+  // Y sin elemento no se puede contar cuanto le falta al otro para cerrar, que
+  // es lo unico que se mira en una batalla. El 23 dic 2026, con la Expansion 1
+  // sin abrir, 19 de las 25 batallas contra la maquina se jugaron asi; la
+  // maquina gano 8 y la gente lo conto como que ganaba sin cumplir las
+  // condiciones. Las cumplia: no habia forma de verlo.
+  //
+  // Entre personas nunca paso, y por eso tardo en salir: las cartas de una
+  // persona salen de su coleccion, y de una serie cerrada no hay cartas.
   vale(/function reparteMaquina\(mano, cuantas\)/.test(fuente) &&
-    /CARTAS\.map\(\(c\) => c\.num\)/.test(fuente),
-    "su mano sale del catalogo entero");
+    /CARTAS\.filter\(\(c\) => serieAbierta\(c\.serie, ahora\)\)/.test(fuente) &&
+    !/CARTAS\.map\(\(c\) => c\.num\)/.test(fuente),
+    "la maquina reparte SOLO de series abiertas, nunca de una que no ha salido");
   vale(/if \(usuario === \(await idMaquina\(db\)\)\) return reparteMaquina\(mano, cuantas\);/.test(fuente),
     "y reparte la reconoce");
+  // Y las partidas que ya estaban empezadas se curan solas. RELLENANDO, que es
+  // la parte delicada: quitar sin rellenar dejaria a la maquina sin carta que
+  // poner y la partida colgada esperando para siempre. Eso seria peor.
+  vale(/function manoVisible\(mano\)/.test(fuente) &&
+    /return vale\.concat\(reparteMaquina\(vale, mano\.length - vale\.length\)\)/.test(fuente),
+    "y una mano con cartas de una serie cerrada se limpia y se RELLENA");
+  vale(/const suMano = manoVisible\(leeLista\(d\.mano_contra\)\)/.test(fuente) &&
+    /mano_contra = \?/.test(fuente),
+    "se repasa antes de jugar, y se guarda repasada");
 
   // Lo que mas facil seria romper: "uno en juego a la vez" NO puede valer
   // para la maquina. Si valiera, con cincuenta invitados solo uno podria
   // estar jugando contra ella en todo el salon.
   vale(/const jugando = esMaquina/.test(fuente),
     "la maquina juega contra muchos a la vez, que si no solo uno podria");
-  vale(/juegaMaquina\(leeLista\(d\.mano_contra\)\)/.test(fuente),
+  vale(/const suya = juegaMaquina\(suMano\)/.test(fuente),
     "pone su carta en la misma peticion, sin que nadie espere");
   // Y que decida sin mirar la carta boca abajo: si juegaMaquina recibiera
   // pone_reta, la maquina jugaria con informacion que ningun humano tiene.
@@ -3437,6 +3487,19 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
     "GANASTE y GANO caen en la misma fila, y sus elementos debajo");
 
   // ---- la carta que pierde la ronda ----
+  // UNA CARTA QUE ESTE CATALOGO NO CONOCE. No deberia llegar ninguna —la
+  // maquina solo juega de series abiertas— pero el catalogo del navegador trae
+  // solo lo abierto, asi que si alguna vez va por detras hay que enseñar ALGO.
+  // Antes el elemento salia "" y la ficha era un <b> completamente vacio: el
+  // rival ganaba rondas que no aparecian por ningun lado.
+  vale(/var SIN_NOMBRE = "\?"/.test(pagina) &&
+    /return c \? c\.elemento : SIN_NOMBRE/.test(pagina),
+    "una carta que el catalogo no conoce se marca, no se traga");
+  vale(/if\(e === SIN_NOMBRE\)\{[\s\S]{0,160}return b;/.test(pagina),
+    "y su ficha ocupa su sitio en el marcador, para poder contarlas");
+  vale(pagina.includes(".due-m-raro{"),
+    "con su propio estilo, sin color de elemento: no se sabe cual es");
+
   vale(pagina.includes(".due-pierde{filter:grayscale(1)"),
     "la carta que pierde la ronda se va a gris");
   // Por texto y no por regex: escribir la expresion aqui obliga a escapar los

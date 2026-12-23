@@ -1014,6 +1014,10 @@ button.perf-r:hover,button.perf-r:focus-visible{outline:none;border-color:var(--
 .perf-r.no{border-style:dashed;border-color:#1e1e1e;display:grid;place-items:center}
 .perf-r.no .cerrada{font-family:var(--pix);font-size:15px;color:#2f2f2f;line-height:1}
 .perf-r.no b{color:#333;background:none}
+/* SUYA, Y TU NO LA TIENES: el signo, pero se pide. Esa casilla es un boton y
+   NO lleva .no —.no es de las que el no tiene, que no son botones— asi que ya
+   sale con borde solido, el signo en claro y el cursor de mano. Se queda como
+   esta: lo unico que le faltaba era que la pista lo dijera. */
 
 .perf-elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px;margin-top:10px}
 .perf-e{aspect-ratio:16/9;border:1px solid var(--line);background:#0d0d0d;padding:0;cursor:pointer;
@@ -1344,6 +1348,10 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 /* La carta que perdio la ronda. Gris y algo mas apagada, que solo quitarle el
    color la dejaba casi igual de viva que la otra. */
 .due-pierde{filter:grayscale(1) brightness(.55)}
+/* La ronda ganada con una carta que este catalogo no conoce. Sin color de
+   elemento, porque no se sabe cual es, pero visible: lo que hace falta es
+   poder contarlas. */
+.due-m-raro{color:var(--dim2)}
 /* El simbolo del elemento, a la altura de la letra que lleva al lado. */
 
 .due-mano .tru-ficha:disabled{opacity:.45;cursor:default}
@@ -3328,7 +3336,15 @@ var pedirGato = null;
       }
 
       mete(cuerpo, "p", "perf-tit", "SUS CARTAS");
-      mete(cuerpo, "p", "perf-pista", "TOCA UNA DE LAS SUYAS PARA PEDIRSELA");
+      // Dice "las suyas" y no "las que no tengas": tambien se piden las que ya
+      // tienes, para juntar repetidas. Las apagadas no son suyas y no se tocan.
+      //
+      // Y si no tiene ninguna, se dice. Con una coleccion pequeña eso pasa a
+      // menudo, y una pista que manda tocar algo que no existe hace parecer que
+      // la pantalla esta rota.
+      mete(cuerpo, "p", "perf-pista", (p.tiene || []).length
+        ? "TOCA CUALQUIERA DE LAS SUYAS PARA PEDIRSELA"
+        : "TODAVIA NO TIENE NINGUNA CARTA QUE PEDIRLE");
       var tiene = {};
       for(var t = 0; t < (p.tiene || []).length; t++) tiene[p.tiene[t]] = true;
       // LAS ILUSTRACIONES SON DE QUIEN LAS TIENE, no de quien estas mirando. Ver
@@ -4358,6 +4374,19 @@ var pideEsta = null;
   // es el amigo cuyo perfil estabas mirando. Con sesenta jugadores eso es
   // mandarle la oferta a un desconocido creyendo que se la mandas a el.
   var pedidaParaId = null;
+  // Quienes son tus amigos, para ponerlos arriba en "A QUIEN". Se pide UNA VEZ
+  // al abrir el panel y NUNCA en el sondeo: con sesenta jugadores, una consulta
+  // de mas cada pocos segundos es justo lo que no cabe en el tope de lecturas.
+  var amigos = {};
+  async function traeAmigos(){
+    try {
+      var r = await fetch("/api/cumple/amigos", { headers: { "Accept": "application/json" } });
+      if(!r.ok) return;
+      var j = await r.json();
+      amigos = {};
+      (j.amigos || []).forEach(function(q){ amigos[q.id] = true; });
+    } catch(e){ /* sin amigos se pinta la lista de siempre */ }
+  }
   var cuerpo = document.getElementById("tru-cuerpo");
   var cuenta = document.getElementById("tru-num");
   var estado = document.getElementById("tru-estado");
@@ -5084,12 +5113,9 @@ var pideEsta = null;
 
         // ---- a quien ----
         if(quiero){
-          var rotQ = document.createElement("label");
-          rotQ.textContent = "A QUIEN";
-          caja.appendChild(rotQ);
-          var gente = document.createElement("div");
-          gente.className = "tru-gente";
-          tienen.forEach(function(g){
+          // El boton de una persona. Sale dos veces: una arriba entre tus
+          // amigos y otra abajo en la lista entera, asi que se arma aqui.
+          function fichaDe(g){
             var b = document.createElement("button");
             b.className = "tru-g" + (String(g.id) === String(aQuienId) ? " puesta" : "");
             b.type = "button";
@@ -5108,8 +5134,30 @@ var pideEsta = null;
               aQuienId = g.id;
               dibuja();
             });
-            gente.appendChild(b);
-          });
+            return b;
+          }
+
+          // TUS AMIGOS PRIMERO. De sesenta nombres, los que te importan son
+          // tres o cuatro, y con la carta ya elegida casi siempre es a uno de
+          // ellos a quien se la pides. Van tambien abajo, en la lista entera:
+          // no es una lista aparte, es un atajo a la misma gente.
+          var deAmigos = tienen.filter(function(g){ return amigos[g.id]; });
+          if(deAmigos.length){
+            var rotA = document.createElement("label");
+            rotA.textContent = "AMIGOS";
+            caja.appendChild(rotA);
+            var gAmi = document.createElement("div");
+            gAmi.className = "tru-gente";
+            deAmigos.forEach(function(g){ gAmi.appendChild(fichaDe(g)); });
+            caja.appendChild(gAmi);
+          }
+
+          var rotQ = document.createElement("label");
+          rotQ.textContent = deAmigos.length ? "O CUALQUIERA" : "A QUIEN";
+          caja.appendChild(rotQ);
+          var gente = document.createElement("div");
+          gente.className = "tru-gente";
+          tienen.forEach(function(g){ gente.appendChild(fichaDe(g)); });
           caja.appendChild(gente);
           if(!dables.length) vacio(caja, "No te queda otra carta que darle a cambio de esa.");
         }
@@ -5152,10 +5200,14 @@ var pideEsta = null;
 
   }
 
-  boton.addEventListener("click", function(){
+  boton.addEventListener("click", async function(){
     blip("sel");
     dilo("");
     capa.hidden = false;
+    pinta();
+    // Despues de pintar: la lista sale ya y los amigos se colocan arriba en
+    // cuanto llegan. Esperar a la peticion dejaria el panel en blanco.
+    await traeAmigos();
     pinta();
   });
   // La entrada desde la coleccion. Es el camino natural —veo un hueco, lo
@@ -5177,6 +5229,9 @@ var pideEsta = null;
     });
     capa.hidden = false;
     pinta();
+    // Igual que arriba: entrando por aqui tambien hacen falta, y tambien
+    // despues de pintar.
+    traeAmigos().then(pinta);
   };
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
   // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
@@ -5324,7 +5379,14 @@ var pideEsta = null;
   var haciendo = false;
 
   function dilo(t){ estado.textContent = t || ""; }
-  function el(n){ var c = PORNUM[n]; return c ? c.elemento : ""; }
+  // Una carta que este catalogo no conoce. No deberia pasar —la maquina solo
+  // juega de series abiertas desde el 23 dic— pero el catalogo del navegador
+  // trae solo lo abierto, asi que si alguna vez va por detras del servidor hay
+  // que enseñar ALGO. Antes devolvia "" y la ficha salia completamente en
+  // blanco: el rival ganaba rondas que no se veian por ningun lado, y desde
+  // fuera parecia que ganaba sin cumplir las condiciones.
+  var SIN_NOMBRE = "?";
+  function el(n){ var c = PORNUM[n]; return c ? c.elemento : SIN_NOMBRE; }
 
   // ---- piezas sueltas ----
 
@@ -5405,6 +5467,14 @@ var pideEsta = null;
 
   function etiquetaEl(e){
     var b = document.createElement("b");
+    // La desconocida no lleva color de elemento ni simbolo: no se sabe cual
+    // es. Pero OCUPA SU SITIO, que es lo unico que de verdad hace falta para
+    // contar cuantas rondas lleva ganadas cada uno.
+    if(e === SIN_NOMBRE){
+      b.className = "due-m-raro";
+      b.textContent = SIN_NOMBRE;
+      return b;
+    }
     b.className = "el-" + e;
     b.innerHTML = dibujoEl(e);
     b.appendChild(document.createTextNode(e));
