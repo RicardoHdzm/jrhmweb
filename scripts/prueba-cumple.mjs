@@ -83,7 +83,9 @@ async function entra(correo, nombre, retraso) {
   return c;
 }
 
-const TABLAS = ["trueques", "cartas", "sobres", "sesiones", "ligas", "usuarios"];
+// amigos va antes que usuarios: apunta a usuarios con ON DELETE CASCADE, y
+// borrar primero al dueño dejaria el orden a merced de la clave ajena.
+const TABLAS = ["amigos", "trueques", "cartas", "sobres", "sesiones", "ligas", "usuarios"];
 
 // El calculo de sobres del worker, recortado y traido aqui. Se recorta en vez
 // de importar porque src/cumple.js es un modulo de Worker y traerlo entero
@@ -946,7 +948,9 @@ console.log("\n--- el perfil ---");
   vale(paginaP.includes("#perf{z-index:55}"),
     "el perfil va por encima del panel de batalla, que es desde donde se abre");
   vale(paginaP.includes("window.abrePerfil"), "y se puede abrir el de otra persona");
-  vale(/button\.due-t-n\{/.test(paginaP), "el nombre de la tabla de victorias es un boton");
+  // Por donde se entra a un perfil ajeno lo guarda la seccion de los amigos,
+  // que es de donde se entra desde que Rick quito el acceso por la tabla de
+  // victorias: un perfil lo ve quien acepto que lo vieras.
   // El nombre lo escribe un invitado: nunca por innerHTML.
   vale(!/innerHTML\s*=\s*[^;]*p\.nombre/.test(paginaP), "el nombre del perfil no entra por innerHTML");
   // Y la rejilla del perfil no lleva el "x2" que si lleva tu coleccion. Se mira
@@ -1031,6 +1035,129 @@ console.log("\n--- el perfil ---");
   // El tono de "guardado" se llama listo, no bien: blip() ignora el que no
   // conoce, asi que un nombre mal escrito no falla, simplemente no suena.
   vale(!/blip\("bien"\)/.test(paginaP), "no se llama a ningun sonido que no exista");
+}
+
+console.log("\n--- los amigos ---");
+{
+  // Por lo mismo que arriba: pagina/esq se declaran mas abajo en el archivo.
+  const paginaA = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+  const esqA = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+
+  for (const t of TABLAS) sql("DELETE FROM " + t);
+  const uno = await entra("amia@ejemplo.test", "Amiga", 0);
+  const dos = await entra("amib@ejemplo.test", "Amigo", 0);
+  const tres = await entra("amic@ejemplo.test", "Amigui", 0);
+  const idA = sql("SELECT id FROM usuarios WHERE correo = 'amia@ejemplo.test'")[0].id;
+  const idB = sql("SELECT id FROM usuarios WHERE correo = 'amib@ejemplo.test'")[0].id;
+  const idC = sql("SELECT id FROM usuarios WHERE correo = 'amic@ejemplo.test'")[0].id;
+
+  vale((await uno("amigos")).datos.amigos.length === 0, "de salida no tienes ninguno");
+  vale((await uno("amigo", { id: idB })).datos.estado === "pendiente", "le pides amistad a alguien");
+
+  const miA = (await uno("amigos")).datos;
+  vale(miA.enviadas.length === 1 && miA.enviadas[0].nombre === "Amigo", "y te sale como enviada");
+  vale(miA.recibidas.length === 0 && miA.amigos.length === 0, "pero todavia no es tu amigo");
+  // Los nombres para el buscador viajan con los amigos y NO se piden a /gente,
+  // que para sacarlos lee ademas la tabla entera de cartas: es la consulta mas
+  // cara del sitio y esta ventana se abre a menudo. Esto son filas de usuarios.
+  vale(Array.isArray(miA.todos) && miA.todos.length === 2, "y vienen los nombres de los demas, para buscar");
+  vale(miA.todos.every((g) => g.nombre && g.correo === undefined), "sin el correo de nadie");
+
+  const suA = (await dos("amigos")).datos;
+  vale(suA.recibidas.length === 1 && suA.recibidas[0].nombre === "Amiga", "al otro le sale como recibida");
+  vale((await dos("yo")).datos.amigan === 1, "y su boton tiene de que avisar");
+
+  // Aceptar es de quien recibe. Que el que pide pueda aceptar su propia
+  // peticion seria regalarse amigos.
+  vale((await uno("amigo-responder", { id: idB, si: true })).status === 404,
+    "quien pide no puede aceptarse a si mismo");
+  vale((await dos("amigo-responder", { id: idA, si: true })).datos.estado === "si", "quien recibe si");
+  vale((await uno("amigos")).datos.amigos.length === 1, "y ya son amigos por los dos lados");
+  vale((await dos("amigos")).datos.amigos.length === 1, "los dos, que la amistad es mutua");
+  vale((await dos("yo")).datos.amigan === 0, "y el aviso se apaga");
+
+  vale((await uno("amigo", { id: idA })).status === 400, "no puedes pedirtelo a ti");
+  vale((await uno("amigo", { id: 999999 })).status === 404, "ni a alguien que no existe");
+  const maq = sql("SELECT id FROM usuarios WHERE correo = 'maquina@jrhm.local'")[0];
+  if (maq) vale((await uno("amigo", { id: maq.id })).status === 404,
+    "ni a la maquina, que contesta lo mismo que alguien que no esta");
+
+  // Un no no deja a nadie encerrado: se puede volver a pedir, que es como se
+  // arregla un no dado sin querer.
+  await uno("amigo", { id: idC });
+  vale((await tres("amigo-responder", { id: idA, si: false })).datos.estado === "no", "se puede decir que no");
+  vale((await tres("amigos")).datos.recibidas.length === 0, "y la solicitud desaparece");
+  vale((await uno("amigos")).datos.enviadas.length === 0, "tambien de la lista del que pidio");
+  vale((await uno("amigo", { id: idC })).datos.estado === "pendiente", "y se puede volver a pedir");
+  vale((await tres("amigos")).datos.recibidas.length === 1, "y llega otra vez");
+
+  // EL CEPO DE LAS PETICIONES CRUZADAS. Si cada uno pide al otro y las dos se
+  // quedan pendientes, los dos ven "ya lo pedi" y ninguno ve nada que
+  // contestar. Por eso pedirselo a quien ya te lo pidio cuenta como aceptar.
+  sql("DELETE FROM amigos");
+  await uno("amigo", { id: idB });
+  vale((await dos("amigo", { id: idA })).datos.estado === "si",
+    "pedirselo a quien ya te lo pidio es decir que si");
+  vale((await uno("amigos")).datos.amigos.length === 1 &&
+       (await uno("amigos")).datos.recibidas.length === 0, "y no queda nada pendiente");
+
+  vale((await sinSesion("amigos")).status === 401, "un desconocido no ve amigos de nadie");
+  vale((await sinSesion("amigo", { id: idB })).status === 401, "ni pide amistad");
+  vale((await sinSesion("amigo-responder", { id: idA, si: true })).status === 401, "ni contesta por otro");
+
+  vale(/CREATE TABLE IF NOT EXISTS amigos/.test(esqA), "la base tiene la tabla de amigos");
+  vale(/amigos_para ON amigos \(para, estado\)/.test(esqA),
+    "con indice para el aviso, que se pregunta en cada entrada");
+
+  // --- la pantalla ---
+  vale(paginaA.includes('id="ver-ami"') && paginaA.includes('id="ami-cuerpo"'),
+    "hay un boton de amigos y su panel");
+  vale(/verAmi\.classList\.toggle\("avisa", SESION\.amigan > 0\)/.test(paginaA),
+    "el boton avisa cuando alguien te pidio amistad");
+  // El aviso solo llega si SESION lo lleva, y SESION se copia campo a campo:
+  // un campo que no este en esa lista no existe para la pagina por mucho que el
+  // servidor lo mande. Ya paso una vez.
+  vale(/SESION\.amigan = d\.amigan/.test(paginaA), "y el campo entra de verdad en la sesion");
+  vale(/due-busca-in/.test(paginaA.slice(paginaA.indexOf('id="ver-ami"'))),
+    "el panel tiene buscador para filtrar nombres");
+  // plano() vive dentro de cada panel: el de batalla y el del admin tienen el
+  // suyo. El de amigos tambien, y sin el el panel entero reventaba.
+  vale((paginaA.match(/function plano\(s\)\{/g) || []).length >= 2,
+    "y su propia funcion de aplanar nombres, que no es global");
+
+  // Los amigos arriba en retar. Lo que se puede hacer no cambia: a cualquiera
+  // se le reta igual buscandolo mas abajo.
+  vale(paginaA.includes("due-ami-t") && /tAmi\.textContent = "TUS AMIGOS"/.test(paginaA),
+    "en batalla tus amigos salen arriba en su propia lista");
+  vale(/async function traeAmigos/.test(paginaA), "que se piden al abrir el panel");
+  // NUNCA en el sondeo: ese pregunta cada dos segundos y es lo que mas toca la
+  // base de todo el sitio.
+  vale(/await traeGente\(\);\s*await traeAmigos\(\);/.test(paginaA),
+    "una vez al abrir y no en el sondeo de cada dos segundos");
+
+  // La carta de un amigo lleva derecho a proponerle el cambio por ella.
+  vale(/var cas = mete\(rej2, lo \? "button" : "div", "perf-r"/.test(paginaA),
+    "en el perfil de otro, las cartas que SI tiene son botones");
+  vale(/aria-label", "Pedirle " \+ ca\.nombre/.test(paginaA) && /pideEsta\(num\)/.test(paginaA),
+    "y llevan a proponerle el intercambio por esa carta");
+  // Entrar al intercambio cierra lo que lo tape: amigos (54) y el perfil (55)
+  // van por encima de esa ventana (50), asi que si se quedan abiertos parece
+  // que no ha pasado nada.
+  vale(/if\(p !== capa\) p\.hidden = true;/.test(paginaA),
+    "y entrar al intercambio cierra los paneles que lo taparian");
+
+  // Y la tabla de lideres deja de abrir perfiles: a un perfil se entra por
+  // AMIGOS, que es gente que acepto que la miraras.
+  vale(!/button\.due-t-n/.test(paginaA), "la tabla de lideres ya no abre perfiles");
+  vale(/var n = document\.createElement\("span"\);\s*n\.className = "due-t-n"/.test(paginaA),
+    "y su nombre vuelve a ser texto, no un boton que no hace nada");
+
+  // Los nombres los escriben los invitados: textContent siempre.
+  const bloqueAmi = paginaA.slice(paginaA.indexOf('id="ver-ami"'));
+  vale(!/innerHTML\s*=\s*[^;]*(q\.nombre|g\.nombre)/.test(bloqueAmi),
+    "ningun nombre del panel de amigos entra por innerHTML");
+
+  sql("DELETE FROM amigos");
 }
 
 console.log("\n--- el catálogo ---");
@@ -2652,14 +2779,14 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // es la gracia: obliga a mirar si el nuevo tambien se cerraba tocando fuera,
   // que es el accidente que esto vino a cortar.
   const avisos = (pagina.match(/Tocar fuera no cierra: solo el boton/g) || []).length;
-  vale(avisos === 6, "y las seis lo dicen donde estaba el cierre (" + avisos + ")");
+  vale(avisos === 7, "y las siete lo dicen donde estaba el cierre (" + avisos + ")");
   // Escape si sigue valiendo: no se pulsa sin querer, y en el telefono ni
   // existe, que es donde estaba el problema.
   // DOS de burbuja, no cuatro. Uno se fue con la ventana de la coleccion, que
   // ahora vive dentro del perfil. El otro era el de la capa de compartir, que
   // pasa a ser de captura y se cuenta aparte, justo debajo.
   const escapes = (pagina.match(/ev\.key === "Escape"\) capa\.hidden = true/g) || []).length;
-  vale(escapes === 2, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
+  vale(escapes === 3, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
 
   // LA CAPA DE COMPARTIR VA POR ENCIMA DEL PERFIL. Estuvo en 50 mientras
   // COMPARTIR vivia en la coleccion, que tambien era un .col de 50: empatados,

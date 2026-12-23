@@ -819,6 +819,14 @@ async function yo(request, env) {
   )
     .bind(Date.now() - DUELO_CADUCA, usuario.id, usuario.id)
     .first();
+  // Y las solicitudes de amistad sin contestar, por lo mismo que las otras dos:
+  // no hay notificaciones todavia, asi que si el boton no avisa, una solicitud
+  // se queda ahi para siempre y nadie se entera. Va por el indice amigos_para.
+  const amigan = await db.prepare(
+    "SELECT COUNT(*) AS n FROM amigos WHERE para = ? AND estado = 'pendiente'"
+  )
+    .bind(usuario.id)
+    .first();
   const coleccion = await coleccionDe(db, usuario.id);
   const golds = await goldsDe(db, usuario.id);
   let estado = estadoSobres(usuario.alta, abiertos.n, Date.now(), extrasDe(usuario));
@@ -871,6 +879,7 @@ async function yo(request, env) {
     distintas: Object.keys(coleccion).length,
     esperan: esperan.n,
     retan: retan.n,
+    amigan: amigan.n,
     duelo: enJuego.n > 0,
     // Las series que ya abrieron, con su nombre y su color, para que la pagina
     // pinte el selector de sobres sin saberse las reglas. Antes del 24 aqui
@@ -1446,6 +1455,127 @@ async function cambiaAvatar(request, env) {
 
 // El color del perfil. Solo los de la lista: lo que llegue de fuera no se
 // guarda, aunque sea un color valido de CSS. Mandar null vuelve al dorado.
+/* ===== los amigos =====
+Una fila por pareja en `amigos`, con quien pidio en `de`. La amistad es mutua
+al aceptarse, pero la peticion no lo es, asi que todas las consultas de amigos
+miran los DOS lados: `(de = ? OR para = ?)`. */
+
+// Como esta la cosa entre dos personas, mirando la fila venga de donde venga.
+async function entreDos(db, uno, otro) {
+  return db.prepare(
+    'SELECT de, para, estado FROM amigos WHERE (de = ? AND para = ?) OR (de = ? AND para = ?)'
+  ).bind(uno, otro, otro, uno).first();
+}
+
+async function misAmigos(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+  const db = env.CUMPLE_DB;
+
+  // Todo lo que te toca de amigos en una consulta: los que ya lo son, los que
+  // te han pedido y los que esperas. Partirlo en tres costaria tres lecturas
+  // de la misma tabla, y esto se pide cada vez que abres el panel.
+  const { results } = await db.prepare(
+    `SELECT a.de, a.para, a.estado, a.creado,
+            u.id AS otro_id, u.nombre AS otro_nombre, u.avatar AS otro_avatar, u.color AS otro_color
+       FROM amigos a
+       JOIN usuarios u ON u.id = CASE WHEN a.de = ? THEN a.para ELSE a.de END
+      WHERE (a.de = ? OR a.para = ?) AND a.estado <> 'no'
+      ORDER BY u.nombre COLLATE NOCASE`
+  ).bind(usuario.id, usuario.id, usuario.id).all();
+
+  const amigos = [], recibidas = [], enviadas = [];
+  for (const r of results || []) {
+    // El avatar viaja como la carta entera, igual que en el perfil: la pagina
+    // no tiene por que saber convertir un numero en una ilustracion.
+    const carta = r.otro_avatar ? CARTAS.find((c) => c.num === r.otro_avatar) : null;
+    const quien = {
+      id: r.otro_id,
+      nombre: r.otro_nombre,
+      avatar: carta && serieAbierta(carta.serie, Date.now())
+        ? { num: carta.num, img: carta.img, alt: carta.alt } : null,
+      color: COLORES.includes(r.otro_color) ? r.otro_color : null,
+      desde: r.creado,
+    };
+    if (r.estado === 'si') amigos.push(quien);
+    else if (r.para === usuario.id) recibidas.push(quien);
+    else enviadas.push(quien);
+  }
+
+  // Los nombres de todos, para el buscador de "pedir amistad". Van AQUI y no
+  // pidiendo /gente, que para sacar estos sesenta nombres lee ademas la tabla
+  // entera de cartas: es la consulta mas cara del sitio y la que mas pesa en el
+  // tope diario de D1. Esto son sesenta filas de usuarios y nada mas.
+  const { results: todos } = await db.prepare(
+    `SELECT id, nombre FROM usuarios
+      WHERE id <> ? AND correo <> ?
+      ORDER BY nombre COLLATE NOCASE`
+  ).bind(usuario.id, CORREO_MAQUINA).all();
+
+  return json({ amigos, recibidas, enviadas, todos: todos || [] });
+}
+
+async function pideAmigo(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return mal('Peticion invalida.'); }
+  const id = Number(cuerpo && cuerpo.id);
+  if (!Number.isInteger(id) || id < 1) return mal('Peticion invalida.');
+  if (id === usuario.id) return mal('No puedes pedirtelo a ti.', 400);
+
+  const db = env.CUMPLE_DB;
+  const otro = await db.prepare('SELECT id, correo FROM usuarios WHERE id = ?').bind(id).first();
+  // La maquina contesta lo mismo que alguien que no existe: no es una persona
+  // y no hace falta confirmar que esta ahi.
+  if (!otro || otro.correo === CORREO_MAQUINA) return mal('No encontramos a esa persona.', 404);
+
+  const ahora = Date.now();
+  const ya = await entreDos(db, usuario.id, id);
+  if (ya && ya.estado === 'si') return json({ estado: 'si' });
+  // Si ya te lo habia pedido la otra persona, pedirselo tu es decir que si.
+  // Dos peticiones cruzadas que se quedan las dos pendientes es un cepo: cada
+  // uno ve que ya lo pidio y ninguno ve nada que contestar.
+  if (ya && ya.estado === 'pendiente' && ya.para === usuario.id) {
+    await db.prepare("UPDATE amigos SET estado = 'si', movido = ? WHERE de = ? AND para = ?")
+      .bind(ahora, id, usuario.id).run();
+    return json({ estado: 'si' });
+  }
+  if (ya && ya.estado === 'pendiente') return json({ estado: 'pendiente' });
+
+  // Reescribe la fila: asi un "no" de antes no deja a nadie sin poder volver a
+  // pedirlo, que es como se arregla un no dado sin querer.
+  await db.prepare(
+    `INSERT INTO amigos (de, para, estado, creado, movido) VALUES (?, ?, 'pendiente', ?, ?)
+       ON CONFLICT (de, para) DO UPDATE SET estado = 'pendiente', creado = ?, movido = ?`
+  ).bind(usuario.id, id, ahora, ahora, ahora, ahora).run();
+  return json({ estado: 'pendiente' });
+}
+
+async function respondeAmigo(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return mal('Peticion invalida.'); }
+  const id = Number(cuerpo && cuerpo.id);
+  if (!Number.isInteger(id) || id < 1) return mal('Peticion invalida.');
+  const si = cuerpo.si === true;
+
+  // Solo contesta quien recibio: la fila tiene que ir del otro hacia ti. Que
+  // el que pide pueda "aceptar" su propia peticion seria regalarse amigos.
+  const db = env.CUMPLE_DB;
+  const fila = await db
+    .prepare("SELECT de FROM amigos WHERE de = ? AND para = ? AND estado = 'pendiente'")
+    .bind(id, usuario.id).first();
+  if (!fila) return mal('Esa solicitud ya no esta.', 404);
+
+  await db.prepare('UPDATE amigos SET estado = ?, movido = ? WHERE de = ? AND para = ?')
+    .bind(si ? 'si' : 'no', Date.now(), id, usuario.id).run();
+  return json({ estado: si ? 'si' : 'no' });
+}
+
 async function cambiaColor(request, env) {
   const usuario = await quienEs(request, env);
   if (!usuario) return mal('Entra primero.', 401);
@@ -2909,6 +3039,9 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'nombre' && post) return cambiaNombre(request, env);
   if (ruta === 'avatar' && post) return cambiaAvatar(request, env);
   if (ruta === 'color' && post) return cambiaColor(request, env);
+  if (ruta === 'amigos' && get) return misAmigos(request, env);
+  if (ruta === 'amigo' && post) return pideAmigo(request, env);
+  if (ruta === 'amigo-responder' && post) return respondeAmigo(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);
   if (ruta === 'responder' && post) return respondeTrueque(request, env);

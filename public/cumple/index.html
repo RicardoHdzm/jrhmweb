@@ -828,12 +828,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    la tabla, que es de donde saliste. */
 #perf{z-index:55}
 
-/* El nombre de la tabla de victorias es un boton, pero tiene que seguir
-   leyendose como texto: hereda todo y solo se enciende al tocarlo. */
-button.due-t-n{background:none;border:0;padding:0;font:inherit;color:inherit;
-  letter-spacing:inherit;text-align:left;cursor:pointer}
-button.due-t-n:hover,button.due-t-n:focus-visible{outline:none;color:var(--hot);text-decoration:underline}
-
 /* EL PERFIL ES UNA CARTA. Todo el sitio habla en cartas —la pantalla de entrar
    es una que gira— y el perfil era un documento: cuatro bloques apilados del
    mismo peso, como un panel de administracion, con el avatar a 74 pixeles en un
@@ -845,6 +839,28 @@ button.due-t-n:hover,button.due-t-n:focus-visible{outline:none;color:var(--hot);
    color de uno no se escape al resto del sitio, donde --oro significa STRICKE y
    no "el color de fulano"; y porque la coleccion cuelga del panel pero fuera de
    este cuerpo, asi que sus STRICKES siguen siendo doradas pase lo que pase. */
+/* AMIGOS. Casi todo sale prestado de intercambios y de batalla: la fila de una
+   persona es .tru-g, el buscador es .due-busca, el titulo de seccion es
+   .perf-tit. Aqui solo esta lo que de verdad no existia. */
+#ami{z-index:54}
+/* Debajo del perfil (55), que se abre DESDE aqui al tocar un amigo, y encima
+   de los demas paneles (50), por si se llega con otro abierto. */
+.ami-par{display:flex;gap:6px;flex:none}
+.ami-si,.ami-no{font-family:var(--pix);font-size:5.5px;letter-spacing:.08em;
+  padding:7px 9px;cursor:pointer;background:none;border:1px solid var(--line)}
+.ami-si{color:var(--bien);border-color:var(--bien)}
+.ami-no{color:var(--dim2)}
+.ami-si:hover,.ami-si:focus-visible{outline:none;background:var(--bien);color:#000}
+.ami-no:hover,.ami-no:focus-visible{outline:none;color:var(--mal);border-color:var(--mal)}
+/* El avatar del amigo, del tamaño de la linea: a esta escala la ilustracion no
+   se reconoce, pero el color y la silueta si, y con eso se encuentra a alguien
+   en una lista mucho antes que leyendo. */
+.ami-cara{width:26px;height:26px;flex:none;overflow:hidden;background:#0d0d0d;
+  border:1px solid var(--c,var(--line))}
+.ami-cara img{width:100%;height:100%;object-fit:cover;display:block}
+.ami-espera{margin-left:auto;font-family:var(--pix);font-size:5px;
+  color:var(--dim2);letter-spacing:.09em;flex:none}
+
 #perf-cuerpo{--acento:var(--oro)}
 /* La coleccion cuelga del panel dentro de una caja propia, un nivel mas abajo
    que antes. .col-in separa a sus hijos con rejilla, y esa caja es ahora UN
@@ -957,7 +973,15 @@ button.due-t-n:hover,button.due-t-n:focus-visible{outline:none;color:var(--hot);
 /* Columnas fijas y no auto-fill: con un minimo en pixeles el mismo numero
    daba dos columnas en el telefono y ocho en escritorio, y las dos puntas
    estaban mal. Tres y cinco se eligen aqui y no cambian solas. */
+/* La pista de que las casillas se tocan. Sin ella la rejilla parece una lista
+   y nadie prueba a tocarla: es el camino corto a proponer un cambio, y si no se
+   ve, no existe. */
+.perf-pista{font-family:var(--pix);font-size:5px;color:var(--dim2);
+  letter-spacing:.09em;line-height:2;margin:-4px 0 9px}
 .perf-rej{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+/* Boton, pero tiene que seguir pareciendo una casilla. */
+button.perf-r{padding:0;cursor:pointer;font:inherit;color:inherit}
+button.perf-r:hover,button.perf-r:focus-visible{outline:none;border-color:var(--hot)}
 @media (min-width:620px){ .perf-rej{grid-template-columns:repeat(5,1fr)} }
 .perf-r{aspect-ratio:16/10;border:1px solid var(--line);background:#0d0d0d;position:relative;
   overflow:hidden}
@@ -1313,6 +1337,10 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 /* El buscador de la lista de invitados. Se queda pegado arriba de su seccion:
    con cincuenta filas, al bajar se perdia de vista justo cuando hace falta.
    Mismo truco que el del admin. */
+/* El rotulo de la lista de amigos de retar. Mas pequeño que un titulo de
+   seccion: esto no es una seccion aparte, es la misma lista ordenada. */
+.due-ami-t{font-family:var(--pix);font-size:5.5px;color:var(--dim2);
+  letter-spacing:.11em;line-height:2;margin:0 0 6px}
 .due-busca{position:sticky;top:0;z-index:2;background:var(--bg);
   padding:2px 0 8px;display:grid;gap:6px}
 .due-busca-in{width:100%;font-family:var(--pix);font-size:7px;color:var(--ink);
@@ -1687,6 +1715,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
            abajo. Para devolverla, quitar el hidden de esta linea. -->
       <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
       <button class="btn" id="ver-perf" type="button">MI PERFIL</button>
+                <button class="btn" id="ver-ami" type="button">AMIGOS</button>
       <button class="btn" id="ver-tru" type="button">INTERCAMBIOS</button>
       <button class="btn" id="ver-due" type="button">MODO BATALLA</button>
       <button class="btn" id="ver-reglas" type="button">REGLAS</button>
@@ -1710,6 +1739,20 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
      Las pestañas viven FUERA de #perf-cuerpo porque el perfil se repinta
      entero cada vez que se abre (innerHTML = "") y se las llevaria por
      delante. -->
+<!-- LOS AMIGOS. Tres cosas en una ventana: quien te ha pedido, quien ya lo es,
+     y el buscador para pedirselo a alguien. El buscador va ABAJO: lo que mas se
+     abre esta ventana es para contestar, no para buscar. -->
+<div class="col" id="ami" hidden>
+  <div class="col-in" role="dialog" aria-label="Amigos">
+    <div class="col-cab">
+      <p class="col-tit">AMIGOS</p>
+      <p class="col-num" id="ami-num"></p>
+      <button class="btn" id="ami-cerrar" type="button">CERRAR</button>
+    </div>
+    <div id="ami-cuerpo"></div>
+  </div>
+</div>
+
 <div class="col" id="perf" hidden>
   <div class="col-in" role="dialog" aria-label="Perfil">
     <div class="col-cab">
@@ -3245,13 +3288,28 @@ var pedirGato = null;
       }
 
       mete(cuerpo, "p", "perf-tit", "SUS CARTAS");
+      mete(cuerpo, "p", "perf-pista", "TOCA UNA DE LAS SUYAS PARA PEDIRSELA");
       var tiene = {};
       for(var t = 0; t < (p.tiene || []).length; t++) tiene[p.tiene[t]] = true;
       var rej2 = mete(cuerpo, "div", "perf-rej");
       for(var n = 0; n < ARTES.length; n++){
         var ca = ARTES[n];
         var lo = !!tiene[ca.num];
-        var cas = mete(rej2, "div", "perf-r" + (lo ? "" : " no"));
+        // Las SUYAS son botones y llevan derecho a proponerle el cambio por esa
+        // carta. Las que no tiene, no: pedirle algo que no tiene no es nada.
+        var cas = mete(rej2, lo ? "button" : "div", "perf-r" + (lo ? "" : " no"));
+        if(lo){
+          cas.type = "button";
+          cas.setAttribute("aria-label", "Pedirle " + ca.nombre + " a " + p.nombre);
+          (function(num){
+            cas.addEventListener("click", function(){
+              if(!pideEsta) return;
+              blip("sel");
+              capa.hidden = true;
+              pideEsta(num);
+            });
+          })(ca.num);
+        }
         if(lo){
           var img = document.createElement("img");
           img.src = ca.img; img.alt = ca.alt; img.loading = "lazy";
@@ -3372,9 +3430,253 @@ var pedirGato = null;
   window.abrePerfil = function(id){ blip("sel"); abre(id); };
 
   boton.addEventListener("click", function(){ blip("sel"); abre(null); });
-cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
-// Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
-addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
+  cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
+  // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
+  addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
+})();
+
+/* ===== los amigos =====
+Tres cosas en una ventana: quien te ha pedido, quien ya lo es, y el buscador
+para pedirselo a alguien. El orden no es alfabetico ni casual: lo que mas se
+abre esta ventana es para CONTESTAR, asi que lo que espera respuesta va arriba
+y el buscador al final. */
+(function(){
+  var boton = document.getElementById("ver-ami");
+  var capa = document.getElementById("ami");
+  if(!boton || !capa) return;
+  var cuerpo = document.getElementById("ami-cuerpo");
+  var cuenta = document.getElementById("ami-num");
+  var cerrar = document.getElementById("ami-cerrar");
+
+  // Lo escrito en el buscador vive aqui fuera y no en la caja, por lo mismo que
+  // en batalla: el panel se repinta entero al contestar una solicitud, y si el
+  // texto viviera solo en el input se borraria a media palabra.
+  var buscado = "";
+  var gentes = [];
+  var datos = { amigos: [], recibidas: [], enviadas: [] };
+  var pidiendo = {};
+
+  // Sin acentos y en minusculas, para que "jose" encuentre a "Jose" y a "Jose"
+  // con tilde. Su propia copia: la de batalla vive dentro de aquel panel y la
+  // del admin dentro del suyo. Sacarla fuera para compartir tres lineas
+  // obligaria a mover codigo de dos sitios que ahora mismo no se tocan.
+  function plano(s){
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  }
+
+  function mete(donde, que, clase, texto){
+    var e = document.createElement(que);
+    if(clase) e.className = clase;
+    // textContent SIEMPRE: estos nombres los escribe un invitado.
+    if(texto != null) e.textContent = texto;
+    donde.appendChild(e);
+    return e;
+  }
+
+  function cara(donde, quien){
+    var c = mete(donde, "span", "ami-cara");
+    if(quien.color) c.style.setProperty("--c", quien.color);
+    if(quien.avatar){
+      var im = document.createElement("img");
+      im.src = quien.avatar.img; im.alt = ""; im.loading = "lazy";
+      c.appendChild(im);
+    }
+    return c;
+  }
+
+  function seccion(titulo){ return mete(cuerpo, "p", "perf-tit", titulo); }
+  function nada(texto){ mete(cuerpo, "p", "tru-vacio", texto); }
+
+  async function manda(ruta, cuerpoJson){
+    var r = await fetch("/api/cumple/" + ruta, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(cuerpoJson)
+    });
+    if(!r.ok) throw new Error("mal");
+    return r.json();
+  }
+
+  function pinta(){
+    cuerpo.innerHTML = "";
+    cuenta.textContent = datos.amigos.length +
+      (datos.amigos.length === 1 ? " amigo" : " amigos");
+
+    var yaSon = {}, yaPedi = {}, mePiden = {};
+    datos.amigos.forEach(function(a){ yaSon[a.id] = true; });
+    datos.enviadas.forEach(function(a){ yaPedi[a.id] = true; });
+    datos.recibidas.forEach(function(a){ mePiden[a.id] = true; });
+
+    /* --- lo que espera respuesta --- */
+    if(datos.recibidas.length){
+      seccion("TE HAN PEDIDO");
+      var lr = mete(cuerpo, "div", "tru-gente");
+      datos.recibidas.forEach(function(q){
+        var f = mete(lr, "div", "tru-g");
+        cara(f, q);
+        mete(f, "span", "tru-gn", q.nombre);
+        var par = mete(f, "span", "ami-par");
+        var si = mete(par, "button", "ami-si", "SI");
+        si.type = "button";
+        si.setAttribute("aria-label", "Aceptar a " + q.nombre);
+        var no = mete(par, "button", "ami-no", "NO");
+        no.type = "button";
+        no.setAttribute("aria-label", "Rechazar a " + q.nombre);
+        function contesta(vale){
+          si.disabled = true; no.disabled = true;
+          blip(vale ? "listo" : "tic");
+          manda("amigo-responder", { id: q.id, si: vale })
+            .then(trae)
+            .catch(function(){ si.disabled = false; no.disabled = false; blip("error"); });
+        }
+        si.addEventListener("click", function(){ contesta(true); });
+        no.addEventListener("click", function(){ contesta(false); });
+      });
+    }
+
+    /* --- los que ya lo son --- */
+    seccion("TUS AMIGOS");
+    if(!datos.amigos.length){
+      nada("Todavia ninguno. Busca a alguien aqui abajo y pideselo.");
+    } else {
+      var la = mete(cuerpo, "div", "tru-gente");
+      datos.amigos.forEach(function(q){
+        var b = mete(la, "button", "tru-g");
+        b.type = "button";
+        b.setAttribute("aria-label", "Ver el perfil de " + q.nombre);
+        cara(b, q);
+        mete(b, "span", "tru-gn", q.nombre);
+        mete(b, "span", "tru-gc", "VER PERFIL");
+        b.addEventListener("click", function(){
+          // El perfil va por encima de esta ventana, asi que se queda detras y
+          // al cerrarlo vuelves aqui, que es de donde veniste.
+          if(window.abrePerfil) window.abrePerfil(q.id);
+        });
+      });
+    }
+
+    /* --- los que esperan a que contesten --- */
+    if(datos.enviadas.length){
+      seccion("ESPERANDO");
+      var le = mete(cuerpo, "div", "tru-gente");
+      datos.enviadas.forEach(function(q){
+        var f = mete(le, "div", "tru-g");
+        cara(f, q);
+        mete(f, "span", "tru-gn", q.nombre);
+        mete(f, "span", "ami-espera", "SIN CONTESTAR");
+      });
+    }
+
+    /* --- pedirselo a alguien --- */
+    seccion("PEDIR AMISTAD");
+    var caja = mete(cuerpo, "div", "due-busca");
+    var busca = document.createElement("input");
+    busca.type = "search";
+    busca.className = "due-busca-in";
+    busca.placeholder = "Buscar por nombre";
+    busca.setAttribute("aria-label", "Buscar por nombre");
+    busca.value = buscado;
+    caja.appendChild(busca);
+    var cuantos = mete(caja, "p", "due-cuantos");
+    var lista = mete(cuerpo, "div", "tru-gente");
+
+    var hay = 0;
+    gentes.forEach(function(g){
+      if(yaSon[g.id]) return;
+      hay++;
+      var f = mete(lista, "div", "tru-g");
+      // Por aqui busca: el nombre aplanado, calculado una vez y guardado en la
+      // fila, para que filtrar sea un indexOf y no normalizar sesenta nombres
+      // en cada tecla.
+      f.dataset.busca = plano(g.nombre);
+      mete(f, "span", "tru-gn", g.nombre);
+      if(mePiden[g.id]){
+        // Ya te lo pidio: el boton diria "pedir" y lo que toca es contestar
+        // arriba. Se dice, y no se esconde: esconderlo haria pensar que no esta.
+        mete(f, "span", "ami-espera", "TE LO PIDIO");
+      } else if(yaPedi[g.id] || pidiendo[g.id]){
+        mete(f, "span", "ami-espera", "PEDIDO");
+      } else {
+        var b = mete(f, "button", "ami-si", "PEDIR");
+        b.type = "button";
+        b.setAttribute("aria-label", "Pedirle amistad a " + g.nombre);
+        b.style.marginLeft = "auto";
+        b.addEventListener("click", function(){
+          b.disabled = true;
+          blip("sel");
+          // Se apunta aqui para que el repintado de trae() ya lo encuentre
+          // pedido aunque el servidor conteste tarde.
+          pidiendo[g.id] = true;
+          manda("amigo", { id: g.id })
+            .then(trae)
+            .catch(function(){ delete pidiendo[g.id]; b.disabled = false; blip("error"); });
+        });
+      }
+    });
+
+    function filtra(){
+      buscado = busca.value;
+      var q = plano(buscado.trim());
+      // Sin nada escrito la lista no se vuelca: con sesenta nombres tapa el
+      // buscador y no ayuda a nadie. Es lo mismo que hace la de batalla.
+      if(!q){
+        lista.hidden = true;
+        cuantos.textContent = hay + (hay === 1 ? " invitado" : " invitados") +
+          ". Escribe un nombre.";
+        return;
+      }
+      lista.hidden = false;
+      var vistos = 0;
+      [].forEach.call(lista.children, function(f){
+        var cabe = f.dataset.busca.indexOf(q) >= 0;
+        f.hidden = !cabe;
+        if(cabe) vistos++;
+      });
+      cuantos.textContent = vistos ? vistos + " de " + hay : "Nadie se llama asi";
+    }
+    busca.addEventListener("input", filtra);
+    // Escape limpia lo escrito sin borrarlo a mano, y no cierra el panel: el
+    // que cierra esta en la ventana y se para aqui.
+    busca.addEventListener("keydown", function(e){
+      if(e.key !== "Escape" || !busca.value) return;
+      e.stopPropagation();
+      busca.value = "";
+      filtra();
+    });
+    filtra();
+  }
+
+  async function trae(){
+    try {
+      // Una sola peticion. Los nombres para buscar vienen con los amigos y no
+      // de /gente, que para sacarlos lee ademas la tabla entera de cartas: es
+      // la consulta mas cara del sitio, y esta ventana se abre a menudo.
+      var r = await fetch("/api/cumple/amigos", { headers: { "Accept": "application/json" } });
+      if(!r.ok) throw new Error("mal");
+      datos = await r.json();
+      gentes = datos.todos || [];
+      pidiendo = {};
+      // El aviso del boton se apaga en cuanto lo has visto, sin esperar al
+      // siguiente /yo: si no, sigue parpadeando con la ventana abierta.
+      if(SESION) SESION.amigan = datos.recibidas.length;
+      boton.classList.toggle("avisa", datos.recibidas.length > 0);
+      pinta();
+    } catch(e){
+      cuerpo.innerHTML = "";
+      mete(cuerpo, "p", "tru-vacio", "No se pudo cargar. Revisa la conexion.");
+    }
+  }
+
+  boton.addEventListener("click", function(){
+    blip("sel");
+    cuerpo.innerHTML = "";
+    mete(cuerpo, "p", "tru-vacio", "Cargando...");
+    capa.hidden = false;
+    trae();
+  });
+  cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
+  // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
+  addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
 /* ===== las reglas ===== */
@@ -3648,6 +3950,7 @@ function guardaSesion(d){
   if(d && typeof d.kit === "number") SESION.kit = d.kit;
   if(d && typeof d.esperan === "number") SESION.esperan = d.esperan;
   if(d && typeof d.retan === "number") SESION.retan = d.retan;
+  if(d && typeof d.amigan === "number") SESION.amigan = d.amigan;
   if(d && typeof d.duelo === "boolean") SESION.duelo = d.duelo;
   if(d && typeof d.regalo === "number") SESION.regalo = d.regalo;
   if(d && typeof d.duelosobre === "number") SESION.duelosobre = d.duelosobre;
@@ -3883,6 +4186,11 @@ function aplicaEstado(d){
   // otro lado, y nadie va a abrir el panel por si acaso.
   var verDue = document.getElementById("ver-due");
   if(verDue) verDue.classList.toggle("avisa", SESION.retan > 0 || !!SESION.duelo);
+  // AMIGOS parpadea si alguien te pidio amistad. Por lo mismo que los otros
+  // dos: no hay notificaciones, asi que si el boton no avisa, una solicitud se
+  // queda ahi para siempre y el que la mando piensa que le dijeron que no.
+  var verAmi = document.getElementById("ver-ami");
+  if(verAmi) verAmi.classList.toggle("avisa", SESION.amigan > 0);
   // Si no hay sobre que abrir pero ya sacaste alguna, se enseña la ultima en
   // vez de un sobre apagado con una carta en blanco detras. Sin animacion de
   // rasgado: esa es para cuando lo abres tu.
@@ -4716,6 +5024,14 @@ var pideEsta = null;
   pideEsta = function(num){
     pedidaDesdeColeccion = num;
     dilo("");
+    // Aqui se llega desde tres sitios: la coleccion, el perfil de un amigo y
+    // la propia lista de amigos. Todos ellos van POR ENCIMA de esta ventana
+    // (50), asi que el que se quede abierto tapa el formulario y parece que no
+    // ha pasado nada. Entrar al intercambio cierra lo demas: es un salto, no
+    // una ventana encima de otra.
+    [].forEach.call(document.querySelectorAll(".col"), function(p){
+      if(p !== capa) p.hidden = true;
+    });
     capa.hidden = false;
     pinta();
   };
@@ -4764,6 +5080,9 @@ var pideEsta = null;
   // La lista de invitados se pide al abrir y se guarda. No entra en el sondeo:
   // cambia cuando alguien se apunta, no cada dos segundos.
   var gentes = [];
+  // Quien es amigo tuyo, por id. Solo para ordenar la lista de retar: lo que
+  // se puede hacer no cambia, solo lo rapido que encuentras a alguien.
+  var amigos = {};
   // Lo escrito en el buscador vive aqui y no en la caja. El panel se
   // reconstruye entero cada vez que cambia algo (te llega un reto, alguien te
   // contesta), y si el texto viviera solo en el input se borraria solo a media
@@ -5096,6 +5415,20 @@ var pideEsta = null;
     } catch(e){}
   }
 
+  // Tus amigos, para sacarlos arriba en la lista de retar. Se pide UNA VEZ al
+  // abrir el panel, igual que la lista de invitados, y nunca en el sondeo: ese
+  // pregunta cada dos segundos y es lo que mas toca la base de todo el sitio.
+  // Una amistad nueva aparece al volver a abrir, que es tiempo de sobra.
+  async function traeAmigos(){
+    try {
+      var r = await fetch("/api/cumple/amigos", { headers: { accept: "application/json" } });
+      if(!r.ok) return;
+      var d = await r.json();
+      amigos = {};
+      (d.amigos || []).forEach(function(a){ amigos[a.id] = true; });
+    } catch(e){}
+  }
+
   async function trae(){
     try {
       var r = await fetch("/api/cumple/duelos", { headers: { accept: "application/json" } });
@@ -5367,21 +5700,15 @@ var pideEsta = null;
         var p = document.createElement("span");
         p.className = "due-t-p";
         p.textContent = puesto + ".";
-        // El nombre abre su perfil. Se eligio esta lista y no las de trueque o
-        // rivales porque alli el nombre ya es un boton que hace otra cosa: robarle
-        // el toque para abrir un perfil haria fallar el gesto que la gente ya tiene
-        // aprendido. Aqui no hacia nada.
-        var n = document.createElement("button");
-        n.type = "button";
+        // El nombre NO abre el perfil. Lo abrio un rato, y Rick lo quito: ahora
+        // a los perfiles se entra por AMIGOS, que es gente que acepto que la
+        // miraras. Una tabla publica de los diez mejores no es eso.
+        // Vuelve a ser texto, no un boton: un boton que no hace nada es peor que
+        // no tenerlo, porque invita a tocarlo.
+        var n = document.createElement("span");
         n.className = "due-t-n";
         // textContent y no innerHTML: el nombre lo escribe un invitado.
         n.textContent = t.nombre;
-        n.setAttribute("aria-label", "Ver el perfil de " + t.nombre);
-        (function(quien){
-          n.addEventListener("click", function(){
-            if(window.abrePerfil) window.abrePerfil(quien);
-          });
-        })(t.id);
         var v = document.createElement("span");
         v.className = "due-t-v";
         v.textContent = t.gana + (t.gana === 1 ? " victoria" : " victorias");
@@ -5590,6 +5917,14 @@ var pideEsta = null;
     var yaRetados = {};
     mios.enviados.forEach(function(t){ yaRetados[t.rival_id] = true; });
     mios.recibidos.forEach(function(t){ yaRetados[t.rival_id] = true; });
+    // Tus amigos primero y en su propia lista, que es para lo que sirve tener
+    // amigos aqui: con sesenta nombres, encontrar al que tienes delante en la
+    // fiesta es el problema de verdad. Lo que se puede hacer no cambia: a
+    // cualquiera se le puede retar igual, buscandolo mas abajo.
+    var gAmi = document.createElement("div");
+    gAmi.className = "tru-gente";
+    var hayAmi = 0;
+
     var hay = 0;
     gentes.forEach(function(g){
       if(SESION.yo && g.id === SESION.yo.id) return;
@@ -5632,8 +5967,27 @@ var pideEsta = null;
           reta(g.id);
         });
       }
+      // Un amigo va en las dos listas: arriba para encontrarlo rapido, y abajo
+      // porque el buscador tiene que seguir encontrandolo donde la gente ya
+      // sabe buscar. Son dos botones distintos, asi que el de arriba se clona.
+      if(amigos[g.id]){
+        hayAmi++;
+        var ba = b.cloneNode(true);
+        if(!lleno) (function(quien){
+          ba.addEventListener("click", function(){ blip("sel"); reta(quien); });
+        })(g.id);
+        gAmi.appendChild(ba);
+      }
       gente.appendChild(b);
     });
+    if(hayAmi){
+      var tAmi = document.createElement("p");
+      tAmi.className = "due-ami-t";
+      tAmi.textContent = "TUS AMIGOS";
+      nueva.appendChild(tAmi);
+      nueva.appendChild(gAmi);
+    }
+
     if(!hay){
       vacio(nueva, "No hay a quien retar ahora mismo.");
     } else {
@@ -5774,6 +6128,7 @@ var pideEsta = null;
     vacio(cuerpo, "Cargando...");
     ultima = "";
     await traeGente();
+    await traeAmigos();
     await traeTabla();
     await refresca(true);
     arranca();
