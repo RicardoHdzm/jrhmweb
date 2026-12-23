@@ -1174,6 +1174,19 @@ async function confirma(request, env) {
 
 const NOMBRE_MAX = 24;
 
+// Los colores que puede elegir uno para su perfil. Son los del propio sitio y
+// no una rueda libre: sobre el fondo negro casi cualquier color elegido a mano
+// sale ilegible, y estos ya estan probados en las cartas, los sobres y los
+// elementos. El primero, el dorado, es el de siempre: quien no elija se queda
+// con el, y por eso en la base se guarda NULL y no "#f0bf3f".
+//
+// Se guarda el color EN TEXTO y no su posicion: reordenar la lista le cambiaria
+// el color a todo el mundo sin que nadie toque nada.
+const COLORES = [
+  '#f0bf3f', '#45f3ff', '#f9ccff', '#f58a20',
+  '#8fd44a', '#55b8f0', '#6ee7a0', '#e06c6c',
+];
+
 // Desde que el nombre es unico hay cuatro sitios que lo escriben, y no todos
 // pueden fallar igual:
 //
@@ -1321,6 +1334,11 @@ async function juntaPerfil(db, fila, ahora) {
     nombre: fila.nombre,
     desde: fila.creado,
     avatar,
+    // El color lo ve todo el mundo, igual que el avatar: es parte de como se
+    // presenta uno. Se comprueba contra la lista al salir y no solo al entrar,
+    // para que quitar un color de la lista lo quite de los perfiles que ya lo
+    // tuvieran, sin tener que tocar la base.
+    color: COLORES.includes(fila.color) ? fila.color : null,
     // CUALES tiene, nunca CUANTAS DE CADA UNA. Es una peticion de Rick y aqui
     // esta la razon de que se cumpla en el servidor y no solo en la pantalla:
     // un numero que no sale de la base no se puede leer abriendo la respuesta.
@@ -1363,7 +1381,7 @@ async function perfil(request, env) {
 
   const db = env.CUMPLE_DB;
   const fila = await db
-    .prepare('SELECT id, nombre, creado, avatar, correo FROM usuarios WHERE id = ?')
+    .prepare('SELECT id, nombre, creado, avatar, color, correo FROM usuarios WHERE id = ?')
     .bind(id)
     .first();
   // La maquina no tiene perfil: no es una persona, tiene todas las cartas y
@@ -1372,6 +1390,10 @@ async function perfil(request, env) {
 
   const datos = await juntaPerfil(db, fila, Date.now());
   datos.yo = fila.id === usuario.id;
+  // La lista de colores solo viaja en el tuyo: es para pintarte el selector, y
+  // en el de otra persona no hay nada que elegir. Va desde aqui para que la
+  // pantalla no tenga su propia copia que se quede vieja.
+  if (datos.yo) datos.colores = COLORES;
   // El correo no sale de aqui ni en el perfil propio: la pagina no lo enseña y
   // asi no viaja por si acaso.
   return json(datos);
@@ -1420,6 +1442,25 @@ async function cambiaAvatar(request, env) {
   }
   await db.prepare('UPDATE usuarios SET avatar = ? WHERE id = ?').bind(num, usuario.id).run();
   return json({ avatar: num });
+}
+
+// El color del perfil. Solo los de la lista: lo que llegue de fuera no se
+// guarda, aunque sea un color valido de CSS. Mandar null vuelve al dorado.
+async function cambiaColor(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return mal('Peticion invalida.'); }
+  const pedido = cuerpo && cuerpo.color;
+  const color = pedido === null || pedido === undefined || pedido === '' ? null : String(pedido);
+  if (color !== null && !COLORES.includes(color)) return mal('Ese color no existe.', 400);
+
+  await env.CUMPLE_DB
+    .prepare('UPDATE usuarios SET color = ? WHERE id = ?')
+    .bind(color, usuario.id)
+    .run();
+  return json({ color });
 }
 
 async function gente(request, env) {
@@ -2867,6 +2908,7 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'perfil' && get) return perfil(request, env);
   if (ruta === 'nombre' && post) return cambiaNombre(request, env);
   if (ruta === 'avatar' && post) return cambiaAvatar(request, env);
+  if (ruta === 'color' && post) return cambiaColor(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);
   if (ruta === 'responder' && post) return respondeTrueque(request, env);

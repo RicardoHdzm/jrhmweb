@@ -49,6 +49,9 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- direccion lleva ?v=... y cambia al reoptimizar la ilustracion. NULL es sin
   -- avatar. Se comprueba que la carta sea suya antes de guardarla.
   avatar  TEXT
+  -- El color del perfil, uno de la lista del worker. NULL es el dorado de
+  -- siempre: no se le escribe a nadie al migrar.
+  color   TEXT
 );
 
 -- Ligas magicas pendientes. Se guarda el SHA-256 del jeton, nunca el jeton:

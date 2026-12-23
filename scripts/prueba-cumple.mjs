@@ -914,8 +914,31 @@ console.log("\n--- el perfil ---");
   vale(/avatar\s+TEXT/.test(esqP), "y la columna del avatar");
 
   // Sin sesion no se ve ningun perfil.
+  // --- el color del perfil ---
+  // Solo valen los de la lista del worker. Un color de CSS cualquiera no entra,
+  // aunque sea valido: sobre el fondo negro casi cualquiera sale ilegible, y la
+  // lista ya esta probada.
+  vale(Array.isArray(mio.colores) && mio.colores.length >= 4,
+    "tu propio perfil trae la lista de colores");
+  vale(mio.colores.every((c) => /^#[0-9a-f]{6}$/.test(c)), "y todos son colores de verdad");
+  vale(mio.color === null, "de salida no tienes ninguno elegido: mandan los de siempre");
+  vale((await unoP("color", { color: "#ff0000" })).status === 400, "un color de fuera de la lista no entra");
+  vale((await unoP("color", { color: "rojo" })).status === 400, "ni algo que ni siquiera es un color");
+  const elegido = mio.colores[1];
+  vale((await unoP("color", { color: elegido })).status === 200, "uno de la lista si");
+  vale((await unoP("perfil")).datos.color === elegido, "y se guarda");
+  // Lo ve todo el mundo, igual que el avatar: es parte de como se presenta uno.
+  vale((await dosP("perfil?id=" + idA)).datos.color === elegido, "y los demas lo ven");
+  // Pero la lista NO viaja en el perfil ajeno: alli no hay nada que elegir.
+  vale((await dosP("perfil?id=" + idA)).datos.colores === undefined,
+    "la lista de colores no viaja en el perfil de otra persona");
+  vale((await unoP("color", { color: null })).status === 200, "y se puede volver al de siempre");
+  vale((await unoP("perfil")).datos.color === null, "que en la base es ninguno");
+  vale(/\bcolor\s+TEXT\b/.test(esqP), "la base tiene la columna del color");
+
   vale((await sinSesion("perfil")).status === 401, "un desconocido no ve perfiles");
   vale((await sinSesion("nombre", { nombre: "Nadie" })).status === 401, "ni cambia nombres");
+  vale((await sinSesion("color", { color: "#45f3ff" })).status === 401, "ni se pinta el perfil");
 
   // --- la pantalla ---
   vale(paginaP.includes('id="ver-perf"'), "hay un boton para abrir el perfil");
@@ -939,7 +962,7 @@ console.log("\n--- el perfil ---");
   // Lo de abajo no es gusto: eran cuatro bloques del mismo peso y un avatar de
   // 74 pixeles en un juego que va de ilustraciones. Si alguien lo deshace sin
   // querer, que se entere aqui.
-  vale(/\.perf-carta\{[^}]*border:2px solid var\(--oro\)/.test(paginaP),
+  vale(/\.perf-carta\{[^}]*border:2px solid var\(--acento\)/.test(paginaP),
     "el perfil se enmarca como una carta");
   vale(paginaP.includes(".perf-art{") && paginaP.includes(".perf-sobre{"),
     "con la ilustracion grande y el nombre encima de ella");
@@ -973,6 +996,38 @@ console.log("\n--- el perfil ---");
   // Una medalla, no una estrella: la estrella ya significa rareza en este sitio.
   vale(paginaP.includes("function medalla()") && !paginaP.includes("palomita("),
     "el logro se dibuja con una medalla");
+
+  // --- la coleccion vive dentro del perfil ---
+  // Eran dos ventanas que enseñaban las mismas cartas. Ahora hay una puerta.
+  vale(!paginaP.includes('id="ver-col"'), "ya no hay un boton aparte para la coleccion");
+  vale(!/<div class="col" id="col"/.test(paginaP), "ni su ventana");
+  vale(paginaP.includes('id="perf-col"'), "la coleccion cuelga del perfil");
+  // Fuera de #perf-cuerpo a proposito: el perfil se repinta entero al abrirse
+  // (innerHTML = "") y se la llevaria por delante.
+  vale(paginaP.indexOf('id="perf-col"') > paginaP.indexOf('id="perf-cuerpo"'),
+    "y fuera del cuerpo que se repinta");
+  vale(paginaP.includes("window.pintaColeccion"), "el perfil es quien la pinta");
+  // Y solo en el tuyo: en el de otra persona sale la rejilla que dice CUALES
+  // tiene y nunca cuantas de cada una.
+  vale(/if\(p\.yo\)\{[\s\S]{0,120}window\.pintaColeccion/.test(paginaP),
+    "solo cuando el perfil es el tuyo");
+  vale(/cajaCol\.hidden = !p\.yo/.test(paginaP) && /share\.hidden = !p\.yo/.test(paginaP),
+    "y en el de otra persona ni la coleccion ni el boton de compartir");
+
+  // --- el color ---
+  vale(/#perf-cuerpo\{--acento:var\(--oro\)\}/.test(paginaP),
+    "el acento del perfil es una variable con el dorado por defecto");
+  // En el cuerpo del perfil y NO en :root: fuera de aqui --oro significa
+  // STRICKE, no "el color de fulano". La coleccion cuelga del panel pero fuera
+  // de este cuerpo, asi que sus STRICKES siguen doradas pase lo que pase.
+  vale(!/:root\{[^}]*--acento/.test(paginaP), "que no se escapa al resto del sitio");
+  vale(/\.perf-carta\{border:2px solid var\(--acento\)/.test(paginaP), "y pinta la carta");
+  vale(paginaP.includes('.perf-tono{') && /mete\(tonos, "span", "perf-tonos-t", "TU COLOR"\)/.test(paginaP),
+    "hay muestras para elegirlo");
+  // La lista la manda el servidor: escrita en la pagina, quitar un color de
+  // alla dejaria aqui un boton que siempre falla.
+  vale(/p\.colores && p\.colores\.length/.test(paginaP) && !/#f0bf3f',\s*'#45f3ff/.test(paginaP),
+    "y la lista la manda el servidor, no esta escrita en la pantalla");
   // El tono de "guardado" se llama listo, no bien: blip() ignora el que no
   // conoce, asi que un nombre mal escrito no falla, simplemente no suena.
   vale(!/blip\("bien"\)/.test(paginaP), "no se llama a ningun sonido que no exista");
@@ -1749,8 +1804,10 @@ vale(panel.includes("fPlato = fPlato === clave ? null : clave;"),
 
 
 
-// A 320 los botones salen de 143 y "VER COLECCION" pide 114 de texto: con 14
-// de relleno a cada lado partia en dos lineas y su fila crecia sola.
+// A 320 los botones salen de 143 y el mas largo pide mas de 100 de texto: con
+// 14 de relleno a cada lado partia en dos lineas y su fila crecia sola. El que
+// mandaba era VER COLECCION, que ya no existe desde que la coleccion vive
+// dentro del perfil; el tope sigue haciendo falta para los que quedan.
 vale(/\.btn\{[^}]*padding:12px clamp\(/.test(pagina),
   "y el relleno cede en pantallas estrechas, para que ninguno parta en dos lineas");
 // El boton se llama ASISTENCIA en los dos sitios: el html y el texto que se
@@ -2589,16 +2646,19 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // click sobre la capa.
   vale(!/capa\.addEventListener\("click"/.test(pagina),
     "ninguna ventana se cierra tocando fuera");
-  // Siete: coleccion, reglas, compartir, intercambiar, elegir carta, duelo y
-  // perfil. El numero sube cuando se añade un panel, y esa es la gracia: obliga
-  // a mirar si el nuevo tambien se cerraba tocando fuera, que es el accidente
-  // que esto vino a cortar.
+  // Seis: reglas, compartir, intercambiar, elegir carta, duelo y perfil. Eran
+  // siete hasta que la coleccion se metio dentro del perfil y dejo de tener
+  // ventana propia. El numero cambia cuando se añade o se quita un panel, y esa
+  // es la gracia: obliga a mirar si el nuevo tambien se cerraba tocando fuera,
+  // que es el accidente que esto vino a cortar.
   const avisos = (pagina.match(/Tocar fuera no cierra: solo el boton/g) || []).length;
-  vale(avisos === 7, "y las siete lo dicen donde estaba el cierre (" + avisos + ")");
+  vale(avisos === 6, "y las seis lo dicen donde estaba el cierre (" + avisos + ")");
   // Escape si sigue valiendo: no se pulsa sin querer, y en el telefono ni
   // existe, que es donde estaba el problema.
+  // Tres, no cuatro: el de la coleccion se fue con su ventana. Ahora la abre y
+  // la cierra el perfil, que tiene el suyo.
   const escapes = (pagina.match(/ev\.key === "Escape"\) capa\.hidden = true/g) || []).length;
-  vale(escapes === 4, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
+  vale(escapes === 3, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
   // La cuarta, la de intercambiar, cierra por capas y por eso no cabe en una
   // linea. Con la ventana de elegir encima, Escape tiene que cerrar solo esa;
   // y con la pregunta de aceptar delante, no tiene que cerrar nada mas que

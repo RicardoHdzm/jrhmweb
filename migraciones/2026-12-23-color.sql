@@ -1,0 +1,14 @@
+-- EL COLOR DEL PERFIL.
+--
+-- Va ANTES de desplegar el worker nuevo: el worker lo lee en cuanto alguien
+-- abre un perfil, y sin la columna la consulta falla. Al reves no pasa nada,
+-- porque el worker viejo no la mira.
+--
+-- Guarda el color EN TEXTO ("#45f3ff") y no un numero de la lista, porque la
+-- lista puede reordenarse y entonces a todo el mundo le cambiaria el color sin
+-- tocar nada. El worker solo acepta los de su lista, asi que lo que entra aqui
+-- esta siempre comprobado.
+--
+-- NULL es el de siempre, el dorado. No se escribe a nadie: quien no haya
+-- elegido se queda como esta, que son los 65 de hoy.
+ALTER TABLE usuarios ADD COLUMN color TEXT;
