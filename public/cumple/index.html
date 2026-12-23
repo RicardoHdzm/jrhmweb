@@ -818,6 +818,93 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   cursor:pointer;line-height:1.8}
 .serie-b:hover,.serie-b:focus-visible{outline:none;border-color:var(--c,var(--hot));color:var(--c,var(--hot))}
 .serie-b[aria-pressed="true"]{border-color:var(--c,var(--hot));color:var(--c,var(--hot))}
+/* ===== el perfil ===== */
+/* El perfil se abre DESDE la tabla de victorias, o sea con el panel de batalla
+   ya abierto. Los dos son .col con el mismo z-index, asi que el de batalla, por
+   venir despues en la pagina, le quedaba encima y el perfil no se veia. Encima
+   de 50 y por debajo de la pantalla de entrar (60): asi al cerrarlo vuelves a
+   la tabla, que es de donde saliste. */
+#perf{z-index:55}
+
+/* El nombre de la tabla de victorias es un boton, pero tiene que seguir
+   leyendose como texto: hereda todo y solo se enciende al tocarlo. */
+button.due-t-n{background:none;border:0;padding:0;font:inherit;color:inherit;
+  letter-spacing:inherit;text-align:left;cursor:pointer}
+button.due-t-n:hover,button.due-t-n:focus-visible{outline:none;color:var(--hot);text-decoration:underline}
+
+.perf-cab{display:flex;gap:14px;align-items:center;margin:0 0 18px}
+.perf-foto{width:74px;height:74px;flex:none;border:2px solid var(--line);background:#0a0a0a;
+  position:relative;overflow:hidden;padding:0;cursor:default}
+.perf-foto img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.88)}
+.perf-foto::after{content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.4) 2px 4px)}
+.perf-foto.mia{cursor:pointer}
+.perf-foto.mia:hover,.perf-foto.mia:focus-visible{outline:none;border-color:var(--hot)}
+.perf-foto .vacia{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--pix);font-size:6px;color:var(--dim2);letter-spacing:.1em;text-align:center;
+  line-height:2;padding:4px}
+.perf-quien{min-width:0;flex:1}
+.perf-nom{font-family:var(--pix);font-size:11px;color:var(--hot);letter-spacing:.04em;
+  line-height:1.8;margin:0;word-break:break-word}
+.perf-desde{font-family:var(--pix);font-size:6px;color:var(--dim2);letter-spacing:.1em;margin:7px 0 0}
+.perf-edita{background:none;border:1px solid var(--line);color:var(--dim);font-family:var(--pix);
+  font-size:6px;letter-spacing:.1em;padding:6px 9px;cursor:pointer;margin:9px 6px 0 0}
+.perf-edita:hover,.perf-edita:focus-visible{outline:none;color:var(--ink);border-color:var(--ink)}
+
+.perf-cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:7px;margin:0 0 18px}
+.perf-c{border:1px solid var(--line);padding:9px 7px;text-align:center;background:#0a0a0a}
+.perf-c b{display:block;font-family:var(--pix);font-size:12px;color:var(--hot);font-weight:normal;line-height:1.7}
+.perf-c span{display:block;font-family:var(--pix);font-size:5px;color:var(--dim2);letter-spacing:.1em;
+  margin-top:5px;line-height:1.9}
+
+.perf-tit{font-family:var(--pix);font-size:7px;letter-spacing:.12em;color:var(--dim);
+  margin:20px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+
+.perf-serie{margin:0 0 11px}
+.perf-serie-n{display:flex;justify-content:space-between;font-family:var(--pix);font-size:6px;
+  letter-spacing:.08em;color:var(--dim);margin-bottom:5px}
+.perf-serie-n b{color:var(--ink);font-weight:normal}
+.perf-barra{height:7px;background:#161616;position:relative}
+.perf-barra i{position:absolute;inset:0 auto 0 0;background:var(--c,var(--hot));display:block}
+
+.perf-logros{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:7px}
+.perf-l{border:1px solid var(--line);padding:9px 10px;background:#0a0a0a;opacity:.42}
+.perf-l.si{opacity:1;border-color:var(--oro)}
+.perf-l-n{display:flex;align-items:center;gap:6px;font-family:var(--pix);font-size:6px;
+  letter-spacing:.06em;color:var(--dim);line-height:1.9}
+.perf-l.si .perf-l-n{color:var(--oro)}
+.perf-l-n svg{width:11px;height:11px;flex:none;fill:currentColor}
+.perf-l-p{font-family:var(--pix);font-size:5px;color:var(--dim2);letter-spacing:.06em;
+  line-height:2.1;margin:5px 0 0}
+
+/* La rejilla del perfil enseña CUALES tiene, nunca cuantas de cada una: no
+   lleva el "x2" que si sale en tu propia coleccion. Lo pidio Rick, y la razon
+   es que el perfil lo ve cualquiera: saber que a alguien le sobran tres copias
+   de una carta cambia lo que esa carta vale en un trueque. */
+.perf-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px}
+.perf-r{aspect-ratio:16/9;border:1px solid var(--line);background:#0d0d0d;position:relative;
+  overflow:hidden}
+.perf-r img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.88)}
+.perf-r.no{opacity:.17}
+.perf-r.no img{filter:grayscale(1) brightness(.5)}
+.perf-r b{position:absolute;left:2px;bottom:1px;font-family:var(--pix);font-size:5px;
+  color:var(--ink);text-shadow:0 0 3px #000,0 0 3px #000;font-weight:normal}
+
+.perf-elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px;margin-top:10px}
+.perf-e{aspect-ratio:16/9;border:1px solid var(--line);background:#0d0d0d;padding:0;cursor:pointer;
+  overflow:hidden;position:relative}
+.perf-e img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.88)}
+.perf-e:hover,.perf-e:focus-visible{outline:none;border-color:var(--hot)}
+.perf-e[aria-pressed="true"]{border-color:var(--oro);border-width:2px}
+
+.perf-campo{display:flex;gap:6px;margin:9px 0 0;flex-wrap:wrap}
+.perf-campo input{background:#0b0b0b;border:1px solid var(--line);color:var(--ink);
+  font-family:var(--pix);font-size:7px;letter-spacing:.06em;padding:8px 9px;flex:1;min-width:0}
+.perf-campo input:focus{outline:none;border-color:var(--hot)}
+.perf-aviso{font-family:var(--pix);font-size:5px;letter-spacing:.08em;line-height:2;margin:7px 0 0}
+.perf-aviso.mal{color:var(--mal)}
+.perf-aviso.bien{color:var(--bien)}
+
 .sobre.es-regalo{--hot:#f9ccff}
 /* El de duelo, el mismo truco con otro color. Va despues del de regalo en el
    fichero porque los dos tocan --hot y solo puede ganar uno; el servidor gasta
@@ -1508,6 +1595,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <!-- Guardada, no borrada: el lienzo que dibuja la imagen sigue entero mas
            abajo. Para devolverla, quitar el hidden de esta linea. -->
       <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
+      <button class="btn" id="ver-perf" type="button">MI PERFIL</button>
       <button class="btn" id="ver-col" type="button">VER COLECCION</button>
       <button class="btn" id="ver-tru" type="button">INTERCAMBIOS</button>
       <button class="btn" id="ver-due" type="button">MODO BATALLA</button>
@@ -1544,6 +1632,17 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <div class="col-rej" id="gold-rej"></div>
       <p class="gold-vacio" id="gold-nota"></p>
     </div>
+  </div>
+</div>
+
+<div class="col" id="perf" hidden>
+  <div class="col-in" role="dialog" aria-label="Perfil">
+    <div class="col-cab">
+      <p class="col-tit">PERFIL</p>
+      <p class="col-num" id="perf-num"></p>
+      <button class="btn" id="perf-cerrar" type="button">CERRAR</button>
+    </div>
+    <div id="perf-cuerpo"></div>
   </div>
 </div>
 
@@ -2848,6 +2947,250 @@ var pedirGato = null;
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
   // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
+})();
+
+/* ===== el perfil =====
+   Lo que se ve de una persona: su avatar, sus cifras, sus logros y QUE cartas
+   tiene. Cuantas tiene de cada una no sale de aqui ni viaja desde el servidor:
+   el perfil lo ve cualquiera, y saber que a alguien le sobran tres copias de
+   una carta cambia lo que esa carta vale en un trueque sin que el que la da se
+   entere. */
+(function(){
+  var boton = document.getElementById("ver-perf");
+  var capa = document.getElementById("perf");
+  if(!boton || !capa) return;
+  var cerrar = document.getElementById("perf-cerrar");
+  var cuerpo = document.getElementById("perf-cuerpo");
+  var cuenta = document.getElementById("perf-num");
+  var eligiendo = false;
+
+  function mete(padre, etiqueta, clase, texto){
+    var e = document.createElement(etiqueta);
+    if(clase) e.className = clase;
+    if(texto !== undefined && texto !== null) e.textContent = texto;
+    padre.appendChild(e);
+    return e;
+  }
+
+  function palomita(si){
+    return si
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19L2 12l2.5-2.5L9 14l10.5-10.5L22 6z"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 3a3.5 3.5 0 013.5 3.5c0 2-3 2.2-3 4.5h-1c0-3 3-3 3-4.5A2.5 2.5 0 0012 6zm-.5 10h1v1.5h-1z"/></svg>';
+  }
+
+  function dia(ms){
+    try{
+      return new Date(ms).toLocaleDateString("es-MX", { day: "numeric", month: "long" });
+    }catch(e){ return ""; }
+  }
+
+  async function trae(id){
+    var u = "/api/cumple/perfil" + (id ? "?id=" + encodeURIComponent(id) : "");
+    var r = await fetch(u, { headers: { "Accept": "application/json" } });
+    if(!r.ok) return null;
+    return await r.json();
+  }
+
+  function pinta(p){
+    cuerpo.innerHTML = "";
+    cuenta.textContent = p.cartas.distintas + "/" + p.cartas.total;
+
+    /* --- quien es --- */
+    var cab = mete(cuerpo, "div", "perf-cab");
+    var foto = document.createElement(p.yo ? "button" : "div");
+    foto.className = "perf-foto" + (p.yo ? " mia" : "");
+    if(p.yo){ foto.type = "button"; foto.setAttribute("aria-label", "Cambiar avatar"); }
+    if(p.avatar){
+      var im = document.createElement("img");
+      im.src = p.avatar.img; im.alt = p.avatar.alt; im.loading = "lazy";
+      foto.appendChild(im);
+    }else{
+      mete(foto, "span", "vacia", p.yo ? "ELIGE UNA" : "SIN FOTO");
+    }
+    cab.appendChild(foto);
+
+    var quien = mete(cab, "div", "perf-quien");
+    mete(quien, "p", "perf-nom", p.nombre);
+    if(p.desde) mete(quien, "p", "perf-desde", "DESDE EL " + dia(p.desde).toUpperCase());
+    if(p.yo){
+      var bn = mete(quien, "button", "perf-edita", "CAMBIAR NOMBRE");
+      bn.type = "button";
+      bn.addEventListener("click", function(){ blip("sel"); nombreForm(quien, p); });
+      var ba = mete(quien, "button", "perf-edita", "ELEGIR AVATAR");
+      ba.type = "button";
+      ba.addEventListener("click", function(){ blip("sel"); eligeAvatar(p); });
+      foto.addEventListener("click", function(){ blip("sel"); eligeAvatar(p); });
+    }
+
+    /* --- las cifras --- */
+    var cif = mete(cuerpo, "div", "perf-cifras");
+    var datos = [
+      [p.cartas.distintas + "/" + p.cartas.total, "CARTAS"],
+      [p.cartas.strickes, "STRICKES"],
+      [p.sobres, "SOBRES"],
+      [p.batallas, "BATALLAS"],
+      [p.trueques, "TRUEQUES"]
+    ];
+    for(var i = 0; i < datos.length; i++){
+      var c = mete(cif, "div", "perf-c");
+      mete(c, "b", "", String(datos[i][0]));
+      mete(c, "span", "", datos[i][1]);
+    }
+
+    /* --- cuanto lleva de cada serie --- */
+    if(p.series && p.series.length){
+      mete(cuerpo, "p", "perf-tit", "LA COLECCION");
+      for(var j = 0; j < p.series.length; j++){
+        var s = p.series[j];
+        var caja = mete(cuerpo, "div", "perf-serie");
+        var fila = mete(caja, "div", "perf-serie-n");
+        mete(fila, "span", "", s.nombre);
+        mete(fila, "b", "", s.tiene + " de " + s.de);
+        var ba2 = mete(caja, "div", "perf-barra");
+        var dentro = mete(ba2, "i", "");
+        dentro.style.width = (s.de ? (s.tiene / s.de * 100) : 0) + "%";
+        if(s.color) dentro.style.background = s.color;
+      }
+    }
+
+    /* --- los logros --- */
+    if(p.logros && p.logros.length){
+      var hechos = p.logros.filter(function(l){ return l.hecho; }).length;
+      mete(cuerpo, "p", "perf-tit", "LOGROS " + hechos + "/" + p.logros.length);
+      var rej = mete(cuerpo, "div", "perf-logros");
+      for(var k = 0; k < p.logros.length; k++){
+        var l = p.logros[k];
+        var caja2 = mete(rej, "div", "perf-l" + (l.hecho ? " si" : ""));
+        var tit = mete(caja2, "div", "perf-l-n");
+        tit.innerHTML = palomita(l.hecho);
+        mete(tit, "span", "", l.nombre);
+        mete(caja2, "p", "perf-l-p", l.pista);
+      }
+    }
+
+    /* --- que cartas tiene. CUALES, no cuantas de cada una. --- */
+    mete(cuerpo, "p", "perf-tit", "SUS CARTAS");
+    var tiene = {};
+    for(var t = 0; t < (p.tiene || []).length; t++) tiene[p.tiene[t]] = true;
+    var rej2 = mete(cuerpo, "div", "perf-rej");
+    for(var n = 0; n < ARTES.length; n++){
+      var carta = ARTES[n];
+      var cas = mete(rej2, "div", "perf-r" + (tiene[carta.num] ? "" : " no"));
+      var img = document.createElement("img");
+      img.src = carta.img; img.alt = tiene[carta.num] ? carta.alt : ""; img.loading = "lazy";
+      cas.appendChild(img);
+      mete(cas, "b", "", carta.num);
+    }
+  }
+
+  /* --- cambiar el nombre --- */
+  function nombreForm(donde, p){
+    if(donde.querySelector(".perf-campo")) return;
+    var caja = mete(donde, "div", "perf-campo");
+    var campo = document.createElement("input");
+    campo.type = "text"; campo.maxLength = 24; campo.value = p.nombre;
+    campo.setAttribute("aria-label", "Tu nombre");
+    caja.appendChild(campo);
+    var ok = mete(caja, "button", "perf-edita", "GUARDAR");
+    ok.type = "button";
+    ok.style.margin = "0";
+    var aviso = mete(donde, "p", "perf-aviso", "");
+    campo.focus();
+
+    ok.addEventListener("click", async function(){
+      var v = campo.value.trim();
+      if(v.length < 2){ aviso.className = "perf-aviso mal"; aviso.textContent = "PONTE UN NOMBRE, AUNQUE SEA EL APODO."; return; }
+      ok.disabled = true;
+      try{
+        var r = await fetch("/api/cumple/nombre", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ nombre: v })
+        });
+        var dd = await r.json();
+        if(!r.ok){
+          blip("error");
+          aviso.className = "perf-aviso mal";
+          aviso.textContent = (dd && dd.error ? dd.error : "No se pudo.").toUpperCase();
+          ok.disabled = false;
+          return;
+        }
+        blip("listo");
+        if(SESION && SESION.yo) SESION.yo.nombre = dd.nombre;
+        abre(null);
+      }catch(e){
+        aviso.className = "perf-aviso mal";
+        aviso.textContent = "NO SE PUDO. INTENTA OTRA VEZ.";
+        ok.disabled = false;
+      }
+    });
+  }
+
+  /* --- elegir avatar, solo entre las que tienes --- */
+  async function eligeAvatar(p){
+    if(eligiendo) return;
+    eligiendo = true;
+    var viejo = document.getElementById("perf-elige");
+    if(viejo){ viejo.remove(); eligiendo = false; return; }
+
+    var caja = document.createElement("div");
+    caja.id = "perf-elige";
+    mete(caja, "p", "perf-tit", "TU AVATAR");
+    var suyas = (p.tiene || []);
+    if(!suyas.length){
+      mete(caja, "p", "perf-aviso", "TODAVIA NO TIENES NINGUNA CARTA.");
+    }else{
+      var rej = mete(caja, "div", "perf-elige");
+      for(var i = 0; i < suyas.length; i++){
+        (function(num){
+          var carta = PORNUM[num];
+          if(!carta) return;
+          var b = document.createElement("button");
+          b.className = "perf-e";
+          b.type = "button";
+          b.setAttribute("aria-pressed", p.avatar && p.avatar.num === num ? "true" : "false");
+          b.setAttribute("aria-label", carta.nombre);
+          var im = document.createElement("img");
+          im.src = carta.img; im.alt = carta.nombre; im.loading = "lazy";
+          b.appendChild(im);
+          b.addEventListener("click", async function(){
+            blip("sel");
+            try{
+              var r = await fetch("/api/cumple/avatar", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ num: num })
+              });
+              if(r.ok){ blip("listo"); abre(null); }
+              else blip("error");
+            }catch(e){ blip("error"); }
+          });
+          rej.appendChild(b);
+        })(suyas[i]);
+      }
+    }
+    cuerpo.insertBefore(caja, cuerpo.children[2] || null);
+    eligiendo = false;
+  }
+
+  /* --- abrir --- */
+  async function abre(id){
+    capa.hidden = false;
+    cuerpo.innerHTML = "";
+    cuenta.textContent = "";
+    var cargando = mete(cuerpo, "p", "perf-aviso", "CARGANDO...");
+    var p = await trae(id);
+    if(!p){ cargando.className = "perf-aviso mal"; cargando.textContent = "NO SE PUDO CARGAR EL PERFIL."; return; }
+    pinta(p);
+  }
+
+  // Desde fuera: tocar el nombre de alguien abre su perfil.
+  window.abrePerfil = function(id){ blip("sel"); abre(id); };
+
+  boton.addEventListener("click", function(){ blip("sel"); abre(null); });
+cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
+// Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
+addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
 /* ===== las reglas ===== */
@@ -4828,9 +5171,21 @@ var pideEsta = null;
         var p = document.createElement("span");
         p.className = "due-t-p";
         p.textContent = puesto + ".";
-        var n = document.createElement("span");
+        // El nombre abre su perfil. Se eligio esta lista y no las de trueque o
+        // rivales porque alli el nombre ya es un boton que hace otra cosa: robarle
+        // el toque para abrir un perfil haria fallar el gesto que la gente ya tiene
+        // aprendido. Aqui no hacia nada.
+        var n = document.createElement("button");
+        n.type = "button";
         n.className = "due-t-n";
+        // textContent y no innerHTML: el nombre lo escribe un invitado.
         n.textContent = t.nombre;
+        n.setAttribute("aria-label", "Ver el perfil de " + t.nombre);
+        (function(quien){
+          n.addEventListener("click", function(){
+            if(window.abrePerfil) window.abrePerfil(quien);
+          });
+        })(t.id);
         var v = document.createElement("span");
         v.className = "due-t-v";
         v.textContent = t.gana + (t.gana === 1 ? " victoria" : " victorias");

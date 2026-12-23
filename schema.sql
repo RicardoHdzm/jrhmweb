@@ -44,7 +44,11 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- menu. platillo2 solo tiene sentido con acomp mayor que cero.
   platillo  TEXT,
   platillo2 TEXT,
-  rsvp_en INTEGER
+  rsvp_en INTEGER,
+  -- El numero de la carta que usa de avatar ("031"), no su direccion: la
+  -- direccion lleva ?v=... y cambia al reoptimizar la ilustracion. NULL es sin
+  -- avatar. Se comprueba que la carta sea suya antes de guardarla.
+  avatar  TEXT
 );
 
 -- Ligas magicas pendientes. Se guarda el SHA-256 del jeton, nunca el jeton:
@@ -62,6 +66,11 @@ CREATE INDEX IF NOT EXISTS ligas_expira ON ligas (expira);
 -- Sin este indice eso es recorrerse las ligas enteras 57 veces, y era la carga
 -- mas cara de todo el sitio: unas 9000 filas leidas por cada vez que se abre.
 CREATE INDEX IF NOT EXISTS ligas_correo ON ligas (correo);
+
+-- El nombre es unico, comparado en minusculas y sin espacios de sobra: en un
+-- trueque eliges a quien le ofreces por el nombre, y dos iguales se prestan a
+-- confusion o a engaño.
+CREATE UNIQUE INDEX IF NOT EXISTS usuarios_nombre ON usuarios (lower(trim(nombre)));
 
 -- La maquina: el rival de VS CPU. Es una fila de verdad en usuarios porque
 -- duelos.reta y duelos.contra apuntan aqui con clave ajena, y un duelo contra

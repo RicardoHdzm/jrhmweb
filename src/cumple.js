@@ -579,6 +579,11 @@ async function entrar(request, env) {
 
   if (!RE_CORREO.test(correo) || correo.length > 120) return mal('Ese correo no se ve bien.');
   if (nombre.length < 2) return mal('Pon tu nombre, aunque sea el apodo.');
+  // Se avisa aqui, mientras lo esta escribiendo, y no al canjear la liga: alli
+  // puede ser horas despues, con el correo ya mandado y sin forma de corregirlo.
+  if (await nombreTomado(env.CUMPLE_DB, nombre, 0)) {
+    return mal('Ya hay alguien con ese nombre. Ponle algo que te distinga.', 409);
+  }
 
   // Antes de mandar nada: que nadie use esto para llenarle el buzon a otro.
   if (env.CONTACT_LIMITER) {
@@ -662,10 +667,13 @@ async function canjear(request, env) {
     // con uno puesto, quien entrara despues del 24 se daria de alta en una
     // ranura vieja y le caerian de golpe todos los sobres de en medio.
     const alta = ranuraDe(ahora);
+    // Hueco en vez de error: la liga se pudo pedir hace horas y el nombre
+    // haberselo quedado otro mientras tanto. Quien canjea no tiene como saberlo.
+    const suyo = await nombreLibre(db, liga.nombre);
     const r = await db.prepare(
       'INSERT INTO usuarios (correo, nombre, alta, creado, visto) VALUES (?, ?, ?, ?, ?) RETURNING *'
     )
-      .bind(liga.correo, liga.nombre, alta, ahora, ahora)
+      .bind(liga.correo, suyo, alta, ahora, ahora)
       .first();
     usuario = r;
   } else {
@@ -673,10 +681,11 @@ async function canjear(request, env) {
     // reescribia en cada canje, y ahora que una liga vale muchas veces eso
     // haria que abrir un correo viejo te revirtiera el nombre que ya cambiaste.
     if (primeraVez) {
+      const deLaLiga = await nombreLibre(db, liga.nombre);
       await db.prepare('UPDATE usuarios SET visto = ?, nombre = ? WHERE id = ?')
-        .bind(ahora, liga.nombre, usuario.id)
+        .bind(ahora, deLaLiga, usuario.id)
         .run();
-      usuario.nombre = liga.nombre;
+      usuario.nombre = deLaLiga;
     } else {
       await db.prepare('UPDATE usuarios SET visto = ? WHERE id = ?')
         .bind(ahora, usuario.id)
@@ -1114,6 +1123,9 @@ async function confirma(request, env) {
 
   const nombre = limpiaNombre(cuerpo.nombre) || usuario.nombre;
   if (nombre.length < 2) return mal('Pon tu nombre, aunque sea el apodo.');
+  if (await nombreTomado(db, nombre, usuario.id)) {
+    return mal('Ya hay alguien con ese nombre. Ponle algo que te distinga.', 409);
+  }
 
   // El nombre de la cuenta es el que se ve en los trueques y en el panel:
   // uno solo por persona, para que no haya dos versiones del mismo invitado.
@@ -1130,6 +1142,266 @@ async function confirma(request, env) {
 }
 
 // ------------------------------------------------------------- los trueques
+
+// ---------------------------------------------------------------------------
+// EL PERFIL
+//
+// Casi todo lo que enseña ya estaba guardado y repartido por el juego: las
+// cartas, las STRICKES, las batallas ganadas, los trueques cerrados. Lo unico
+// que hubo que añadir es el avatar. Por eso un perfil no cuesta casi nada de
+// leer, que con D1 al 78% del tope diario no es un detalle.
+//
+// La coleccion de cada quien YA la ve todo el mundo desde que la pantalla de
+// trueques pregunta "quien tiene esta carta". Esto no abre nada nuevo: lo
+// junta en un sitio donde se entiende.
+// ---------------------------------------------------------------------------
+
+const NOMBRE_MAX = 24;
+
+// Desde que el nombre es unico hay cuatro sitios que lo escriben, y no todos
+// pueden fallar igual:
+//
+//  - Donde la persona esta escribiendo su nombre a proposito (al pedir la
+//    liga, al confirmar asistencia, al cambiarlo en su perfil, y el panel),
+//    se RECHAZA y se le dice. Es lo unico honesto: eligio ese nombre.
+//  - Donde el nombre llega solo (al canjear la liga, que puede ser horas
+//    despues), se busca hueco con un numero detras. Fallar ahi dejaria a un
+//    invitado sin entrar por algo que no puede ver ni arreglar, y eso es peor
+//    que llamarse "Ana 2".
+//
+// El indice unico de la base es quien manda: estas comprobaciones son para dar
+// un mensaje que se entienda, no para garantizar nada. Dos personas eligiendo
+// el mismo nombre en el mismo segundo las corta el indice.
+async function nombreTomado(db, nombre, excluye) {
+  const f = await db
+    .prepare('SELECT 1 AS si FROM usuarios WHERE lower(trim(nombre)) = lower(trim(?)) AND id <> ? LIMIT 1')
+    .bind(nombre, excluye || 0)
+    .first();
+  return !!f;
+}
+
+async function nombreLibre(db, nombre) {
+  if (!(await nombreTomado(db, nombre, 0))) return nombre;
+  // El numero va dentro del limite de caracteres, que si no el recorte lo
+  // tiraria y volveriamos a chocar.
+  for (let n = 2; n <= 99; n++) {
+    const cola = ' ' + n;
+    const cabe = nombre.slice(0, NOMBRE_MAX - cola.length).trim() + cola;
+    if (!(await nombreTomado(db, cabe, 0))) return cabe;
+  }
+  return nombre.slice(0, NOMBRE_MAX - 5).trim() + ' ' + Math.floor(Math.random() * 9000 + 1000);
+}
+
+
+// Los logros se calculan, no se guardan: no hay tabla que mantener ni fila que
+// se pueda quedar a medias, y añadir uno nuevo se lo da de golpe a quien ya
+// cumplia la condicion. Todos salen de las cuentas de abajo, sin una sola
+// consulta de mas.
+//
+// 'serie' ata un logro a una serie que quiza no haya abierto. Mientras no
+// abra, el logro NO SE ENSEÑA, ni siquiera bloqueado: un logro llamado
+// "Expansion completa" en una pantalla publica cuenta que la Expansion existe
+// y cuantas cartas trae, que es justo lo que las fechas estan escondiendo.
+const LOGROS = [
+  { id: 'primera',  nombre: 'Primera carta',      pista: 'Abre tu primer sobre.' },
+  { id: 'diez',     nombre: 'Coleccionista',      pista: 'Diez cartas distintas.' },
+  { id: 'abridor',  nombre: 'Abridor',            pista: 'Abre veinticinco sobres.' },
+  { id: 'media',    nombre: 'Media Serie 31',     pista: 'Dieciseis cartas de la Serie 31.' },
+  { id: 'serie31',  nombre: 'Serie 31 completa',  pista: 'Las treinta y una.' },
+  { id: 'exp1',     nombre: 'Expansion completa', pista: 'Las diecisiete.', serie: 'exp1' },
+  { id: 'stricke',  nombre: 'Primera STRICKE',    pista: 'Consigue una carta dorada.' },
+  { id: 'forjador', nombre: 'Forjador',           pista: 'Funde once copias en una STRICKE.' },
+  { id: 'tratante', nombre: 'Tratante',           pista: 'Cierra un trueque.' },
+  { id: 'mercader', nombre: 'Mercader',           pista: 'Cierra cinco trueques.' },
+  { id: 'duelista', nombre: 'Primera victoria',   pista: 'Gana una batalla.' },
+  { id: 'veterano', nombre: 'Veterano',           pista: 'Gana diez batallas.' },
+  { id: 'campeon',  nombre: 'Campeon',            pista: 'Gana veinticinco batallas.' },
+];
+
+function cumpleLogro(id, c) {
+  switch (id) {
+    case 'primera':  return c.distintas >= 1;
+    case 'diez':     return c.distintas >= 10;
+    case 'abridor':  return c.sobres >= 25;
+    case 'media':    return (c.porSerie.base || 0) >= 16;
+    case 'serie31':  return (c.porSerie.base || 0) >= (c.deSerie.base || 0) && (c.deSerie.base || 0) > 0;
+    case 'exp1':     return (c.porSerie.exp1 || 0) >= (c.deSerie.exp1 || 0) && (c.deSerie.exp1 || 0) > 0;
+    case 'stricke':  return c.strickes >= 1;
+    case 'forjador': return c.forjadas >= 1;
+    case 'tratante': return c.trueques >= 1;
+    case 'mercader': return c.trueques >= 5;
+    case 'duelista': return c.batallas >= 1;
+    case 'veterano': return c.batallas >= 10;
+    case 'campeon':  return c.batallas >= 25;
+    default:         return false;
+  }
+}
+
+// El avatar vale si la carta existe, si su serie ya abrio y si es suya. Lo
+// ultimo se comprueba aqui y no en la pagina: la pagina solo enseña lo que
+// puede elegir, pero quien mande la peticion a mano podria pedir cualquiera, y
+// un avatar de una carta que no tienes es presumir de lo que no es tuyo.
+async function tieneCarta(db, usuario, num) {
+  const f = await db
+    .prepare('SELECT 1 AS si FROM cartas WHERE usuario = ? AND num = ? LIMIT 1')
+    .bind(usuario, num)
+    .first();
+  return !!f;
+}
+
+async function juntaPerfil(db, fila, ahora) {
+  // Una sola pasada por las cartas de esa persona, que con el indice
+  // cartas_usuario son solo las suyas. De aqui salen todas las cuentas.
+  const { results: suyas } = await db
+    .prepare('SELECT num, gold, origen FROM cartas WHERE usuario = ?')
+    .bind(fila.id)
+    .all();
+
+  const normales = suyas.filter((c) => !c.gold);
+  const distintas = new Set(normales.map((c) => c.num));
+  const porSerie = {};
+  for (const num of distintas) {
+    const carta = CARTAS.find((c) => c.num === num);
+    if (carta) porSerie[carta.serie] = (porSerie[carta.serie] || 0) + 1;
+  }
+
+  // Cuantas tiene cada serie ABIERTA. Las cerradas no se cuentan ni se
+  // nombran, que si no la coleccion de cualquiera delataria el tamaño de lo
+  // que viene.
+  const deSerie = {};
+  for (const s of seriesAbiertas(ahora)) deSerie[s.id] = s.cartas;
+
+  const [sob, bat, tru] = await Promise.all([
+    db.prepare('SELECT COUNT(*) AS n FROM sobres WHERE usuario = ?').bind(fila.id).first(),
+    db.prepare("SELECT COUNT(*) AS n FROM duelos WHERE gana = ? AND estado = 'hecho'").bind(fila.id).first(),
+    db.prepare("SELECT COUNT(*) AS n FROM trueques WHERE estado = 'hecho' AND (de = ? OR para = ?)")
+      .bind(fila.id, fila.id).first(),
+  ]);
+
+  const c = {
+    distintas: distintas.size,
+    copias: normales.length,
+    strickes: suyas.length - normales.length,
+    forjadas: suyas.filter((x) => x.gold && x.origen === 'forja').length,
+    sobres: sob.n,
+    batallas: bat.n,
+    trueques: tru.n,
+    porSerie,
+    deSerie,
+  };
+
+  // El avatar solo sale si su serie sigue abierta y la carta existe: una carta
+  // de una serie que todavia no abre no puede asomar por aqui.
+  let avatar = null;
+  if (fila.avatar) {
+    const carta = CARTAS.find((x) => x.num === fila.avatar);
+    if (carta && serieAbierta(carta.serie, ahora)) {
+      avatar = { num: carta.num, img: carta.img, alt: carta.alt, elemento: carta.elemento };
+    }
+  }
+
+  return {
+    id: fila.id,
+    nombre: fila.nombre,
+    desde: fila.creado,
+    avatar,
+    // CUALES tiene, nunca CUANTAS DE CADA UNA. Es una peticion de Rick y aqui
+    // esta la razon de que se cumpla en el servidor y no solo en la pantalla:
+    // un numero que no sale de la base no se puede leer abriendo la respuesta.
+    //
+    // Importa porque el perfil es publico. Saber que a alguien le sobran tres
+    // de la misma carta es informacion de negociacion: cambia lo que vale esa
+    // carta en un trueque, y quien la mira no se entera de que la esta dando.
+    // Lo que si se enseña es el total, que no delata ninguna carta concreta.
+    tiene: [...distintas].sort(),
+    cartas: {
+      distintas: c.distintas,
+      copias: c.copias,
+      strickes: c.strickes,
+      total: Object.values(deSerie).reduce((a, b) => a + b, 0),
+    },
+    series: seriesAbiertas(ahora).map((s) => ({
+      id: s.id, nombre: s.nombre, color: s.color,
+      tiene: porSerie[s.id] || 0, de: s.cartas,
+    })),
+    sobres: c.sobres,
+    batallas: c.batallas,
+    trueques: c.trueques,
+    logros: LOGROS
+      .filter((l) => !l.serie || serieAbierta(l.serie, ahora))
+      .map((l) => ({ id: l.id, nombre: l.nombre, pista: l.pista, hecho: cumpleLogro(l.id, c) })),
+  };
+}
+
+async function perfil(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const url = new URL(request.url);
+  const pedido = url.searchParams.get('id');
+  const id = pedido === null ? usuario.id : Number(pedido);
+  if (!Number.isInteger(id) || id < 1) return mal('Peticion invalida.');
+
+  const db = env.CUMPLE_DB;
+  const fila = await db
+    .prepare('SELECT id, nombre, creado, avatar, correo FROM usuarios WHERE id = ?')
+    .bind(id)
+    .first();
+  // La maquina no tiene perfil: no es una persona, tiene todas las cartas y
+  // saldria la primera en cualquier cosa que se mire.
+  if (!fila || fila.correo === CORREO_MAQUINA) return mal('No encontramos a esa persona.', 404);
+
+  const datos = await juntaPerfil(db, fila, Date.now());
+  datos.yo = fila.id === usuario.id;
+  // El correo no sale de aqui ni en el perfil propio: la pagina no lo enseña y
+  // asi no viaja por si acaso.
+  return json(datos);
+}
+
+async function cambiaNombre(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return mal('Peticion invalida.'); }
+  const nombre = String(cuerpo && cuerpo.nombre || '').trim().slice(0, NOMBRE_MAX);
+  if (nombre.length < 2) return mal('Pon tu nombre, aunque sea el apodo.');
+
+  const db = env.CUMPLE_DB;
+  // Se mira antes para poder contestar algo que se entienda. La carrera entre
+  // dos que eligen el mismo nombre a la vez la corta el indice unico, que es
+  // quien manda de verdad; por eso el UPDATE va envuelto.
+  const tomado = await db
+    .prepare('SELECT 1 AS si FROM usuarios WHERE lower(trim(nombre)) = lower(trim(?)) AND id <> ? LIMIT 1')
+    .bind(nombre, usuario.id)
+    .first();
+  if (tomado) return mal('Ya hay alguien con ese nombre. Ponle algo que te distinga.', 409);
+
+  try {
+    await db.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?').bind(nombre, usuario.id).run();
+  } catch {
+    return mal('Ya hay alguien con ese nombre. Ponle algo que te distinga.', 409);
+  }
+  return json({ nombre });
+}
+
+async function cambiaAvatar(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return mal('Peticion invalida.'); }
+  const num = cuerpo && cuerpo.num === null ? null : String(cuerpo && cuerpo.num || '');
+
+  const db = env.CUMPLE_DB;
+  if (num !== null) {
+    const carta = CARTAS.find((c) => c.num === num);
+    if (!carta || !serieAbierta(carta.serie, Date.now())) return mal('Esa carta no existe.', 400);
+    if (!(await tieneCarta(db, usuario.id, num))) return mal('Esa carta no es tuya todavia.', 403);
+  }
+  await db.prepare('UPDATE usuarios SET avatar = ? WHERE id = ?').bind(num, usuario.id).run();
+  return json({ avatar: num });
+}
 
 async function gente(request, env) {
   const usuario = await quienEs(request, env);
@@ -2146,8 +2418,11 @@ async function tablaDuelos(request, env) {
     .first();
 
   return json({
-    // Sale el nombre, nunca el correo, igual que en el resto del juego.
+    // Sale el nombre, nunca el correo, igual que en el resto del juego. El id
+    // si, porque tocar un nombre de esta tabla abre su perfil y hace falta
+    // para pedirlo; no dice nada que la lista no estuviera diciendo ya.
     tabla: (tabla || []).map((t) => ({
+      id: t.id,
       nombre: t.nombre,
       gana: t.gana,
       yo: t.id === usuario.id
@@ -2391,6 +2666,9 @@ async function adminNombre(request, env) {
 
   const nombre = limpiaNombre(cuerpo && cuerpo.nombre);
   if (nombre.length < 2) return mal('Pon un nombre, aunque sea el apodo.');
+  if (await nombreTomado(env.CUMPLE_DB, nombre, u.id)) {
+    return mal('Ya hay alguien con ese nombre.', 409);
+  }
 
   await env.CUMPLE_DB.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?')
     .bind(nombre, u.id)
@@ -2567,6 +2845,9 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'forja' && post) return forja(request, env);
   if (ruta === 'rsvp' && post) return confirma(request, env);
   if (ruta === 'gente' && get) return gente(request, env);
+  if (ruta === 'perfil' && get) return perfil(request, env);
+  if (ruta === 'nombre' && post) return cambiaNombre(request, env);
+  if (ruta === 'avatar' && post) return cambiaAvatar(request, env);
   if (ruta === 'trueques' && get) return misTrueques(request, env);
   if (ruta === 'trueque' && post) return creaTrueque(request, env);
   if (ruta === 'responder' && post) return respondeTrueque(request, env);

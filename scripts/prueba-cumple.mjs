@@ -801,6 +801,114 @@ let hondoPanel = 0, pisoPanel = 0;
 for (const ch of estiloPanel) { if (ch === "{") hondoPanel++; else if (ch === "}") { hondoPanel--; if (hondoPanel < pisoPanel) pisoPanel = hondoPanel; } }
 vale(hondoPanel === 0 && pisoPanel === 0, `las llaves del panel cuadran (acaba en ${hondoPanel}, baja hasta ${pisoPanel})`);
 
+console.log("\n--- el perfil ---");
+{
+  // El catalogo, el esquema y la pagina se leen aqui mismo: los de la seccion
+  // de abajo (cat, esq, pagina) se declaran despues de este punto del archivo,
+  // y un const no existe antes de su linea aunque el archivo entero ya este
+  // cargado. Da un error raro de leer, "Cannot access before initialization",
+  // que no es que falten: es que todavia no les toca.
+  const catP = JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8"));
+  const esqP = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+  const paginaP = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+
+  for (const t of TABLAS) sql(`DELETE FROM ${t}`);
+  const unoP = await entra("perfa@ejemplo.test", "Perfila", 0);
+  const dosP = await entra("perfb@ejemplo.test", "Perfilo", 0);
+  const idA = sql("SELECT id FROM usuarios WHERE correo = 'perfa@ejemplo.test'")[0].id;
+  const idB = sql("SELECT id FROM usuarios WHERE correo = 'perfb@ejemplo.test'")[0].id;
+  const t0 = Date.now();
+  // Dos copias de la 001 a proposito: es lo que NO se puede deducir desde fuera.
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (${idA}, '001', 'sobre', ${t0})`);
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (${idA}, '001', 'sobre', ${t0})`);
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (${idA}, '002', 'trueque', ${t0})`);
+  sql(`INSERT INTO cartas (usuario, num, origen, obtenida, gold) VALUES (${idA}, '004', 'forja', ${t0}, 1)`);
+
+  const mio = (await unoP("perfil")).datos;
+  vale(mio.yo === true, "mi perfil se sabe mio");
+  vale(mio.nombre === "Perfila", "y trae mi nombre");
+  vale(mio.cartas.distintas === 2, "cuenta 2 cartas distintas, no 3 copias");
+  vale(mio.cartas.strickes === 1, "y una STRICKE aparte");
+
+  // LO QUE RICK PIDIO, y se comprueba en la respuesta y no en la pantalla: el
+  // perfil dice CUALES tiene, nunca cuantas de cada una. Tiene dos copias de la
+  // 001; si ese 2 saliera por aqui, cualquiera sabria que le sobra una, y eso
+  // cambia lo que esa carta vale en un trueque sin que ella se entere.
+  vale(Array.isArray(mio.tiene) && mio.tiene.join() === "001,002",
+    "dice cuales tiene, en orden");
+  vale(JSON.stringify(mio).indexOf('"001":2') < 0 && !/\bcopiasPorCarta\b/.test(JSON.stringify(mio)),
+    "y en ningun sitio dice cuantas tiene de cada una");
+
+  // El perfil de otro: lo mismo, pero sin poder tocarlo.
+  const suyo = (await dosP("perfil?id=" + idA)).datos;
+  vale(suyo.yo === false, "el perfil de otro no se marca como mio");
+  vale(suyo.tiene.join() === "001,002", "y tambien dice cuales tiene");
+  vale(JSON.stringify(suyo).indexOf("@") < 0, "sin el correo de nadie");
+
+  // La maquina no es una persona: tiene todas las cartas y ganaria cualquier
+  // comparacion que se mire.
+  const maq = sql("SELECT id FROM usuarios WHERE correo = 'maquina@jrhm.local'")[0];
+  if (maq) vale((await unoP("perfil?id=" + maq.id)).status === 404, "la maquina no tiene perfil");
+
+  // --- el avatar ---
+  vale((await unoP("avatar", { num: "003" })).status === 403,
+    "no te puedes poner de avatar una carta que no es tuya");
+  vale((await unoP("avatar", { num: "999" })).status === 400, "ni una que no existe");
+  // Y esta es la que importa mientras una serie siga cerrada: pedirla no solo
+  // falla, contesta lo mismo que una carta inventada. Un error distinto seria
+  // un si: contaria que esa carta existe pero todavia no.
+  const exp = catP.cartas.find((c) => c.serie === "exp1");
+  const seriesVivas = catP.series.filter((s) => Date.now() >= s.abre).map((s) => s.id);
+  if (exp && seriesVivas.indexOf("exp1") < 0) {
+    const r1 = await unoP("avatar", { num: exp.num });
+    const r2 = await unoP("avatar", { num: "999" });
+    vale(r1.status === r2.status && r1.datos.error === r2.datos.error,
+      "una carta de una serie que no abrio da el mismo error que una inventada");
+  }
+  vale((await unoP("avatar", { num: "001" })).status === 200, "y si es tuya, se pone");
+  vale((await unoP("perfil")).datos.avatar.num === "001", "y queda guardado");
+
+  // --- el nombre, unico ---
+  vale((await unoP("nombre", { nombre: "Perfilo" })).status === 409,
+    "no te puedes poner el nombre de otro");
+  vale((await unoP("nombre", { nombre: "  perfilo  " })).status === 409,
+    "ni el mismo con mayusculas y espacios de sobra");
+  vale((await unoP("nombre", { nombre: "A" })).status === 400, "ni uno de una letra");
+  vale((await unoP("nombre", { nombre: "Perfila Dos" })).status === 200, "uno libre si");
+  vale(sql("SELECT nombre FROM usuarios WHERE id = " + idA)[0].nombre === "Perfila Dos",
+    "y se guarda");
+  // Ponerse el suyo otra vez no puede fallar: el unico que lo tiene es el.
+  vale((await unoP("nombre", { nombre: "Perfila Dos" })).status === 200,
+    "y puede volver a ponerse el que ya tenia");
+
+  // El indice de la base es quien manda de verdad, no la comprobacion de antes.
+  vale(esqP.includes("CREATE UNIQUE INDEX IF NOT EXISTS usuarios_nombre"),
+    "la base tiene el indice que impide dos nombres iguales");
+  vale(/avatar\s+TEXT/.test(esqP), "y la columna del avatar");
+
+  // Sin sesion no se ve ningun perfil.
+  vale((await sinSesion("perfil")).status === 401, "un desconocido no ve perfiles");
+  vale((await sinSesion("nombre", { nombre: "Nadie" })).status === 401, "ni cambia nombres");
+
+  // --- la pantalla ---
+  vale(paginaP.includes('id="ver-perf"'), "hay un boton para abrir el perfil");
+  vale(paginaP.includes('id="perf"') && paginaP.includes('id="perf-cuerpo"'), "y su panel");
+  vale(paginaP.includes("#perf{z-index:55}"),
+    "el perfil va por encima del panel de batalla, que es desde donde se abre");
+  vale(paginaP.includes("window.abrePerfil"), "y se puede abrir el de otra persona");
+  vale(/button\.due-t-n\{/.test(paginaP), "el nombre de la tabla de victorias es un boton");
+  // El nombre lo escribe un invitado: nunca por innerHTML.
+  vale(!/innerHTML\s*=\s*[^;]*p\.nombre/.test(paginaP), "el nombre del perfil no entra por innerHTML");
+  // Y la rejilla del perfil no lleva el "x2" que si lleva tu coleccion. Se mira
+  // el codigo que la pinta, no la respuesta: el servidor ya no manda ese numero,
+  // asi que lo unico que podria resucitarlo es que alguien lo calculara aqui.
+  vale(!/perf-r[^]{0,400}"x"/.test(paginaP),
+    "la rejilla del perfil no pinta cuantas tiene de cada una");
+  // El tono de "guardado" se llama listo, no bien: blip() ignora el que no
+  // conoce, asi que un nombre mal escrito no falla, simplemente no suena.
+  vale(!/blip\("bien"\)/.test(paginaP), "no se llama a ningun sonido que no exista");
+}
+
 console.log("\n--- el catálogo ---");
 // --- las cartas de cada invitado, en el panel ---
 // El renglon se armaba entero y no se colgaba de ningun sitio: la lista salia
@@ -2412,13 +2520,16 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // click sobre la capa.
   vale(!/capa\.addEventListener\("click"/.test(pagina),
     "ninguna ventana se cierra tocando fuera");
-  // Seis: coleccion, reglas, compartir, intercambiar, elegir carta y duelo.
+  // Siete: coleccion, reglas, compartir, intercambiar, elegir carta, duelo y
+  // perfil. El numero sube cuando se añade un panel, y esa es la gracia: obliga
+  // a mirar si el nuevo tambien se cerraba tocando fuera, que es el accidente
+  // que esto vino a cortar.
   const avisos = (pagina.match(/Tocar fuera no cierra: solo el boton/g) || []).length;
-  vale(avisos === 6, "y las seis lo dicen donde estaba el cierre (" + avisos + ")");
+  vale(avisos === 7, "y las siete lo dicen donde estaba el cierre (" + avisos + ")");
   // Escape si sigue valiendo: no se pulsa sin querer, y en el telefono ni
   // existe, que es donde estaba el problema.
   const escapes = (pagina.match(/ev\.key === "Escape"\) capa\.hidden = true/g) || []).length;
-  vale(escapes === 3, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
+  vale(escapes === 4, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
   // La cuarta, la de intercambiar, cierra por capas y por eso no cabe en una
   // linea. Con la ventana de elegir encima, Escape tiene que cerrar solo esa;
   // y con la pregunta de aceptar delante, no tiene que cerrar nada mas que
