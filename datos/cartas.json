@@ -296,7 +296,7 @@
     },
     {
       "num": "032",
-      "nombre": "Conecta Cuatro",
+      "nombre": "Conexion",
       "rareza": 1,
       "elemento": "AGUA",
       "serie": "exp1",
@@ -305,7 +305,7 @@
     },
     {
       "num": "033",
-      "nombre": "Ultima Parada",
+      "nombre": "Urbano",
       "rareza": 1,
       "elemento": "AGUA",
       "serie": "exp1",
@@ -314,7 +314,7 @@
     },
     {
       "num": "034",
-      "nombre": "Al Centro",
+      "nombre": "Dardos",
       "rareza": 1,
       "elemento": "PLANTA",
       "serie": "exp1",
@@ -332,7 +332,7 @@
     },
     {
       "num": "036",
-      "nombre": "Sin Manos",
+      "nombre": "Equilibrio",
       "rareza": 2,
       "elemento": "AGUA",
       "serie": "exp1",
@@ -341,7 +341,7 @@
     },
     {
       "num": "037",
-      "nombre": "Hielo Fino",
+      "nombre": "Glaciar",
       "rareza": 2,
       "elemento": "AGUA",
       "serie": "exp1",
@@ -350,7 +350,7 @@
     },
     {
       "num": "038",
-      "nombre": "Ultimo Vaso",
+      "nombre": "Lanzador",
       "rareza": 2,
       "elemento": "PLANTA",
       "serie": "exp1",
@@ -359,7 +359,7 @@
     },
     {
       "num": "039",
-      "nombre": "Hoyo en Uno",
+      "nombre": "Socio",
       "rareza": 2,
       "elemento": "PLANTA",
       "serie": "exp1",
@@ -368,7 +368,7 @@
     },
     {
       "num": "040",
-      "nombre": "Ola Grande",
+      "nombre": "Carraca",
       "rareza": 3,
       "elemento": "AGUA",
       "serie": "exp1",
@@ -377,7 +377,7 @@
     },
     {
       "num": "041",
-      "nombre": "El Bueno",
+      "nombre": "Desierto",
       "rareza": 3,
       "elemento": "FUEGO",
       "serie": "exp1",
@@ -386,7 +386,7 @@
     },
     {
       "num": "042",
-      "nombre": "Patada Alta",
+      "nombre": "Pateador",
       "rareza": 3,
       "elemento": "FUEGO",
       "serie": "exp1",
@@ -395,7 +395,7 @@
     },
     {
       "num": "043",
-      "nombre": "Pan y Circo",
+      "nombre": "Coliseo",
       "rareza": 4,
       "elemento": "FUEGO",
       "serie": "exp1",
@@ -404,7 +404,7 @@
     },
     {
       "num": "044",
-      "nombre": "Lanzaguisantes",
+      "nombre": "Jardinero",
       "rareza": 4,
       "elemento": "PLANTA",
       "serie": "exp1",
@@ -413,7 +413,7 @@
     },
     {
       "num": "045",
-      "nombre": "Final Smash",
+      "nombre": "Peleador",
       "rareza": 4,
       "elemento": "FUEGO",
       "serie": "exp1",
@@ -422,7 +422,7 @@
     },
     {
       "num": "046",
-      "nombre": "El Ultimo Desfile",
+      "nombre": "Desfile Negro",
       "rareza": 5,
       "elemento": "FUEGO",
       "serie": "exp1",
@@ -431,7 +431,7 @@
     },
     {
       "num": "047",
-      "nombre": "Rey de la Hamburguesa",
+      "nombre": "Rey de las hamburguesas",
       "rareza": 5,
       "elemento": "FUEGO",
       "serie": "exp1",
