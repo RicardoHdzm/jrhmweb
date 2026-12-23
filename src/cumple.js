@@ -1028,12 +1028,14 @@ async function gente(request, env) {
   // copias sale de la consulta de abajo sumando. Con 57 invitados y 1133 cartas
   // eran 1190 filas leidas por llamada en vez de 57, y esto solo era el 34% del
   // gasto diario de D1 de la cuenta.
+  // La maquina se queda fuera: no se le puede ofrecer un cambio, y en la lista
+  // de rivales del duelo tampoco pinta nada, que tiene su propio boton.
   const { results } = await env.CUMPLE_DB.prepare(
     `SELECT id, nombre FROM usuarios
-      WHERE id <> ?
+      WHERE id <> ? AND correo <> ?
       ORDER BY nombre COLLATE NOCASE`
   )
-    .bind(usuario.id)
+    .bind(usuario.id, CORREO_MAQUINA)
     .all();
 
   // Quien tiene que. Desde que no hace falta tener una carta repetida para
@@ -1375,7 +1377,48 @@ function cierra(nums) {
 // El WHERE del final es el que impide que baje. No deberia bajar nunca, pero
 // si algun dia se borra un duelo ya jugado, el invitado no se queda debiendo
 // un sobre que a lo mejor ya abrio.
+// La maquina: el rival de VS CPU. Se busca por correo y no por un id fijo,
+// porque pinchar un id a mano moveria la secuencia de AUTOINCREMENT y los
+// invitados nuevos empezarian a numerarse detras de ella.
+const CORREO_MAQUINA = 'maquina@jrhm.local';
+let MAQ_ID = null;
+
+async function idMaquina(db) {
+  if (MAQ_ID !== null) return MAQ_ID;
+  const f = await db.prepare('SELECT id FROM usuarios WHERE correo = ?').bind(CORREO_MAQUINA).first();
+  // Solo se recuerda si existe: si todavia no se ha corrido el esquema nuevo,
+  // se vuelve a preguntar la proxima vez en vez de quedarse con que no hay.
+  if (f) MAQ_ID = f.id;
+  return f ? f.id : null;
+}
+
+// Su mano sale del catalogo y no de la tabla de cartas: las tiene todas,
+// siempre, y cuando entre el set 2 las tendra tambien sin tocar nada. Sin
+// repetir dentro de la misma mano, igual que las de verdad.
+function reparteMaquina(mano, cuantas) {
+  const quedan = CARTAS.map((c) => c.num).filter((n) => mano.indexOf(n) < 0);
+  const sale = [];
+  for (let i = 0; i < cuantas && quedan.length; i++) {
+    const j = Math.floor(Math.random() * quedan.length);
+    sale.push(quedan[j]);
+    quedan.splice(j, 1);
+  }
+  return sale;
+}
+
+// Lo que juega: una de su mano, al azar. No mira la carta que le acabas de
+// poner, que esta boca abajo, asi que decide con la misma informacion que
+// tendrias tu. Con todas las cartas ya tiene bastante ventaja en los empates
+// del mismo elemento, que los gana la de mas estrellas.
+function juegaMaquina(mano) {
+  if (!mano.length) return null;
+  return mano[Math.floor(Math.random() * mano.length)];
+}
+
 async function apuntaVictorias(db, id) {
+  // La maquina no colecciona ni abre sobres: apuntarle victorias no haria daño,
+  // pero si ruido en duelo_premios.
+  if (id === (await idMaquina(db))) return;
   const v = await db
     .prepare("SELECT COUNT(*) AS n FROM duelos WHERE gana = ? AND estado = 'hecho'")
     .bind(id)
@@ -1427,6 +1470,9 @@ async function reparte(db, usuario, mano, cuantas) {
   //
   // De paso, forjar once copias en una STRICKE ya no te cambia las
   // probabilidades sin avisar: antes te quitaba diez papeletas de la bolsa.
+  // La maquina no tiene cartas en la tabla; las suyas son todas las que hay.
+  if (usuario === (await idMaquina(db))) return reparteMaquina(mano, cuantas);
+
   const filas = await db
     .prepare('SELECT DISTINCT num FROM cartas WHERE usuario = ? AND gold = 0')
     .bind(usuario)
@@ -1511,20 +1557,36 @@ async function creaDuelo(request, env) {
     .bind(usuario.id)
     .first();
   if (mias.n < 1) return mal('Abre un sobre antes de retar a nadie.');
-  const suyas = await db
-    .prepare('SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND gold = 0')
-    .bind(contra)
-    .first();
-  if (suyas.n < 1) return mal('Esa persona todavia no tiene cartas.');
+  const maq = await idMaquina(db);
+  const esMaquina = maq !== null && contra === maq;
+
+  // A la maquina no se le pregunta si tiene cartas: las tiene todas.
+  if (!esMaquina) {
+    const suyas = await db
+      .prepare('SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND gold = 0')
+      .bind(contra)
+      .first();
+    if (suyas.n < 1) return mal('Esa persona todavia no tiene cartas.');
+  }
 
   // Uno en juego a la vez, por cabeza. Dos duelos abiertos en la misma mano
   // seria un lio en la pantalla y, en una fiesta, en la mesa.
-  const jugando = await db
-    .prepare(
-      "SELECT id, movido FROM duelos WHERE estado = 'jugando' AND (reta = ? OR contra = ? OR reta = ? OR contra = ?)"
-    )
-    .bind(usuario.id, usuario.id, contra, contra)
-    .all();
+  // "Uno en juego a la vez" vale para las personas, NO para la maquina. Si se
+  // le aplicara, con cincuenta invitados en la fiesta solo uno podria estar
+  // jugando contra ella en todo el salon, y los demas verian "ya esta en una
+  // batalla" sin entender por que. Juega tantas partidas a la vez como haga
+  // falta: cada duelo es una fila aparte y no comparte nada con las otras.
+  const jugando = esMaquina
+    ? await db
+        .prepare("SELECT id, movido FROM duelos WHERE estado = 'jugando' AND (reta = ? OR contra = ?)")
+        .bind(usuario.id, usuario.id)
+        .all()
+    : await db
+        .prepare(
+          "SELECT id, movido FROM duelos WHERE estado = 'jugando' AND (reta = ? OR contra = ? OR reta = ? OR contra = ?)"
+        )
+        .bind(usuario.id, usuario.id, contra, contra)
+        .all();
   for (const d of jugando.results || []) {
     if (ahora - d.movido < DUELO_CADUCA) return mal('Uno de los dos ya esta en una batalla.');
     await db
@@ -1553,6 +1615,23 @@ async function creaDuelo(request, env) {
     .bind(usuario.id)
     .first();
   if (abiertos.n >= TOPE_RETOS) return mal('Tienes demasiados retos sin responder.');
+
+  // Contra la maquina no hay reto que aceptar: no hay nadie al otro lado que
+  // pulse el boton, asi que la partida nace ya empezada y con las dos manos
+  // echadas. Es el unico sitio donde se crea un duelo en 'jugando'.
+  if (esMaquina) {
+    const miMano = await reparte(db, usuario.id, [], MANO);
+    if (!miMano.length) return mal('Abre un sobre antes de retar a nadie.');
+    const suMano = reparteMaquina([], MANO);
+    const r = await db
+      .prepare(
+        `INSERT INTO duelos (reta, contra, estado, mano_reta, mano_contra, creado, movido)
+         VALUES (?, ?, 'jugando', ?, ?, ?, ?) RETURNING id`
+      )
+      .bind(usuario.id, contra, JSON.stringify(miMano), JSON.stringify(suMano), ahora, ahora)
+      .first();
+    return json({ id: r.id, hecho: true, empezo: true });
+  }
 
   const r = await db
     .prepare(
@@ -1687,6 +1766,24 @@ async function poneDuelo(request, env) {
     .bind(num, ahora, id)
     .run();
   if (!puesto.meta || puesto.meta.changes !== 1) return mal('Ya pusiste carta en esta ronda.');
+
+  // Si el rival es la maquina, pone la suya aqui mismo y la ronda se resuelve
+  // en esta misma peticion. El IS NULL hace el mismo trabajo que arriba: si dos
+  // peticiones tuyas llegan a la vez, solo una le pone carta a la maquina.
+  //
+  // Se elige DESPUES de que la tuya este guardada, pero sin mirarla: juegaMaquina
+  // solo recibe su propia mano. Si alguna vez se le quiere dar cabeza, ese es el
+  // sitio, y hay que seguir sin pasarle d.pone_reta.
+  const maqui = await idMaquina(db);
+  if (maqui !== null && d.contra === maqui) {
+    const suya = juegaMaquina(leeLista(d.mano_contra));
+    if (suya) {
+      await db
+        .prepare("UPDATE duelos SET pone_contra = ?, movido = ? WHERE id = ? AND estado = 'jugando' AND pone_contra IS NULL")
+        .bind(suya, ahora, id)
+        .run();
+    }
+  }
 
   d = await db.prepare('SELECT * FROM duelos WHERE id = ?').bind(id).first();
   if (!d.pone_reta || !d.pone_contra) return json({ hecho: true, espera: true });
@@ -1865,12 +1962,21 @@ async function misDuelos(request, env) {
     hoy[otro] = (hoy[otro] || 0) + f.n;
   }
 
+  // Quien es la maquina. Va por aqui porque /gente la esconde a proposito, y
+  // la pantalla necesita su id para el boton de VS CPU. idMaquina se queda en
+  // memoria despues de la primera vez, asi que no es una consulta por sondeo.
+  //
+  // Si viene null es que el esquema nuevo todavia no se ha corrido: la pantalla
+  // simplemente no enseña el boton, en vez de enseñar uno que daria error.
+  const maq = await idMaquina(db);
+
   return json({
     recibidos,
     enviados,
     duelo,
     historial: historial.slice(0, 10),
     hoy,
+    maquina: maq === null ? null : { id: maq, hoy: hoy[maq] || 0 },
     tope: TOPE_DIARIO,
     // Para que la pantalla pueda decir cuanto falta para el proximo sobre sin
     // saberse la regla.
@@ -1893,13 +1999,17 @@ async function tablaDuelos(request, env) {
   // es una tabla, es la lista de invitados.
   const { results: tabla } = await db
     .prepare(
+      // Sin la maquina: juega contra todos, asi que encabezaria la tabla
+      // siempre y no es una invitada a la que ganarle en la clasificacion.
       `SELECT u.id, u.nombre, COUNT(d.id) AS gana
          FROM usuarios u
          JOIN duelos d ON d.gana = u.id AND d.estado = 'hecho'
+        WHERE u.correo <> ?
         GROUP BY u.id
         ORDER BY gana DESC, u.nombre COLLATE NOCASE
         LIMIT 10`
     )
+    .bind(CORREO_MAQUINA)
     .all();
 
   const mias = await db

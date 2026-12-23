@@ -984,6 +984,19 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .tru-g.puesta .tru-gc{color:var(--hot)}
 /* Las partidas de hoy con esa persona, entre el nombre y el boton. */
 .due-hoy{flex:0 0 auto;color:var(--dim2);font-size:6px;letter-spacing:.06em}
+/* VS CPU. Misma caja que una fila de invitado para que se lea igual, pero en
+   naranja y separada de la lista: no es una persona a la que retar, es un
+   rival que siempre esta. El naranja es el mismo del sobre de batalla. */
+.due-cpu{display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  background:#0b0b0b;border:1px solid #f58a20;padding:9px 10px;cursor:pointer;
+  font-family:var(--pix);font-size:6.5px;color:#f58a20;line-height:2;
+  margin:0 0 10px}
+.due-cpu:hover,.due-cpu:focus-visible{background:#141414;outline:none}
+.due-cpu-n{flex:1 1 auto;min-width:0;letter-spacing:.1em}
+.due-cpu-s{flex:0 0 auto;color:var(--dim);font-size:6px;letter-spacing:.06em}
+/* Agotado el tope del dia se apaga, igual que los nombres de la lista. */
+.due-cpu.es-lleno{border-color:var(--line);color:var(--dim2);cursor:default}
+.due-cpu.es-lleno:hover{background:#0b0b0b}
 /* La tabla de victorias. Misma caja que una fila de invitado, que es lo que ya
    sabe leer quien ha usado el panel, pero sin ser un boton: aqui no se toca
    nada. */
@@ -4908,6 +4921,37 @@ var pideEsta = null;
     c.textContent = "Cada uno pone una carta a la vez. Gana la ronda el elemento que puede con el otro; si son el mismo, la de mas estrellas. Ganas la batalla con tres rondas de tres elementos distintos, o con tres del mismo.";
     nueva.appendChild(c);
 
+    // VS CPU. Va arriba del todo y fuera del buscador a proposito: es un
+    // rival que siempre esta, no uno mas de la lista, y quien llega sin
+    // conocer a nadie tiene con quien jugar desde el primer sobre.
+    //
+    // Solo sale si el servidor dice quien es la maquina. Si el esquema nuevo
+    // no se ha corrido, maquina viene null y aqui no se pinta nada, en vez de
+    // un boton que daria error al tocarlo.
+    if(mios.maquina){
+      var jm = mios.maquina.hoy || 0;
+      var llenoM = jm >= (mios.tope || 3);
+      var bm = document.createElement("button");
+      bm.className = "due-cpu" + (llenoM ? " es-lleno" : "");
+      bm.type = "button";
+      bm.disabled = !!llenoM;
+      var nm = document.createElement("span");
+      nm.className = "due-cpu-n";
+      nm.textContent = "VS CPU";
+      bm.appendChild(nm);
+      var sm = document.createElement("span");
+      sm.className = "due-cpu-s";
+      sm.textContent = llenoM ? "MAÑANA" : (jm ? jm + " de " + (mios.tope || 3) : "LA MAQUINA TIENE TODAS");
+      bm.appendChild(sm);
+      if(!llenoM){
+        bm.addEventListener("click", function(){
+          blip("sel");
+          reta(mios.maquina.id);
+        });
+      }
+      nueva.appendChild(bm);
+    }
+
     var gente = document.createElement("div");
     gente.className = "tru-gente";
     var yaRetados = {};
@@ -5003,7 +5047,10 @@ var pideEsta = null;
   async function reta(id){
     var r = await manda("duelo", { contra: id });
     if(!r) return;
-    dilo("Reto mandado. Te avisamos cuando conteste.");
+    // Contra la maquina no hay nadie a quien esperar: el servidor contesta
+    // con empezo y la partida ya esta en marcha, asi que decir "te avisamos
+    // cuando conteste" seria mentira.
+    dilo(r.empezo ? "" : "Reto mandado. Te avisamos cuando conteste.");
     await refresca(true);
   }
 

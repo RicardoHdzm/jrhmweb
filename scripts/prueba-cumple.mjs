@@ -2692,6 +2692,61 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
     "con una columna por carta puesta, que es donde vive el boca abajo");
   vale(/movido\s+INTEGER NOT NULL/.test(esq),
     "y con la marca del ultimo movimiento, para que un duelo abandonado caduque");
+
+  // ---- VS CPU ----
+  //
+  // La maquina es una fila de verdad en usuarios porque duelos.reta y
+  // duelos.contra son claves ajenas. Se siembra desde el esquema y sin id
+  // fijo, que pinchar uno moveria la secuencia de AUTOINCREMENT.
+  vale(/INSERT INTO usuarios \(correo, nombre, alta, creado\)[\s\S]{0,160}maquina@jrhm\.local/.test(esq),
+    "la maquina se siembra desde el esquema");
+  vale(/WHERE NOT EXISTS \(SELECT 1 FROM usuarios WHERE correo = 'maquina@jrhm\.local'\)/.test(esq),
+    "y sin duplicarse si el esquema se vuelve a correr");
+  vale(!/VALUES \(\d+, *'maquina@jrhm\.local'/.test(esq),
+    "sin id pinchado a mano, que moveria la secuencia de los invitados");
+
+  // No tiene cartas sembradas: la mano se le echa del catalogo, asi que las
+  // tiene todas y seguira teniendolas cuando entre el set 2.
+  vale(!/INSERT INTO cartas[\s\S]{0,200}maquina/.test(esq),
+    "no se le siembran cartas: las saca del catalogo");
+  vale(/function reparteMaquina\(mano, cuantas\)/.test(fuente) &&
+    /CARTAS\.map\(\(c\) => c\.num\)/.test(fuente),
+    "su mano sale del catalogo entero");
+  vale(/if \(usuario === \(await idMaquina\(db\)\)\) return reparteMaquina\(mano, cuantas\);/.test(fuente),
+    "y reparte la reconoce");
+
+  // Lo que mas facil seria romper: "uno en juego a la vez" NO puede valer
+  // para la maquina. Si valiera, con cincuenta invitados solo uno podria
+  // estar jugando contra ella en todo el salon.
+  vale(/const jugando = esMaquina/.test(fuente),
+    "la maquina juega contra muchos a la vez, que si no solo uno podria");
+  vale(/juegaMaquina\(leeLista\(d\.mano_contra\)\)/.test(fuente),
+    "pone su carta en la misma peticion, sin que nadie espere");
+  // Y que decida sin mirar la carta boca abajo: si juegaMaquina recibiera
+  // pone_reta, la maquina jugaria con informacion que ningun humano tiene.
+  vale(!/juegaMaquina\([^)]*pone_reta/.test(fuente),
+    "y sin mirar la carta que le acabas de poner boca abajo");
+
+  vale(/estado, mano_reta, mano_contra, creado, movido\)\s*\n?\s*VALUES \(\?, \?, 'jugando'/.test(fuente),
+    "la partida contra la maquina nace ya empezada, sin reto que aceptar");
+
+  // Fuera de donde no pinta nada.
+  vale(/WHERE id <> \? AND correo <> \?/.test(fuente),
+    "la maquina no sale en la lista de intercambios");
+  vale(/WHERE u\.correo <> \?[\s\S]{0,80}GROUP BY u\.id/.test(fuente),
+    "ni en la clasificacion de victorias");
+  vale(/if \(id === \(await idMaquina\(db\)\)\) return;/.test(fuente),
+    "y no cobra sobres por ganar");
+
+  // El tope de 3 al dia le vale igual que a cualquiera: partidasDeHoy no
+  // sabe que es la maquina y no tiene por que saberlo.
+  vale(!/esMaquina[^\n]*partidasDeHoy|partidasDeHoy[^\n]*esMaquina/.test(fuente),
+    "el tope de 3 al dia le aplica como a cualquier rival");
+
+  vale(pagina.includes('bm.className = "due-cpu"'),
+    "la pantalla tiene boton de VS CPU");
+  vale(pagina.includes("if(mios.maquina){"),
+    "que solo sale si el servidor dice quien es la maquina");
   // Sin este indice el panel de admin se recorre las ligas enteras una vez
   // por invitado: era la carga mas cara del sitio, unas 9000 filas por
   // apertura con 57 invitados.

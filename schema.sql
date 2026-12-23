@@ -63,6 +63,20 @@ CREATE INDEX IF NOT EXISTS ligas_expira ON ligas (expira);
 -- mas cara de todo el sitio: unas 9000 filas leidas por cada vez que se abre.
 CREATE INDEX IF NOT EXISTS ligas_correo ON ligas (correo);
 
+-- La maquina: el rival de VS CPU. Es una fila de verdad en usuarios porque
+-- duelos.reta y duelos.contra apuntan aqui con clave ajena, y un duelo contra
+-- nadie no se puede guardar.
+--
+-- No tiene cartas suyas en la tabla: la mano se le echa del catalogo entero,
+-- asi que siempre las tiene todas sin que haya que sembrarle nada, y cuando
+-- entre el set 2 las tendra tambien sin tocar esto.
+--
+-- Su alta va en 0 y nunca abre un sobre, asi que no aparece en ninguna cuenta.
+-- El worker la esconde a mano de la lista de intercambios y de la clasificacion.
+INSERT INTO usuarios (correo, nombre, alta, creado)
+SELECT 'maquina@jrhm.local', 'LA MAQUINA', 0, 0
+ WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE correo = 'maquina@jrhm.local');
+
 -- Sesiones abiertas. Mismo trato que las ligas: solo la huella.
 CREATE TABLE IF NOT EXISTS sesiones (
   huella  TEXT    PRIMARY KEY,
