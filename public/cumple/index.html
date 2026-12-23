@@ -517,9 +517,11 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    rasgar estan las dos clases, asi que esto solo pilla ese rato. */
 .abriendo:not(.abierto) .botonera{opacity:0}
 /* El relleno de los lados cede en pantallas estrechas. A 320 los botones
-   salen de 143 y "VER COLECCION" pide 114 de texto: con 14 a cada lado se
-   quedaba en 113 y partia en dos lineas, asi que esa fila crecia y las de
-   abajo no. De 467 para arriba son los 14 de siempre. */
+   salen de 143 y el mas largo pide mas de 100 de texto: con 14 a cada lado se
+   quedaba corto y partia en dos lineas, asi que esa fila crecia y las de abajo
+   no. De 467 para arriba son los 14 de siempre.
+   El que mandaba era VER COLECCION, que ya no existe desde que la coleccion
+   vive dentro del perfil; el tope sigue haciendo falta para los que quedan. */
 .btn{font-family:var(--pix);font-size:8px;letter-spacing:.1em;line-height:1;cursor:pointer;
   padding:12px clamp(8px,3vw,14px);background:transparent;border:1px solid var(--line);
   color:var(--ink)}
