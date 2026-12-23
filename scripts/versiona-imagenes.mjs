@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const RAIZ = join(fileURLToPath(new URL(".", import.meta.url)), "..");
-export const CATALOGO = join(RAIZ, "public/cumple/cartas.json");
+export const CATALOGO = join(RAIZ, "datos/cartas.json");
 
 // Ocho caracteres bastan: son 4 mil millones de combinaciones para 31
 // archivos. Lo que se evita aqui es una coincidencia con la version anterior

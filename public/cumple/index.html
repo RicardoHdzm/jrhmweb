@@ -809,6 +809,15 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    servidor en regalo_abierto: "regalo" a secas no baja nunca, que es el
    desplazamiento de las ranuras, y con ella el sobre se quedaria rosa para
    siempre en cuanto alguien recibiera uno. */
+/* El selector de serie. Va encima del sobre y solo sale cuando hay mas de una.
+   Cada boton se tiñe del color de su serie con --c, que lo pone la pagina desde
+   lo que diga el catalogo: aqui no hay ningun color escrito a mano. */
+.series{display:flex;gap:6px;justify-content:center;margin:0 0 10px;flex-wrap:wrap}
+.serie-b{background:#0b0b0b;border:1px solid var(--line);color:var(--dim);
+  font-family:var(--pix);font-size:6px;letter-spacing:.08em;padding:7px 10px;
+  cursor:pointer;line-height:1.8}
+.serie-b:hover,.serie-b:focus-visible{outline:none;border-color:var(--c,var(--hot));color:var(--c,var(--hot))}
+.serie-b[aria-pressed="true"]{border-color:var(--c,var(--hot));color:var(--c,var(--hot))}
 .sobre.es-regalo{--hot:#f9ccff}
 /* El de duelo, el mismo truco con otro color. Va despues del de regalo en el
    fichero porque los dos tocan --hot y solo puede ganar uno; el servidor gasta
@@ -1341,7 +1350,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
         </span>
         <span class="marca">RICKSTAR<br>TRADING<br>CARD GAME</span>
         <span class="raya"></span>
-        <span class="serie">Serie 31<br>Edicion limitada</span>
+        <span class="serie"><span id="serie-n">Serie 31</span><br>Edicion limitada</span>
         <span class="cuantas">Incluye 1 Carta</span>
         <span class="barras"></span>
         <span class="chica">JRHM.STUDIO</span>
@@ -1474,6 +1483,13 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
   </div>
 
   <div class="mandos">
+    <!-- Que serie abrir. Va aqui, en la caja que habla del sobre, y no suelto
+         en la escena: .escena es una rejilla de dos filas y un tercer hijo se
+         cae al fondo de la pantalla.
+         Se queda vacio y oculto mientras solo haya una serie, que es como
+         esta el juego hasta que abre la Expansion: hasta entonces esto no
+         ocupa ni un pixel y todo se ve igual que siempre. -->
+    <div class="series" id="series" role="group" aria-label="Que sobre abrir" hidden></div>
     <p class="cuantos" id="cuantos"></p>
     <!-- La cuenta atras y el boton de abrir otro comparten caja y nunca salen
          a la vez: o te queda sobre, y sale el boton, o no te queda, y sale el
@@ -1952,6 +1968,47 @@ function cierraSobre(){
   document.body.classList.remove("abriendo", "abierto");
 }
 
+// Que serie se va a abrir. Empieza en la de siempre y solo cambia si el
+// jugador elige otra; si la que tenia elegida deja de estar (no deberia pasar,
+// pero las series las manda el servidor), se vuelve a la primera.
+var serieElegida = "base";
+
+function pintaSeries(){
+  var caja = document.getElementById("series");
+  if(!caja) return;
+  var lista = SESION.series || [];
+  // Con una sola serie no hay nada que elegir: ni se enseña. Asi hasta que abra
+  // la Expansion la pantalla es exactamente la de siempre.
+  if(lista.length < 2){
+    caja.hidden = true;
+    caja.innerHTML = "";
+    serieElegida = lista.length ? lista[0].id : "base";
+    return;
+  }
+  if(!lista.some(function(s){ return s.id === serieElegida; })) serieElegida = lista[0].id;
+  caja.hidden = false;
+  caja.innerHTML = "";
+  lista.forEach(function(s){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "serie-b";
+    // El color viene del catalogo, no de aqui. Si una serie no trae, se queda
+    // con el blanco de siempre.
+    if(s.color) b.style.setProperty("--c", s.color);
+    b.setAttribute("aria-pressed", s.id === serieElegida ? "true" : "false");
+    // textContent y no innerHTML: el nombre sale de un archivo, pero la regla
+    // de esta pagina es que nada que no sea nuestro se escriba como HTML.
+    b.textContent = s.nombre;
+    b.addEventListener("click", function(){
+      if(serieElegida === s.id) return;
+      serieElegida = s.id;
+      blip("sel");
+      pintaSobre();
+    });
+    caja.appendChild(b);
+  });
+}
+
 (function(){
   var sobre = document.getElementById("sobre");
   if(!sobre) return;
@@ -1961,7 +2018,11 @@ function cierraSobre(){
     blip("rasgar");
     arrancarMusica();
     try{
-      var r = await fetch("/api/cumple/sobre", { method: "POST" });
+      var r = await fetch("/api/cumple/sobre", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ serie: serieElegida })
+      });
       var d = await r.json();
       if(!r.ok){
         aplicaEstado(await pideYo());
@@ -3053,6 +3114,10 @@ function guardaSesion(d){
   if(d && typeof d.duelosobre === "number") SESION.duelosobre = d.duelosobre;
   if(d && d.yo) SESION.yo = d.yo;
   if(d && typeof d.total === "number") SESION.total = d.total;
+  // Las series abiertas. Van juntas con total, que sale de las mismas: el
+  // servidor las cuenta a la vez para que no puedan caer una a cada lado de la
+  // medianoche en que abre una serie nueva.
+  if(d && Array.isArray(d.series)) SESION.series = d.series;
   if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
   if(d && "ultima" in d) SESION.ultima = d.ultima;
   if(d && "ultimaGold" in d) SESION.ultimaGold = d.ultimaGold;
@@ -3149,6 +3214,9 @@ function cuando(ms){
 // Cuenta atras al siguiente sobre. Se redibuja cada segundo mientras falte.
 var relojSobre = null;
 function pintaSobre(){
+  // El selector va aqui dentro y no suelto: asi cada sitio que ya repintaba el
+  // sobre repinta tambien que series hay, sin tener que acordarse.
+  pintaSeries();
   var sobre = document.getElementById("sobre");
   var pide = document.getElementById("pide");
   var cuantos = document.getElementById("cuantos");
@@ -3165,6 +3233,16 @@ function pintaSobre(){
   var esDuelo = !esRegalo && (SESION.duelosobre || 0) > 0;
   sobre.classList.toggle("es-regalo", esRegalo);
   sobre.classList.toggle("es-duelo", esDuelo);
+  // Y si no es ninguno de los dos, el color de la serie elegida. El de
+  // regalo y el de batalla mandan por encima: dicen de donde salio el sobre,
+  // que es lo que no se puede adivinar mirando.
+  var suya = (SESION.series || []).filter(function(s){ return s.id === serieElegida; })[0];
+  if(!esRegalo && !esDuelo && suya && suya.color) sobre.style.setProperty("--hot", suya.color);
+  else sobre.style.removeProperty("--hot");
+  // Y que la cara del sobre diga de cual es. Estaba escrito a mano y se
+  // quedaba en "Serie 31" aunque estuvieras abriendo otra cosa.
+  var nom = document.getElementById("serie-n");
+  if(nom && suya) nom.textContent = suya.nombre;
   // Y que lo diga, no solo que se vea distinto: el color solo lo entiende
   // quien ya ha visto un sobre normal, y a muchos el primero que les llega
   // es el regalado. Va en la caja destacada, que es lo que primero se mira.
@@ -5406,7 +5484,9 @@ var musicaBatalla;
     }
 
     try{
-      var cat = await (await fetch("cartas.json")).json();
+      // Por la API y no por el archivo: el servidor devuelve solo las series que
+      // ya abrieron, asi que la Expansion no se puede destripar antes de tiempo.
+      var cat = await (await fetch("/api/cumple/catalogo")).json();
       guardaCatalogo(cat.cartas);
       cargaVa(45);
     }catch(e){

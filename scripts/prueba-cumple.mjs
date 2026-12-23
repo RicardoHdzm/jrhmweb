@@ -787,7 +787,7 @@ vale(panel.includes("var cartasDe = null;") && panel.includes("if(cartasDe === u
 vale(/\(ruta === "borrar" \|\| ruta === "quitarcarta"\) \? "baja"/.test(panel),
   "quitar una carta suena a baja");
 
-const cat = JSON.parse(readFileSync(join(RAIZ, "public/cumple/cartas.json"), "utf8")).cartas;
+const cat = JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")).cartas;
 vale(cat.length === 31, "son 31 cartas");
 // El peso de cada carta es 6 - rareza. Antes sumaban justo 100 y la prueba lo
 // afirmaba, pero eso era casualidad del reparto de entonces: al mover una

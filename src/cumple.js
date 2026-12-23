@@ -2,7 +2,12 @@
 //
 // Cada invitado entra con su correo (liga magica, sin contraseña), abre un
 // sobre por ranura horaria y cambia cartas con los demas. El esquema de la
-// base esta en schema.sql; el catalogo de cartas, en public/cumple/cartas.json.
+// base esta en schema.sql; el catalogo de cartas, en datos/cartas.json.
+//
+// Esta FUERA de public/ a proposito: con Static Assets, un archivo que existe se
+// sirve antes de que corra una linea de codigo, asi que mientras estuvo ahi
+// bastaba pedir /cumple/cartas.json para leer las cartas de una serie que no ha
+// abierto. Ahora sale por /api/cumple/catalogo, ya filtrado.
 //
 // Dos cosas viven aqui a proposito y no en el navegador:
 //
@@ -17,7 +22,7 @@
 //   FROM_EMAIL      — remitente en un dominio verificado en Resend
 //   CUMPLE_DB       — binding de D1 (ver wrangler.jsonc)
 
-import CATALOGO from '../public/cumple/cartas.json';
+import CATALOGO from '../datos/cartas.json';
 
 const CARTAS = CATALOGO.cartas;
 const POR_NUM = new Map(CARTAS.map((c) => [c.num, c]));
@@ -271,6 +276,22 @@ for (const s of SERIES) {
 function serieAbierta(id, ahora) {
   const s = POR_SERIE.get(id);
   return !!s && ahora >= s.abre;
+}
+
+// El catalogo tal como lo puede ver el navegador: solo lo que ya abrio. Es lo
+// que hace que la Expansion pueda llevar dias subida sin que nadie la vea.
+//
+// Se sirve sin cache y no como archivo estatico justo por eso: un cacheado de
+// las 23:59 seguiria escondiendo la Expansion despues de medianoche, y uno de
+// las 00:01 la habria enseñado antes de tiempo a quien recargara.
+function catalogo() {
+  const ahora = Date.now();
+  const vivas = SERIES.filter((s) => ahora >= s.abre);
+  const ids = new Set(vivas.map((s) => s.id));
+  return new Response(
+    JSON.stringify({ _: CATALOGO._, series: vivas, cartas: CARTAS.filter((c) => ids.has(c.serie)) }),
+    { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } }
+  );
 }
 
 function seriesAbiertas(ahora) {
@@ -2535,6 +2556,7 @@ export async function atiende(request, env, ruta) {
   if (ruta === 'canjear' && post) return canjear(request, env);
   if (ruta === 'salir' && post) return salir(request, env);
   if (ruta === 'yo' && get) return yo(request, env);
+  if (ruta === 'catalogo' && !post) return catalogo();
   if (ruta === 'sobre' && post) return abreSobre(request, env);
   if (ruta === 'forja' && post) return forja(request, env);
   if (ruta === 'rsvp' && post) return confirma(request, env);
