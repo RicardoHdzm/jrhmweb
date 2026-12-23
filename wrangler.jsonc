@@ -35,6 +35,20 @@
       "simple": { "limit": 3, "period": 60 }
     }
   ],
+  // CADA HORA EN PUNTO. Es lo que dispara el aviso de "tienes un sobre": ese
+  // no sale de que alguien haga algo, sino de que llega la hora.
+  //
+  // En punto y no a otro minuto porque las ranuras caen en la hora exacta: hoy
+  // cada hora desde las 00:00, y cada cuatro el resto de los dias. Cloudflare
+  // no promete el segundo exacto, asi que puede salir un poco despues; para un
+  // aviso de que ya puedes abrir un sobre eso da igual.
+  //
+  // Las horas en las que no se ha encendido nada no cuestan casi nada: la
+  // consulta solo mira a quien tiene los avisos puestos.
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+
   "vars": {
     // Estas dos viven aquí y no en el dashboard: son configuración, no
     // secretos, y así un despliegue no puede dejarlas vacías.

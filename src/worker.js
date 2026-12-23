@@ -13,7 +13,7 @@
 //   FROM_EMAIL      — remitente en un dominio verificado en Resend
 //                     (ej. "JRHM Web Studio <hello@jrhm.studio>")
 
-import { atiende as atiendeCumple } from './cumple.js';
+import { atiende as atiendeCumple, porLaHora } from './cumple.js';
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phoneRegex = /^[+]?[\d\s()-]{7,20}$/;
@@ -235,6 +235,24 @@ export default {
   // ctx hace falta para los avisos al telefono: waitUntil deja el envio
   // corriendo despues de haber contestado, que si no la pagina se quedaria
   // esperando a un servicio de push ajeno.
+  // Cada hora en punto (triggers.crons en wrangler.jsonc). Es lo unico que
+  // puede avisar de que se encendio un sobre: ese aviso no sale de que alguien
+  // haga algo, sino de que llega la hora, asi que sin un reloj no hay nada que
+  // lo dispare. Si falla, se queda en el registro y ya esta: no hay a quien
+  // contestarle, y el juego no depende de esto para nada.
+  async scheduled(evento, env, ctx) {
+    ctx.waitUntil((async () => {
+      try {
+        // scheduledTime, no Date.now(): la hora para la que estaba puesto el
+        // paso. Si llega con retraso sigue contando como el paso de SU ranura.
+        const r = await porLaHora(env, evento.scheduledTime);
+        console.log('sobres: ' + r.avisados + ' avisados de ' + r.mirados + ' con avisos puestos');
+      } catch (e) {
+        console.error('el aviso de los sobres fallo', e);
+      }
+    })());
+  },
+
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
 

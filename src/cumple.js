@@ -3137,7 +3137,7 @@ async function adminLigasMenu(request, env) {
   return json({ mandados, fallaron, quedan: todos.length - mandados });
 }
 
-async function adminSobres(request, env) {
+async function adminSobres(request, env, ctx) {
   const jefe = await quienAdmin(request, env);
   if (!jefe) return mal('No existe esa ruta.', 404);
 
@@ -3157,6 +3157,17 @@ async function adminSobres(request, env) {
   await env.CUMPLE_DB.prepare('UPDATE usuarios SET regalo = regalo + ? WHERE id = ?')
     .bind(n, u.id)
     .run();
+
+  // Un sobre de regalo se puede abrir YA, asi que avisar sirve de algo: no es
+  // "espera a las seis", es "entra ahora". Mismo grupo que el aviso de la
+  // ranura, 'sob', para que no se junten dos avisos de sobres en la pantalla.
+  await avisa(env, ctx, u.id, {
+    t: n === 1 ? 'Te regalaron un sobre' : 'Te regalaron ' + n + ' sobres',
+    c: n === 1 ? 'Ya puedes abrirlo.' : 'Ya puedes abrirlos.',
+    g: 'sob',
+    u: '/cumple/'
+  });
+
   return json({ regalados: n });
 }
 
@@ -3329,6 +3340,85 @@ async function adminBorrar(request, env) {
   return json({ borrado: true });
 }
 
+// ------------------------------------------------- el aviso del sobre nuevo
+
+// Lo llama el Worker cada hora en punto (triggers.crons en wrangler.jsonc).
+//
+// POR QUE HACE FALTA UN RELOJ. Los demas avisos salen de algo que alguien
+// hace: te proponen un cambio, te retan, te regalan sobres. El sobre por
+// tiempo no: nadie hace nada, simplemente llega la hora. Si no hay algo
+// corriendo en ese momento, no hay nada que mandar.
+//
+// LA REGLA: se avisa SOLO a quien se le queda EXACTAMENTE UNO listo. Eso
+// quiere decir que no tenia ninguno y acaba de encenderse este. Es una cuenta
+// del momento, sin guardar nada en ninguna parte, y se limita sola:
+//
+//   - Quien no abre los suyos los va acumulando (2, 3, 4...), y a partir del
+//     segundo ya no se le avisa. Recibe UN aviso, no uno por hora. Decirle
+//     "tienes un sobre" a quien tiene cuatro sin abrir no es un aviso, es
+//     ruido, y el ruido acaba con que apaguen las notificaciones.
+//   - Quien va al dia recibe uno por ranura: hoy cada hora, y cada cuatro a
+//     partir de mañana.
+//   - A quien esta en el tope nunca se le avisa, porque no le entra ninguno
+//     nuevo. Decirselo seria mentira.
+//
+// LO QUE CUESTA. Se pregunta SOLO por quien tiene los avisos puestos, no por
+// los 65 invitados: la cuenta crece con cuantos los activan, no con cuantos
+// juegan. Con la base al 78% de su tope de lecturas eso no es un detalle.
+// Cuanto despues de abrirse una ranura sigue valiendo avisar de ella. El reloj
+// corre A LA HORA, pero las ranuras no siempre: hoy caen cada hora y desde
+// mañana cada cuatro. Sin esta ventana, en el ritmo de cada cuatro horas el
+// reloj encontraria el mismo sobre sin abrir cuatro veces seguidas y mandaria
+// cuatro avisos del mismo sobre. Con ella solo cuenta el primer paso despues de
+// encenderse. De sobra para el retraso normal del reloj —Cloudflare no promete
+// el segundo exacto— y muy lejos de la hora siguiente, que es lo que no debe
+// alcanzar. Si algun dia tardara mas que esto, ese aviso se pierde: mejor que
+// se pierda uno a que lleguen cuatro iguales.
+const VENTANA_AVISO = 15 * 60 * 1000;
+
+// "ahora" lo manda quien llama, y es LA HORA PARA LA QUE ESTABA PUESTO el
+// reloj, no la de llegada. Cloudflare la da en el aviso del cron. Asi un paso
+// que llega tarde sigue sabiendo de que ranura venia, en vez de descartarse
+// por el retraso.
+export async function porLaHora(env, ahora = Date.now()) {
+  if (!env.CUMPLE_DB || !env.VAPID_PRIVADA) return { mirados: 0, avisados: 0 };
+
+  // Si la ranura de ahora se encendio hace rato, este paso del reloj no es el
+  // primero de la ranura y no hay nada nuevo que anunciar. Se mira antes de
+  // preguntarle nada a la base: en el ritmo de cada cuatro horas esto se salta
+  // tres de cada cuatro pasos sin gastar una sola lectura.
+  if (ahora - empiezaRanura(ranuraDe(ahora)) >= VENTANA_AVISO) {
+    return { mirados: 0, avisados: 0, pronto: false };
+  }
+
+  const { results } = await env.CUMPLE_DB.prepare(
+      'SELECT u.id, u.alta, u.regalo,' +
+      '       COALESCE(p.ganados, 0) AS duelo_ganados,' +
+      '       (SELECT COUNT(*) FROM sobres s WHERE s.usuario = u.id) AS abiertos' +
+      '  FROM usuarios u' +
+      '  LEFT JOIN duelo_premios p ON p.usuario = u.id' +
+      ' WHERE u.id IN (SELECT usuario FROM avisos)'
+    ).all();
+  if (!results || !results.length) return { mirados: 0, avisados: 0 };
+
+  let avisados = 0;
+  for (const u of results) {
+    const estado = estadoSobres(u.alta, u.abiertos, ahora, extrasDe(u));
+    if (estado.listos !== 1) continue;
+    // Sin ctx: aqui SI hay que esperar. En una peticion se contesta y el envio
+    // sigue por detras, pero un cron que no espera se apaga a media tanda y la
+    // mitad de la gente se queda sin su aviso.
+    await avisa(env, null, u.id, {
+      t: 'Tienes un sobre',
+      c: 'Ya puedes abrirlo.',
+      g: 'sob',
+      u: '/cumple/'
+    });
+    avisados++;
+  }
+  return { mirados: results.length, avisados };
+}
+
 // ---------------------------------------------------------------- el ruteo
 
 export async function atiende(request, env, ruta, ctx) {
@@ -3372,7 +3462,7 @@ export async function atiende(request, env, ruta, ctx) {
   // El panel. Cada uno comprueba el admin por su cuenta.
   if (ruta === 'admin/gente'  && get)  return adminGente(request, env);
   if (ruta === 'admin/liga'   && post) return adminLiga(request, env);
-  if (ruta === 'admin/sobres' && post) return adminSobres(request, env);
+  if (ruta === 'admin/sobres' && post) return adminSobres(request, env, ctx);
   if (ruta === 'admin/nombre' && post) return adminNombre(request, env);
   if (ruta === 'admin/cartas' && post) return adminCartas(request, env);
   if (ruta === 'admin/quitarcarta' && post) return adminQuitaCarta(request, env);

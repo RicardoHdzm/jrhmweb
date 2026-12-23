@@ -4022,8 +4022,61 @@ console.log("\n--- los avisos al telefono ---");
   const esqAv = readFileSync(join(RAIZ, "schema.sql"), "utf8");
   const fuenteAv = readFileSync(join(RAIZ, "src/cumple.js"), "utf8").split("\r\n").join("\n");
   const push = readFileSync(join(RAIZ, "src/push.js"), "utf8").split("\r\n").join("\n");
+  const obrero = readFileSync(join(RAIZ, "src/worker.js"), "utf8").split("\r\n").join("\n");
+  const ajustes = readFileSync(join(RAIZ, "wrangler.jsonc"), "utf8");
   let sw = "";
   try { sw = readFileSync(join(RAIZ, "public/cumple/sw.js"), "utf8"); } catch {}
+
+  // --- el aviso del sobre que se enciende solo ---
+  //
+  // Es el unico aviso que NO sale de que alguien haga algo: nadie toca nada,
+  // simplemente llega la hora. Sin un reloj puesto no hay quien lo dispare, y
+  // el fallo seria mudo —no da error, es que no llega nada—, asi que las tres
+  // piezas se vigilan por separado.
+  vale(/"triggers":\s*\{[\s\S]{0,200}?"crons":\s*\[\s*"0 \* \* \* \*"\s*\]/.test(ajustes),
+    "hay un reloj puesto a la hora en punto");
+  vale(/async scheduled\(evento, env, ctx\)/.test(obrero) &&
+    /porLaHora\(env, evento\.scheduledTime\)/.test(obrero),
+    "el Worker lo atiende, y con la hora PREVISTA, no la de llegada");
+  vale(/export async function porLaHora\(env, ahora = Date\.now\(\)\)/.test(fuenteAv),
+    "y porLaHora recibe esa hora en vez de mirar el reloj ella misma");
+
+  // SOLO AL QUE SE LE QUEDA UNO. Dos o mas quiere decir que ya tenia alguno sin
+  // abrir, y decirle "tienes un sobre" a quien tiene cuatro es ruido. Ademas se
+  // limita solo: quien no los abre los acumula y deja de recibir avisos.
+  vale(/if \(estado\.listos !== 1\) continue;/.test(fuenteAv),
+    "solo se avisa a quien se le queda exactamente uno listo");
+
+  // Y SOLO EL PRIMER PASO DE CADA RANURA. El reloj corre a la hora, pero desde
+  // el 24 las ranuras van cada cuatro: sin esta ventana, el mismo sobre sin
+  // abrir dispararia cuatro avisos seguidos.
+  vale(/const VENTANA_AVISO = 15 \* 60 \* 1000;/.test(fuenteAv) &&
+    /ahora - empiezaRanura\(ranuraDe\(ahora\)\) >= VENTANA_AVISO/.test(fuenteAv),
+    "y solo en el primer paso del reloj despues de encenderse la ranura");
+  {
+    // La ventana se mira ANTES de preguntarle a la base: en el ritmo de cada
+    // cuatro horas eso se salta tres de cada cuatro pasos sin gastar lecturas,
+    // y la base anda al 78% de su tope.
+    const trozo = fuenteAv.slice(fuenteAv.indexOf("export async function porLaHora"));
+    const ventana = trozo.indexOf("VENTANA_AVISO");
+    const consulta = trozo.indexOf("CUMPLE_DB.prepare");
+    vale(ventana > 0 && consulta > 0 && ventana < consulta,
+      "y esa ventana se mira antes de tocar la base, no despues");
+  }
+  // La consulta mira SOLO a quien tiene los avisos puestos: lo que cuesta crece
+  // con cuantos los activan, no con cuantos invitados hay.
+  vale(/WHERE u\.id IN \(SELECT usuario FROM avisos\)/.test(fuenteAv),
+    "y solo se pregunta por quien tiene los avisos puestos");
+  // Sin ctx a proposito: un cron que no espera se apaga a media tanda.
+  vale(/await avisa\(env, null, u\.id, \{/.test(fuenteAv),
+    "el reloj espera a que salgan los avisos, no los deja en el aire");
+
+  // --- el aviso de los sobres de regalo ---
+  vale(/async function adminSobres\(request, env, ctx\)/.test(fuenteAv) &&
+    /adminSobres\(request, env, ctx\)/.test(fuenteAv),
+    "regalar sobres avisa a quien los recibe");
+  vale(/t: n === 1 \? 'Te regalaron un sobre' : 'Te regalaron ' \+ n \+ ' sobres'/.test(fuenteAv),
+    "y el aviso dice cuantos, en singular o en plural");
 
   // --- la tabla ---
   vale(/CREATE TABLE IF NOT EXISTS avisos/.test(esqAv) &&
