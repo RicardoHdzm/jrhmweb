@@ -886,8 +886,13 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    medallas— y el alto lo manda el mas alto de los dos. Centrado, el hueco que
    sobra queda repartido y parece el dorso de una carta; arrimado arriba
    parecia que faltaba algo por cargar. */
+/* Arrimado arriba y NO centrado. Centrado quedaba mejor cuando detras solo
+   habia el nombre y los colores, pero ahora hay cuatro cosas: si no caben
+   —un perfil sin avatar tiene el frente mas corto, y el alto lo manda el
+   frente— un flex centrado corta lo de ARRIBA y no se puede desplazar hasta
+   ello. Arrimado arriba siempre se llega a todo. */
 .perf-dorso{transform:rotateY(180deg);padding:16px;display:flex;
-  flex-direction:column;justify-content:center;gap:0;overflow-y:auto}
+  flex-direction:column;justify-content:flex-start;gap:0;overflow-y:auto}
 .perf-d-tit{font-family:var(--pix);font-size:8px;color:var(--acento);
   letter-spacing:.12em;line-height:2;margin:0 0 14px}
 .perf-d-rot{font-family:var(--pix);font-size:5px;color:var(--dim2);
@@ -898,7 +903,15 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 /* Con tope y desplazable: las dos caras comparten altura, asi que sin tope el
    dorso creceria con cada carta nueva y estiraria tambien el frente, que se
    quedaria con un hueco debajo de las medallas. */
-.perf-dorso .perf-elige{margin-top:0;max-height:118px;overflow-y:auto;padding-right:2px}
+.perf-dorso .perf-elige{margin-top:0;max-height:104px;overflow-y:auto;padding-right:2px}
+/* El boton y, al lado, en que estado esta. El boton dice lo que pasa al
+   pulsarlo; el estado se lee aparte, que si no se confunden. */
+.perf-avisos{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:8px 0 0}
+.perf-avisos .perf-edita{margin:0}
+.perf-avisos-pie{font-family:var(--pix);font-size:5px;color:var(--dim2);
+  letter-spacing:.06em;line-height:2}
+.perf-avisos-pie.si{color:var(--bien)}
+.perf-avisos-pie.mal{color:var(--mal)}
 /* Alto en vez de proporcion fija. Con aspect-ratio y un tope de alto el ancho
    se encogia tambien para mantener la proporcion, y en escritorio la carta
    quedaba a media anchura con un hueco negro al lado. Asi ocupa todo el ancho
@@ -1769,7 +1782,9 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <button class="btn" id="ver-tru" type="button">INTERCAMBIOS</button>
       <button class="btn" id="ver-due" type="button">MODO BATALLA</button>
       <button class="btn" id="ver-reglas" type="button">REGLAS</button>
-      <button class="btn" id="avisos" type="button" aria-pressed="false" hidden>AVISOS</button>
+      <!-- Los avisos al telefono estaban aqui. Se fueron al dorso del perfil,
+           con el nombre, el color y el avatar: es otra cosa que se configura
+           una vez y no algo que se toque jugando. -->
       <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
       <button class="btn" id="refresca" type="button">ACTUALIZAR</button>
       <button class="btn" id="salir" type="button">CERRAR SESION</button>
@@ -3359,6 +3374,10 @@ var pedirGato = null;
           // frente y le dejaria un hueco debajo de las medallas.
           mete(dorso, "p", "perf-d-rot", "TU CARTA");
           rejillaAvatar(dorso, p);
+
+          // Y los avisos al telefono. Se le pasa mete() porque vive en otro
+          // bloque y no alcanza a este: asi no hay dos copias de lo mismo.
+          if(ponAvisos) ponAvisos(dorso, mete);
         }
 
       /* --- cuanto lleva de cada serie. Solo cuando hay mas de una: con una sola
@@ -6728,17 +6747,25 @@ var musicaBatalla;
 
   /* ===== los avisos al telefono =====
      Para que te enteres de un intercambio o de un reto sin tener el juego
-     abierto. Es un extra: si algo de aqui no esta disponible, el boton no sale
-     y el juego funciona igual que siempre.
+     abierto. Es un extra: si algo de aqui no esta disponible, el control no
+     sale y el juego funciona igual que siempre.
+
+     VIVE EN EL DORSO DEL PERFIL, con el nombre, el color y el avatar: es otra
+     cosa tuya que se configura una vez, no algo que se toque jugando. Estaba en
+     la botonera y Rick lo mando aqui.
+
+     Eso cambia como se monta. El dorso se repinta ENTERO cada vez que se abre
+     el perfil, asi que el boton no existe al cargar la pagina: se crea cada vez
+     y hay que volver a atarlo. Por eso el estado (si hay suscripcion, si este
+     navegador puede) vive aqui fuera y sobrevive a los repintados, y lo unico
+     que se rehace es el boton.
 
      EN IPHONE SOLO FUNCIONA CON EL JUEGO INSTALADO en la pantalla de inicio.
      Safari no da PushManager a una pestaña normal, por mucho que se pida el
-     permiso. Por eso, cuando no esta instalado, el boton lo dice en vez de
+     permiso. Por eso, cuando no esta instalado, el control lo dice en vez de
      desaparecer: desaparecer no le enseña a nadie como arreglarlo. */
+  var ponAvisos = null;
   (function(){
-    var boton = document.getElementById("avisos");
-    if(!boton) return;
-
     var hayApi = "serviceWorker" in navigator && "PushManager" in window &&
       "Notification" in window;
     // iOS sin instalar: la pestaña no tiene PushManager, pero el telefono SI
@@ -6747,25 +6774,21 @@ var musicaBatalla;
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     var instalado = window.matchMedia("(display-mode: standalone)").matches ||
       navigator.standalone === true;
+    var puedeAlgo = hayApi || (esIOS && !instalado);
 
-    if(!hayApi && !(esIOS && !instalado)) return;  // este navegador no puede, y punto
-    boton.hidden = false;
-
+    // Estado compartido: sobrevive a que el perfil se repinte veinte veces.
     var reg = null, suscripcion = null, ocupado = false;
 
-    function pinta(){
-      boton.setAttribute("aria-pressed", suscripcion ? "true" : "false");
-      boton.textContent = "AVISOS";
-    }
-
-    // Decir algo en el propio boton y volver solo. No hay sitio en la botonera
-    // para una linea de texto, y una ventana para esto seria desproporcionado.
-    var vuelve = null;
-    function dilo(que){
-      boton.textContent = que;
-      clearTimeout(vuelve);
-      vuelve = setTimeout(pinta, 3400);
-    }
+    // Se mira UNA VEZ si ya estaba activado, al cargar. No se pide permiso ni
+    // se registra nada por las buenas: el permiso se pide con el dedo encima,
+    // que ademas es lo unico que acepta Safari.
+    var mirado = (async function(){
+      if(!hayApi) return;
+      try{
+        reg = await navigator.serviceWorker.register("/cumple/sw.js", { scope: "/cumple/" });
+        suscripcion = await reg.pushManager.getSubscription();
+      }catch(e){ /* sin avisos se juega igual */ }
+    })();
 
     function aBytes(s){
       s = (s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/");
@@ -6779,99 +6802,120 @@ var musicaBatalla;
       return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     }
 
-    // Al arrancar solo se MIRA si ya estaba activado. No se pide permiso ni se
-    // registra nada por las buenas: el permiso se pide con el dedo encima, que
-    // ademas es lo unico que acepta Safari.
-    (async function(){
-      if(!hayApi) return;
-      try{
-        reg = await navigator.serviceWorker.register("/cumple/sw.js", { scope: "/cumple/" });
-        suscripcion = await reg.pushManager.getSubscription();
-        pinta();
-      }catch(e){ /* sin avisos se juega igual */ }
-    })();
+    // Lo llama el dorso del perfil cada vez que se pinta. Si este navegador no
+    // puede, no mete nada y ni se menciona.
+    ponAvisos = function(donde, mete){
+      if(!puedeAlgo) return;
 
-    boton.addEventListener("click", async function(){
-      if(ocupado) return;
+      mete(donde, "p", "perf-d-rot", "AVISOS AL TELEFONO");
+      var caja = mete(donde, "div", "perf-avisos");
+      var boton = mete(caja, "button", "perf-edita", "");
+      boton.type = "button";
+      var pie = mete(caja, "span", "perf-avisos-pie", "");
 
-      // iPhone sin instalar: no hay nada que activar todavia.
-      if(!hayApi){
-        blip("error");
-        dilo(esIOS ? "INSTALA LA APP" : "AQUI NO SE PUEDE");
-        return;
+      // El texto dice lo que pasa AL PULSARLO, no en que estado esta: un boton
+      // que pone "ACTIVADOS" se lee como si hubiera que pulsarlo para activar.
+      // El estado va al lado y en aria-pressed.
+      function pinta(){
+        boton.setAttribute("aria-pressed", suscripcion ? "true" : "false");
+        boton.textContent = suscripcion ? "APAGAR" : "ACTIVAR";
+        pie.textContent = suscripcion ? "ESTAN PUESTOS"
+          : (hayApi ? "AHORA NO TE LLEGA NADA" : "HAY QUE INSTALAR LA APP");
+        pie.className = "perf-avisos-pie" + (suscripcion ? " si" : "");
       }
+      var vuelve = null;
+      function dilo(que){
+        pie.textContent = que;
+        pie.className = "perf-avisos-pie mal";
+        clearTimeout(vuelve);
+        vuelve = setTimeout(pinta, 4000);
+      }
+      pinta();
+      // Y otra vez cuando se sepa de verdad, que mirarlo es asincrono y el
+      // perfil puede pintarse antes.
+      mirado.then(pinta);
 
-      ocupado = true;
-      boton.disabled = true;
-      try{
-        if(suscripcion){
-          // Apagarlos: fuera del navegador Y fuera de la base. Solo del
-          // navegador no bastaria, que el servidor seguiria mandando a una
-          // direccion que ya no escucha nadie.
-          var fuera = suscripcion.endpoint;
-          await suscripcion.unsubscribe();
-          suscripcion = null;
-          await fetch("/api/cumple/avisos-fuera", {
+      boton.addEventListener("click", async function(){
+        if(ocupado) return;
+
+        // iPhone sin instalar: no hay nada que activar todavia.
+        if(!hayApi){
+          blip("error");
+          dilo(esIOS ? "ABRELO DESDE EL ICONO, NO DESDE SAFARI" : "ESTE NAVEGADOR NO PUEDE");
+          return;
+        }
+
+        ocupado = true;
+        boton.disabled = true;
+        try{
+          if(suscripcion){
+            // Apagarlos: fuera del navegador Y fuera de la base. Solo del
+            // navegador no bastaria, que el servidor seguiria mandando a una
+            // direccion que ya no escucha nadie.
+            var fuera = suscripcion.endpoint;
+            await suscripcion.unsubscribe();
+            suscripcion = null;
+            await fetch("/api/cumple/avisos-fuera", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Accept": "application/json" },
+              body: JSON.stringify({ endpoint: fuera })
+            });
+            blip("tic");
+            pinta();
+            return;
+          }
+
+          var permiso = await Notification.requestPermission();
+          if(permiso !== "granted"){
+            blip("error");
+            // Una vez que se dice que no, el navegador NO VUELVE A PREGUNTAR:
+            // hay que ir a los ajustes del telefono. Decirlo evita que la gente
+            // siga tocando el boton esperando que salga el cartel otra vez.
+            dilo(permiso === "denied" ? "LO BLOQUEASTE EN LOS AJUSTES DEL TELEFONO"
+              : "NO SE ACTIVARON");
+            return;
+          }
+
+          if(!reg) reg = await navigator.serviceWorker.register("/cumple/sw.js", { scope: "/cumple/" });
+          await navigator.serviceWorker.ready;
+
+          var rc = await fetch("/api/cumple/avisos-clave", { headers: { "Accept": "application/json" } });
+          var clave = (await rc.json()).clave;
+          if(!clave) throw new Error("sin clave");
+
+          // userVisibleOnly: obligatorio. Es la promesa de que cada aviso que
+          // llega se ve; los navegadores no dan suscripcion sin ella.
+          suscripcion = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: aBytes(clave)
+          });
+
+          var r = await fetch("/api/cumple/avisos", {
             method: "POST",
             headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify({ endpoint: fuera })
+            body: JSON.stringify({
+              endpoint: suscripcion.endpoint,
+              p256dh: aTexto(suscripcion.getKey("p256dh")),
+              auth: aTexto(suscripcion.getKey("auth"))
+            })
           });
-          blip("tic");
-          dilo("APAGADOS");
-          return;
-        }
+          if(!r.ok) throw new Error("no se guardo");
 
-        var permiso = await Notification.requestPermission();
-        if(permiso !== "granted"){
+          blip("listo");
+          pinta();
+        }catch(e){
+          // Si se suscribio pero no se pudo guardar, se deshace: una suscripcion
+          // que el servidor no conoce no sirve de nada y ademas haria creer que
+          // los avisos estan puestos.
+          if(suscripcion){ try{ await suscripcion.unsubscribe(); }catch(x){} suscripcion = null; }
           blip("error");
-          // Una vez que se dice que no, el navegador no vuelve a preguntar:
-          // hay que ir a los ajustes del telefono. Decirlo evita que la gente
-          // siga tocando el boton esperando que salga el cartel otra vez.
-          dilo(permiso === "denied" ? "LO BLOQUEASTE" : "NO SE ACTIVARON");
-          return;
+          dilo("NO SE PUDO. INTENTA OTRA VEZ.");
+        }finally{
+          ocupado = false;
+          boton.disabled = false;
         }
-
-        if(!reg) reg = await navigator.serviceWorker.register("/cumple/sw.js", { scope: "/cumple/" });
-        await navigator.serviceWorker.ready;
-
-        var rc = await fetch("/api/cumple/avisos-clave", { headers: { "Accept": "application/json" } });
-        var clave = (await rc.json()).clave;
-        if(!clave) throw new Error("sin clave");
-
-        // userVisibleOnly: obligatorio. Es la promesa de que cada aviso que
-        // llega se ve; los navegadores no dan suscripcion sin ella.
-        suscripcion = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: aBytes(clave)
-        });
-
-        var r = await fetch("/api/cumple/avisos", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Accept": "application/json" },
-          body: JSON.stringify({
-            endpoint: suscripcion.endpoint,
-            p256dh: aTexto(suscripcion.getKey("p256dh")),
-            auth: aTexto(suscripcion.getKey("auth"))
-          })
-        });
-        if(!r.ok) throw new Error("no se guardo");
-
-        blip("listo");
-        dilo("ACTIVADOS");
-      }catch(e){
-        // Si se suscribio pero no se pudo guardar, se deshace: una suscripcion
-        // que el servidor no conoce no sirve de nada y ademas haria creer que
-        // los avisos estan puestos.
-        if(suscripcion){ try{ await suscripcion.unsubscribe(); }catch(x){} suscripcion = null; }
-        blip("error");
-        dilo("NO SE PUDO");
-      }finally{
-        ocupado = false;
-        boton.disabled = false;
-        if(boton.textContent === "AVISOS") pinta();
-        else boton.setAttribute("aria-pressed", suscripcion ? "true" : "false");
-      }
-    });
+      });
+    };
   })();
 
 </script>

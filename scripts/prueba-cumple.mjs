@@ -4147,8 +4147,31 @@ console.log("\n--- los avisos al telefono ---");
     "y NO toca el fetch ni cachea nada, que dejaria a alguien clavado en una version vieja");
 
   // --- la pagina ---
-  vale(/id="avisos"[^>]*hidden/.test(paginaAv),
-    "el boton nace escondido: solo sale si este navegador puede");
+  // VIVE EN EL DORSO DEL PERFIL, no en la botonera: es otra cosa tuya que se
+  // configura una vez, como el nombre o el color. Lo mando ahi Rick el 23 dic.
+  vale(/if\(ponAvisos\) ponAvisos\(dorso, mete\);/.test(paginaAv) &&
+    /mete\(donde, "p", "perf-d-rot", "AVISOS AL TELEFONO"\)/.test(paginaAv),
+    "el control de avisos vive en el dorso del perfil");
+  vale(!/id="avisos"/.test(paginaAv),
+    "y ya no esta en la botonera");
+  // El dorso se repinta ENTERO cada vez que se abre el perfil, asi que el
+  // boton no existe al cargar: se crea cada vez. El estado (si hay
+  // suscripcion) vive fuera y sobrevive a los repintados; si alguien lo mete
+  // dentro de ponAvisos, al cerrar y abrir el perfil dira que no estan
+  // puestos cuando si lo estan.
+  {
+    const donde = paginaAv.indexOf("var reg = null, suscripcion = null, ocupado = false;");
+    const ponlo = paginaAv.indexOf("ponAvisos = function");
+    vale(donde > 0 && ponlo > 0 && donde < ponlo,
+      "y el estado sobrevive a que el perfil se repinte, porque vive fuera de ponAvisos");
+  }
+  // Mirarlo es asincrono: el perfil puede pintarse antes de saberlo.
+  vale(/mirado\.then\(pinta\);/.test(paginaAv),
+    "y se repinta cuando por fin se sabe si ya estaban activados");
+  // El boton dice lo que pasa AL PULSARLO. Uno que ponga "ACTIVADOS" se lee
+  // como si hubiera que pulsarlo para activar.
+  vale(/boton\.textContent = suscripcion \? "APAGAR" : "ACTIVAR";/.test(paginaAv),
+    "el boton dice lo que hace, y el estado se lee al lado");
   vale(/userVisibleOnly: true/.test(paginaAv),
     "cada aviso que llega se ve, que sin esa promesa no dan suscripcion");
   // El permiso se pide CON EL DEDO ENCIMA. Safari no lo acepta de otra forma,
@@ -4156,8 +4179,11 @@ console.log("\n--- los avisos al telefono ---");
   // siempre.
   vale(/boton\.addEventListener\("click", async function\(\)\{[\s\S]{0,2000}Notification\.requestPermission\(\)/.test(paginaAv),
     "y el permiso se pide al tocar el boton, nunca al cargar");
-  vale(/dilo\(esIOS \? "INSTALA LA APP"/.test(paginaAv),
+  vale(/dilo\(esIOS \? "ABRELO DESDE EL ICONO, NO DESDE SAFARI"/.test(paginaAv),
     "y en iPhone sin instalar lo dice, en vez de desaparecer sin explicar nada");
+  // Una vez que se dice que no, el navegador NO VUELVE A PREGUNTAR.
+  vale(/"LO BLOQUEASTE EN LOS AJUSTES DEL TELEFONO"/.test(paginaAv),
+    "y si lo bloqueaste dice donde se arregla, que el cartel no vuelve a salir");
 
   // --- donde se avisa ---
   for (const [que, cuantos] of [["'Te proponen un intercambio'", 1], ["'Solicitud de amistad'", 1],
