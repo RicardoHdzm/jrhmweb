@@ -96,8 +96,13 @@ CREATE TABLE IF NOT EXISTS sobres (
   ranura  INTEGER NOT NULL,
   carta   TEXT    NOT NULL,
   abierto INTEGER NOT NULL,
+  -- De que serie era el sobre. "serie" y no "set" porque SET es palabra
+  -- reservada en SQL. Los de antes de la Expansion son todos 'base'.
+  serie   TEXT    NOT NULL DEFAULT 'base',
   UNIQUE (usuario, ranura)
 );
+
+CREATE INDEX IF NOT EXISTS sobres_serie ON sobres (usuario, serie);
 
 -- Un renglon por copia poseida. Asi las repetidas salen solas (tres renglones
 -- con el mismo num) y un trueque es mover un renglon de dueño, no hacer

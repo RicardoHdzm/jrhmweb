@@ -1,11 +1,26 @@
 {
-  "_": "El catalogo manda aqui. Lo lee el navegador para pintar y el Worker para sortear; no debe haber una segunda copia en ningun lado. Los numeros van corridos del 001 al 031 y de menos estrellas a mas, y estan guardados en la base (sobres.carta, cartas.num, trueques.ofrece, trueques.pide): meter una carta en medio renumera a las de atras y deja apuntando mal a lo que la gente ya tiene, asi que una carta nueva pide migrar la base, no solo tocar este archivo.",
+  "_": "El catalogo manda aqui. Lo lee el navegador para pintar y el Worker para sortear; no debe haber una segunda copia en ningun lado. Los numeros van corridos del 001 al 048 y, DENTRO DE CADA SET, de menos estrellas a mas: el set base es del 001 al 031 y la Expansion 1 del 032 al 048, que empieza otra vez en una estrella. Esa vuelta atras en el 032 es a proposito y no se puede evitar, porque el numero esta guardado en la base (sobres.carta, cartas.num, trueques.ofrece, trueques.pide): meter una carta en medio renumera a las de atras y deja apuntando mal a lo que la gente ya tiene. Un set nuevo se añade al final y nunca en medio, y pide migrar la base, no solo tocar este archivo.",
+  "series": [
+    {
+      "id": "base",
+      "nombre": "Serie 31",
+      "abre": 0,
+      "color": null
+    },
+    {
+      "id": "exp1",
+      "nombre": "Expansion 1",
+      "abre": 1798095600000,
+      "color": "#45f3ff"
+    }
+  ],
   "cartas": [
     {
       "num": "001",
       "nombre": "Sabado",
       "rareza": 1,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/rick3.webp?v=f0979c0a",
       "alt": "Rick jugando videojuegos con pizza y bebida de energia en su cuarto"
     },
@@ -14,6 +29,7 @@
       "nombre": "24/7",
       "rareza": 1,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/rick11.webp?v=d689b9c7",
       "alt": "Rick viendo un programa de telerrealidad con palomitas"
     },
@@ -22,6 +38,7 @@
       "nombre": "No es Deporte",
       "rareza": 1,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/rick13.webp?v=92c42352",
       "alt": "Rick golpeando la bola en una pista de padel"
     },
@@ -30,6 +47,7 @@
       "nombre": "Deporte",
       "rareza": 1,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/tenis.webp?v=cb5d2361",
       "alt": "Rick devolviendo la bola en una cancha de tenis"
     },
@@ -38,6 +56,7 @@
       "nombre": "Altata Shore",
       "rareza": 1,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/altata.webp?v=bc5f00c0",
       "alt": "Rick en una tumbona de playa con una cerveza con limon"
     },
@@ -46,6 +65,7 @@
       "nombre": "Lagunero",
       "rareza": 2,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/rick5.webp?v=519e1fa5",
       "alt": "Rick con gorra y sudadera del Santos, hundido en el sofa viendo perder a su equipo en la tele"
     },
@@ -54,6 +74,7 @@
       "nombre": "Merengue",
       "rareza": 2,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/madrid.webp?v=a8143b50",
       "alt": "Rick con gorra y sudadera del Real Madrid, hundido en el sofa viendo perder a su equipo en la tele"
     },
@@ -62,6 +83,7 @@
       "nombre": "Maloso",
       "rareza": 2,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/raiders.webp?v=b65e1058",
       "alt": "Rick con gorra y sudadera de los Raiders, hundido en el sofa viendo perder a su equipo en la tele"
     },
@@ -70,6 +92,7 @@
       "nombre": "Cachorro",
       "rareza": 2,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/cubs.webp?v=3c6e7d69",
       "alt": "Rick con gorra y sudadera de los Cubs, hundido en el sofa viendo perder a su equipo en la tele"
     },
@@ -78,6 +101,7 @@
       "nombre": "Toro",
       "rareza": 2,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/bulls.webp?v=1e969778",
       "alt": "Rick con gorra y sudadera de los Bulls, hundido en el sofa viendo perder a su equipo en la tele"
     },
@@ -86,6 +110,7 @@
       "nombre": "Modo Avion",
       "rareza": 2,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/avion.webp?v=3e27be1b",
       "alt": "Rick jugando en una consola portatil en el avion"
     },
@@ -94,6 +119,7 @@
       "nombre": "Desayuno",
       "rareza": 2,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/costco.webp?v=9f32e523",
       "alt": "Rick comiendo un hot dog en el area de comida de una tienda mayorista"
     },
@@ -102,6 +128,7 @@
       "nombre": "Vlog",
       "rareza": 2,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/vlog.webp?v=4c490741",
       "alt": "Rick grabandose con una camara de mano en un malecon"
     },
@@ -110,6 +137,7 @@
       "nombre": "Coronel",
       "rareza": 2,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/kfc.webp?v=80c3561d",
       "alt": "Rick comiendo pollo frito en un restaurante"
     },
@@ -118,6 +146,7 @@
       "nombre": "Barras",
       "rareza": 3,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/rick10.webp?v=1da04164",
       "alt": "Rick rapeando con microfono en una batalla de gallos"
     },
@@ -126,6 +155,7 @@
       "nombre": "Fuego y Llamas",
       "rareza": 3,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/rick9.webp?v=b2cf86c6",
       "alt": "Rick tocando un videojuego con la guitarra de plastico"
     },
@@ -134,6 +164,7 @@
       "nombre": "Brutalidad",
       "rareza": 3,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/gym.webp?v=68575b39",
       "alt": "Rick levantando una barra en el banco del gimnasio"
     },
@@ -142,6 +173,7 @@
       "nombre": "Lider",
       "rareza": 3,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/karoke.webp?v=01f94ddb",
       "alt": "Rick cantando con microfono en un bar de karaoke"
     },
@@ -150,6 +182,7 @@
       "nombre": "Modo Diablo",
       "rareza": 3,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/duki.webp?v=05d60d76",
       "alt": "Rick en primera fila en el concierto de Duki, con gorra y playera del tour, haciendo los cuernos entre el confeti y las llamas"
     },
@@ -158,6 +191,7 @@
       "nombre": "Trabajador",
       "rareza": 3,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/rick6.webp?v=ee076e91",
       "alt": "Rick con cara de sueño frente a la computadora de madrugada, con el perro dormido a su lado"
     },
@@ -166,6 +200,7 @@
       "nombre": "Caiman",
       "rareza": 4,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/rick2.webp?v=06258b9d",
       "alt": "Rick bateando con el uniforme de su equipo"
     },
@@ -174,6 +209,7 @@
       "nombre": "Tu padre fue un cerdo",
       "rareza": 4,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/ravenclaw.webp?v=706f7448",
       "alt": "Rick en escuela magica"
     },
@@ -182,6 +218,7 @@
       "nombre": "Heroe del tiempo",
       "rareza": 4,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/rick14.webp?v=7fcda861",
       "alt": "Rick vestido de elfo, sentado en un tronco caido del bosque, tocando una ocarina azul con un hada a su lado"
     },
@@ -190,6 +227,7 @@
       "nombre": "A los pits",
       "rareza": 4,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/mariokart.webp?v=c327544c",
       "alt": "Rick al volante de un kart, con un caparazon en la mano"
     },
@@ -198,6 +236,7 @@
       "nombre": "Malaventurado",
       "rareza": 4,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/rick4.webp?v=0c5445f4",
       "alt": "Rick en un concierto de rock mexicano"
     },
@@ -206,6 +245,7 @@
       "nombre": "Coleccionista",
       "rareza": 4,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/rick15.webp?v=9f3d02ec",
       "alt": "Rick convertido en figura de coleccion dentro de su caja"
     },
@@ -214,6 +254,7 @@
       "nombre": "Cero Miedo",
       "rareza": 5,
       "elemento": "FUEGO",
+      "serie": "base",
       "img": "img/rick7.webp?v=18c58d37",
       "alt": "Rick en el ring con un luchador enmascarado"
     },
@@ -222,6 +263,7 @@
       "nombre": "SIUUUUUUUUU",
       "rareza": 5,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/rick8.webp?v=706cfd34",
       "alt": "Rick celebrando en el campo con un futbolista de Portugal"
     },
@@ -230,6 +272,7 @@
       "nombre": "Rey de los piratas",
       "rareza": 5,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/rick12.webp?v=69078eb9",
       "alt": "Rick vestido de pirata en la cubierta de un barco"
     },
@@ -238,6 +281,7 @@
       "nombre": "Mejor que nadie mas",
       "rareza": 5,
       "elemento": "AGUA",
+      "serie": "base",
       "img": "img/rick.webp?v=d0a6f52f",
       "alt": "Rick en el estadio rodeado de su equipo de criaturas"
     },
@@ -246,8 +290,162 @@
       "nombre": "Rey de Europa",
       "rareza": 5,
       "elemento": "PLANTA",
+      "serie": "base",
       "img": "img/champions.webp?v=b3698aad",
       "alt": "Rick levantando la copa entre confeti en el estadio"
+    },
+    {
+      "num": "032",
+      "nombre": "Conecta Cuatro",
+      "rareza": 1,
+      "elemento": "AGUA",
+      "serie": "exp1",
+      "img": "img/cuatro.webp?v=5efbea86",
+      "alt": "Rick jugando Conecta 4 en su cuarto de videojuegos"
+    },
+    {
+      "num": "033",
+      "nombre": "Ultima Parada",
+      "rareza": 1,
+      "elemento": "AGUA",
+      "serie": "exp1",
+      "img": "img/urbano.webp?v=ec8f31c6",
+      "alt": "Rick dormido con la mochila en el asiento del tren"
+    },
+    {
+      "num": "034",
+      "nombre": "Al Centro",
+      "rareza": 1,
+      "elemento": "PLANTA",
+      "serie": "exp1",
+      "img": "img/dardos.webp?v=0a2a83fb",
+      "alt": "Rick lanzando un dardo en un bar de madera"
+    },
+    {
+      "num": "035",
+      "nombre": "Ojo de Halcon",
+      "rareza": 2,
+      "elemento": "PLANTA",
+      "serie": "exp1",
+      "img": "img/arquero.webp?v=da85e6b6",
+      "alt": "Rick apuntando con arco y flecha hacia una diana en el campo"
+    },
+    {
+      "num": "036",
+      "nombre": "Sin Manos",
+      "rareza": 2,
+      "elemento": "AGUA",
+      "serie": "exp1",
+      "img": "img/equilibrio.webp?v=2443ef39",
+      "alt": "Rick haciendo un truco de patineta en el parque de noche"
+    },
+    {
+      "num": "037",
+      "nombre": "Hielo Fino",
+      "rareza": 2,
+      "elemento": "AGUA",
+      "serie": "exp1",
+      "img": "img/glaciar.webp?v=0369144b",
+      "alt": "Rick resbalando sobre el hielo mientras un pinguino lo sujeta"
+    },
+    {
+      "num": "038",
+      "nombre": "Ultimo Vaso",
+      "rareza": 2,
+      "elemento": "PLANTA",
+      "serie": "exp1",
+      "img": "img/lanzador.webp?v=af60fb65",
+      "alt": "Rick lanzando una pelota a los vasos en el patio de noche"
+    },
+    {
+      "num": "039",
+      "nombre": "Hoyo en Uno",
+      "rareza": 2,
+      "elemento": "PLANTA",
+      "serie": "exp1",
+      "img": "img/socio.webp?v=61d7771e",
+      "alt": "Rick jugando golf rodeado de iguanas en un club"
+    },
+    {
+      "num": "040",
+      "nombre": "Ola Grande",
+      "rareza": 3,
+      "elemento": "AGUA",
+      "serie": "exp1",
+      "img": "img/carraca.webp?v=54343ecd",
+      "alt": "Rick manejando una moto acuatica en el mar"
+    },
+    {
+      "num": "041",
+      "nombre": "El Bueno",
+      "rareza": 3,
+      "elemento": "FUEGO",
+      "serie": "exp1",
+      "img": "img/desierto.webp?v=6235ce41",
+      "alt": "Rick vestido de vaquero frente al saloon en el desierto"
+    },
+    {
+      "num": "042",
+      "nombre": "Patada Alta",
+      "rareza": 3,
+      "elemento": "FUEGO",
+      "serie": "exp1",
+      "img": "img/pateador.webp?v=66be00ca",
+      "alt": "Rick dando una patada alta en el dojo de taekwondo"
+    },
+    {
+      "num": "043",
+      "nombre": "Pan y Circo",
+      "rareza": 4,
+      "elemento": "FUEGO",
+      "serie": "exp1",
+      "img": "img/coliseo.webp?v=fcc5be6b",
+      "alt": "Rick vestido de emperador romano repartiendo pizza en el coliseo"
+    },
+    {
+      "num": "044",
+      "nombre": "Lanzaguisantes",
+      "rareza": 4,
+      "elemento": "PLANTA",
+      "serie": "exp1",
+      "img": "img/jardinero.webp?v=3d49119b",
+      "alt": "Rick defendiendo el jardin con lanzaguisantes de un zombi"
+    },
+    {
+      "num": "045",
+      "nombre": "Final Smash",
+      "rareza": 4,
+      "elemento": "FUEGO",
+      "serie": "exp1",
+      "img": "img/peleador.webp?v=8b83c57a",
+      "alt": "Rick peleando en una plataforma flotante en el espacio"
+    },
+    {
+      "num": "046",
+      "nombre": "El Ultimo Desfile",
+      "rareza": 5,
+      "elemento": "FUEGO",
+      "serie": "exp1",
+      "img": "img/desfile.webp?v=34092ae1",
+      "alt": "Rick maquillado de calavera caminando entre ruinas"
+    },
+    {
+      "num": "047",
+      "nombre": "Rey de la Hamburguesa",
+      "rareza": 5,
+      "elemento": "FUEGO",
+      "serie": "exp1",
+      "img": "img/reino.webp?v=458d5bd4",
+      "alt": "Rick coronado en un trono rodeado de hamburguesas"
+    },
+    {
+      "num": "048",
+      "nombre": "Richampion",
+      "rareza": 5,
+      "elemento": "PLANTA",
+      "serie": "exp1",
+      "img": "img/richampion.webp?v=0f31d0d6",
+      "alt": "Rick corriendo con el balon en el estadio lleno"
     }
   ]
 }

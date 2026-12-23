@@ -35,9 +35,10 @@ const RANURA = 4 * 60 * 60 * 1000;
 // cada quien, no desde aqui.
 const ORIGEN = Date.UTC(2026, 11, 1, 9, 0, 0);   // 1 dic, 02:00 en Culiacan
 
-// Hasta el cumpleaños. La ultima ranura que alcanza a abrir es la de las 23:00
-// del 23, la noche de la fiesta.
-const FIN = Date.UTC(2026, 11, 24, 7, 0, 0);     // 24 dic, 00:00 en Culiacan
+// El 24 a las 00:00 el juego NO se acaba: ahi abre la Expansion 1 y los sobres
+// siguen cayendo, ya sin fecha de cierre. Esta constante se queda porque marca
+// ese instante, que es donde el ritmo vuelve a ser el de siempre.
+const ARRANCA_EXP1 = Date.UTC(2026, 11, 24, 7, 0, 0);   // 24 dic, 00:00 en Culiacan
 
 // El dia de la fiesta los sobres caen al cuadruple de rapido: cada hora en vez
 // de cada cuatro, para que la gente llegue al Country Club con cartas recien
@@ -59,22 +60,38 @@ const RANURA_FIESTA = 1 * 60 * 60 * 1000;
 const CORTE = 132;
 const CORTE_EN = ORIGEN + CORTE * RANURA;        // 23 dic, 02:00 en Culiacan
 
+// El ritmo de cada hora era solo para el dia de la fiesta. Pasada la fiesta
+// vuelve a ser de cada cuatro, que si no serian veinticuatro sobres al dia por
+// persona y el set de 48 se acabaria en una semana.
+//
+// Igual que el CORTE, este se escribe como numero de ranura. La 154 es la
+// primera de despues de la fiesta (CORTE_EN + 22 horas = 24 dic, 00:00), asi
+// que de la 0 a la 153 nadie cambia de numero: solo se añade tramo por delante.
+// Eso es lo unico que no se puede romper. Bajar el ritmo de un tramo YA
+// EMPEZADO si moveria ranuras hacia atras y le rompería el pasado a la gente;
+// hacerlo a partir de un instante futuro, como aqui, es seguro.
+const CORTE2 = 154;
+const CORTE2_EN = CORTE_EN + (CORTE2 - CORTE) * RANURA_FIESTA;  // 24 dic, 00:00
+
 function ranuraDe(t) {
   if (t < CORTE_EN) return Math.floor((t - ORIGEN) / RANURA);
-  return CORTE + Math.floor((t - CORTE_EN) / RANURA_FIESTA);
+  if (t < CORTE2_EN) return CORTE + Math.floor((t - CORTE_EN) / RANURA_FIESTA);
+  return CORTE2 + Math.floor((t - CORTE2_EN) / RANURA);
 }
 
 function empiezaRanura(r) {
   if (r < CORTE) return ORIGEN + r * RANURA;
-  return CORTE_EN + (r - CORTE) * RANURA_FIESTA;
+  if (r < CORTE2) return CORTE_EN + (r - CORTE) * RANURA_FIESTA;
+  return CORTE2_EN + (r - CORTE2) * RANURA;
 }
 
-// La ultima que alcanza a empezar antes del cierre. Se le pregunta al propio
-// reloj en vez de dividir el tramo, porque con dos ritmos la division ya no
-// vale; asi el tope se recalcula solo si se mueve el corte. Son 153: las 23:00
-// del 23, una hora antes del cierre, con veintidos sobres ese dia en lugar de
-// seis.
-const RANURA_TOPE = ranuraDe(FIN - 1);
+// Ya no hay ultima ranura: el juego no cierra. Lo que antes era RANURA_TOPE
+// limitaba tres cosas (la ranura actual, el alta de quien se registra y la
+// cuenta de los que quedaban) y las tres dejan de tener tope.
+//
+// Ojo con el alta: ESE tope era el peligroso de quitar a medias. Si se dejara
+// puesto sin cierre, quien entrara el 25 se daria de alta en la 153 mientras el
+// reloj va por la 160, y le saldrian de golpe todos los sobres de esos dias.
 
 // El kit de bienvenida. A una semana del evento todo el mundo recibe cinco
 // sobres de golpe: quien ya estaba registrado los suma a lo que llevara, y
@@ -183,7 +200,7 @@ function extrasDe(u) {
 }
 
 function estadoSobres(alta, abiertos, ahora, regalo = 0) {
-  const actual = Math.min(ranuraDe(ahora), RANURA_TOPE);
+  const actual = ranuraDe(ahora);
   // El kit resta ranuras: adelanta a todo el mundo cinco posiciones, asi que
   // cuentan como ya ganadas. No toca la ranura con la que se guarda el sobre
   // (esa sigue siendo alta + abiertos), solo cuantos se pueden abrir ya.
@@ -198,17 +215,19 @@ function estadoSobres(alta, abiertos, ahora, regalo = 0) {
   // toca la base, que esta funcion la llaman hasta el panel y la lista del
   // admin, y esos no tienen por que escribir.
   const perdidos = bruto - listos;
-  const quedan = Math.max(0, RANURA_TOPE - siguiente + 1);
   return {
     listos,
     perdidos,
     lleno: listos >= TOPE_SOBRES,
-    quedan,
     // Para que la pagina pueda contar la regla del kit solo cuando ya aplica.
     kit,
-    // Cuando se enciende el proximo, si es que falta alguno por llegar.
-    proxima: listos > 0 || siguiente > RANURA_TOPE ? null : empiezaRanura(siguiente),
-    cerrado: siguiente > RANURA_TOPE,
+    // Cuando se enciende el proximo. Siempre hay uno en camino: el juego ya no
+    // cierra, asi que esto no vuelve a ser null por haberse acabado el set,
+    // solo por tener alguno listo ya.
+    proxima: listos > 0 ? null : empiezaRanura(siguiente),
+    // Se queda en false y no se borra: la pagina lo lee y la suite lo vigila.
+    // El dia que haya un cierre de verdad, vuelve aqui.
+    cerrado: false,
   };
 }
 
@@ -228,15 +247,51 @@ function estadoSobres(alta, abiertos, ahora, regalo = 0) {
 const PESOS = CARTAS.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)));
 const PESO_TOTAL = PESOS.reduce((a, b) => a + b, 0);
 
-function sortea() {
+// Las series. Cada sobre pertenece a una y solo reparte cartas de la suya, asi
+// que quien ya tiene la Serie 31 completa puede gastar todos sus sobres en la
+// Expansion sin que le vuelvan a salir las de siempre.
+//
+// El peso se vuelve a sumar por serie y no se reaprovecha el total de arriba:
+// cada sobre sortea dentro de su propio monton. En la Expansion suman 103, asi
+// que una de cinco estrellas sale el 2.9% (en la Serie 31 es el 2.7%), pero una
+// CONCRETA sale el 0.97% contra el 0.53%, que es lo que tiene un set chico:
+// se completa antes, y eso es a proposito.
+const SERIES = CATALOGO.series;
+const POR_SERIE = new Map();
+for (const s of SERIES) {
+  const cartas = CARTAS.filter((c) => c.serie === s.id);
+  const pesos = cartas.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)));
+  POR_SERIE.set(s.id, { ...s, cartas, pesos, total: pesos.reduce((a, b) => a + b, 0) });
+}
+
+// "abre" es el instante desde el que se puede sacar; 0 es "desde siempre". Esto
+// es lo que hace que la Expansion no exista hasta el 24 a las 00:00 aunque su
+// codigo lleve dias subido, y lo que decide de verdad es ESTO, en el servidor:
+// la pagina tambien lo mira, pero la hora del navegador la pone cada quien.
+function serieAbierta(id, ahora) {
+  const s = POR_SERIE.get(id);
+  return !!s && ahora >= s.abre;
+}
+
+function seriesAbiertas(ahora) {
+  return SERIES
+    .filter((s) => ahora >= s.abre)
+    .map((s) => ({ id: s.id, nombre: s.nombre, color: s.color, cartas: POR_SERIE.get(s.id).cartas.length }));
+}
+
+// Por defecto la de siempre: una peticion vieja, o sin cuerpo, se comporta como
+// antes de que existieran las series.
+function sortea(serie = 'base') {
+  const s = POR_SERIE.get(serie);
+  if (!s) return null;
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
-  let t = (buf[0] / 4294967296) * PESO_TOTAL;
-  for (let i = 0; i < CARTAS.length; i++) {
-    t -= PESOS[i];
-    if (t < 0) return CARTAS[i];
+  let t = (buf[0] / 4294967296) * s.total;
+  for (let i = 0; i < s.cartas.length; i++) {
+    t -= s.pesos[i];
+    if (t < 0) return s.cartas[i];
   }
-  return CARTAS[CARTAS.length - 1];
+  return s.cartas[s.cartas.length - 1];
 }
 
 // Cada carta que sale de un sobre tira ademas por gold, y esa tirada depende
@@ -576,8 +631,10 @@ async function canjear(request, env) {
   let usuario = await db.prepare('SELECT * FROM usuarios WHERE correo = ?').bind(liga.correo).first();
   if (!usuario) {
     // Se da de alta en la ranura actual: empieza con un sobre listo, no con
-    // los cincuenta que lleva acumulados el que entro el primer dia.
-    const alta = Math.min(ranuraDe(ahora), RANURA_TOPE);
+    // los cincuenta que lleva acumulados el que entro el primer dia. Sin tope:
+    // con uno puesto, quien entrara despues del 24 se daria de alta en una
+    // ranura vieja y le caerian de golpe todos los sobres de en medio.
+    const alta = ranuraDe(ahora);
     const r = await db.prepare(
       'INSERT INTO usuarios (correo, nombre, alta, creado, visto) VALUES (?, ?, ?, ?, ?) RETURNING *'
     )
@@ -737,6 +794,10 @@ async function yo(request, env) {
     .bind(usuario.id)
     .first();
 
+  // Una sola lectura del reloj para las dos cuentas de abajo, que si no podrian
+  // caer una a cada lado de la medianoche del 24 y no cuadrar entre si.
+  const abiertas = seriesAbiertas(Date.now());
+
   return json({
     dentro: true,
     ultima: ultima ? ultima.num : null,
@@ -759,7 +820,14 @@ async function yo(request, env) {
     esperan: esperan.n,
     retan: retan.n,
     duelo: enJuego.n > 0,
-    total: CARTAS.length,
+    // Las series que ya abrieron, con su nombre y su color, para que la pagina
+    // pinte el selector de sobres sin saberse las reglas. Antes del 24 aqui
+    // viene una sola y la pagina se comporta igual que siempre.
+    series: abiertas,
+    // De cuantas cartas se habla. Cuenta SOLO las de las series abiertas: si
+    // dijera CARTAS.length diria 48 desde el dia que se sube esto, y la coleccion
+    // se veria con diecisiete huecos que nadie puede llenar todavia.
+    total: abiertas.reduce((n, s) => n + s.cartas, 0),
     // Los de regalo que le quedan por abrir. La pagina solo mira si es
     // mayor que cero, para pintar el sobre de otro color.
     regalo: regaloPendiente(usuario),
@@ -863,22 +931,42 @@ async function abreSobre(request, env) {
 
   const db = env.CUMPLE_DB;
   const ahora = Date.now();
+
+  // Que serie quiere abrir. Sin cuerpo, o con uno que no se puede leer, se
+  // entiende la de siempre: asi una pestaña que lleve dias abierta con la
+  // version vieja de la pagina sigue funcionando en vez de dar error.
+  let serie = 'base';
+  try {
+    const cuerpo = await request.json();
+    if (cuerpo && typeof cuerpo.serie === 'string') serie = cuerpo.serie;
+  } catch {}
+
+  // Y aqui es donde de verdad se decide. La pagina esconde la Expansion hasta
+  // su hora, pero la hora del navegador la pone cada quien: el que valida es
+  // esto. Mismo mensaje para "no existe" que para "todavia no abre", que si no
+  // se puede averiguar que series vienen de camino.
+  if (!serieAbierta(serie, ahora)) return mal('Ese sobre todavia no existe.', 400);
+
+  // Cuantos lleva abiertos, que es lo que fija su ranura. Va DESPUES de validar
+  // la serie: no hay por que tocar la base para contestar que esa serie no
+  // existe todavia.
   const abiertos = await db.prepare('SELECT COUNT(*) AS n FROM sobres WHERE usuario = ?')
     .bind(usuario.id)
     .first();
+
   const estado = estadoSobres(usuario.alta, abiertos.n, ahora, extrasDe(usuario));
 
-  if (estado.cerrado) return mal('Ya no quedan sobres: el set cerro el 24.', 409);
+  if (estado.cerrado) return mal('Ya no quedan sobres.', 409);
   if (estado.listos < 1) return mal('Todavia no toca. Espera al siguiente sobre.', 425);
 
   const ranura = usuario.alta + abiertos.n;
-  const carta = sortea();
+  const carta = sortea(serie);
 
   // El INSERT con la clave unica (usuario, ranura) es el que manda. Si llegan
   // dos peticiones a la vez, la segunda choca aqui y no reparte carta.
   try {
-    await db.prepare('INSERT INTO sobres (usuario, ranura, carta, abierto) VALUES (?, ?, ?, ?)')
-      .bind(usuario.id, ranura, carta.num, ahora)
+    await db.prepare('INSERT INTO sobres (usuario, ranura, carta, abierto, serie) VALUES (?, ?, ?, ?, ?)')
+      .bind(usuario.id, ranura, carta.num, ahora, serie)
       .run();
   } catch {
     return mal('Ese sobre ya estaba abierto.', 409);
@@ -2474,4 +2562,4 @@ export async function atiende(request, env, ruta) {
 }
 
 // Para las pruebas de scripts/.
-export const _pruebas = { estadoSobres, ranuraDe, empiezaRanura, RANURA_TOPE, ORIGEN, RANURA, RANURA_FIESTA, CORTE, CORTE_EN, FIN, CARTAS, PESO_TOTAL, sortea };
+export const _pruebas = { estadoSobres, ranuraDe, empiezaRanura, ORIGEN, RANURA, RANURA_FIESTA, CORTE, CORTE_EN, CORTE2, CORTE2_EN, ARRANCA_EXP1, CARTAS, PESO_TOTAL, sortea };
