@@ -2655,10 +2655,31 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(avisos === 6, "y las seis lo dicen donde estaba el cierre (" + avisos + ")");
   // Escape si sigue valiendo: no se pulsa sin querer, y en el telefono ni
   // existe, que es donde estaba el problema.
-  // Tres, no cuatro: el de la coleccion se fue con su ventana. Ahora la abre y
-  // la cierra el perfil, que tiene el suyo.
+  // DOS de burbuja, no cuatro. Uno se fue con la ventana de la coleccion, que
+  // ahora vive dentro del perfil. El otro era el de la capa de compartir, que
+  // pasa a ser de captura y se cuenta aparte, justo debajo.
   const escapes = (pagina.match(/ev\.key === "Escape"\) capa\.hidden = true/g) || []).length;
-  vale(escapes === 3, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
+  vale(escapes === 2, "pero la tecla Escape las sigue cerrando (" + escapes + ")");
+
+  // LA CAPA DE COMPARTIR VA POR ENCIMA DEL PERFIL. Estuvo en 50 mientras
+  // COMPARTIR vivia en la coleccion, que tambien era un .col de 50: empatados,
+  // ganaba la capa por ir despues en el html. Al mudar el boton al perfil, que
+  // va en 55, la imagen se abria DETRAS y solo aparecia al CERRAR el perfil.
+  // Lo conto Rick el 23 dic, y es la clase de fallo que no se ve leyendo el
+  // diff: las dos reglas estan a seiscientas lineas una de otra.
+  const zCapa = Number((pagina.match(/\.capa\{[^}]*z-index:(\d+)/) || [])[1]);
+  const zPerf = Number((pagina.match(/#perf\{z-index:(\d+)\}/) || [])[1]);
+  vale(zCapa > zPerf, "la imagen para compartir se abre por encima del perfil (" + zCapa + " > " + zPerf + ")");
+  // Y por debajo de la portada y de la pantalla de carga, que mandan sobre todo.
+  vale(/\.entra\{[^}]*z-index:60/.test(pagina) && zCapa < 60,
+    "pero por debajo de la portada");
+  // Con la imagen arriba, Escape cierra la imagen y nada mas: los paneles de
+  // debajo escuchan la misma tecla y cerraban tambien el perfil, asi que al
+  // quitar la imagen aparecias en la portada en vez de donde estabas.
+  vale(/ev\.key !== "Escape" \|\| capa\.hidden\) return;[\s\S]{0,120}stopImmediatePropagation/.test(pagina),
+    "y Escape sobre ella no cierra lo que hay debajo");
+  vale(/stopImmediatePropagation\(\);[\s\S]{0,160}\}, true\);/.test(pagina),
+    "que para eso escucha en captura, antes que los demas");
   // La cuarta, la de intercambiar, cierra por capas y por eso no cabe en una
   // linea. Con la ventana de elegir encima, Escape tiene que cerrar solo esa;
   // y con la pregunta de aceptar delante, no tiene que cerrar nada mas que

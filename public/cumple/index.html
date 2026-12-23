@@ -1339,7 +1339,12 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 
 
 /* ---------------- la capa de compartir ---------------- */
-.capa{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);
+/* 58, por encima del perfil (55) y por debajo de la portada (60) y la pantalla
+   de carga (70). Estuvo en 50 mientras COMPARTIR vivia en la coleccion, que
+   tambien era un .col de 50: empatados, ganaba esta por ir despues en el html.
+   Al mudar el boton al perfil, que va en 55, la imagen se abria DETRAS y solo
+   aparecia al cerrar el perfil. */
+.capa{position:fixed;inset:0;z-index:58;background:rgba(0,0,0,.88);
   display:grid;place-items:center;padding:18px;overflow:auto;
   -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .capa-caja{display:grid;justify-items:center;gap:14px;max-width:340px;width:100%}
@@ -3457,7 +3462,19 @@ var comparteLienzo = null;
 
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
   // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
-  addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
+  //
+  // Y con la imagen arriba, Escape cierra la imagen y NADA MAS. Los paneles de
+  // debajo escuchan la misma tecla, asi que cerraba tambien el perfil y al
+  // quitar la imagen te encontrabas en la portada en vez de donde estabas.
+  // Este va en CAPTURA, que corre antes que todos los de burbuja sin depender
+  // de en que orden se registraron, y los corta ahi mismo. Por eso esta capa no
+  // lleva el manejador de burbuja que llevan los paneles: no se alcanzaria.
+  addEventListener("keydown", function(ev){
+    if(ev.key !== "Escape" || capa.hidden) return;
+    ev.stopImmediatePropagation();
+    blip("tic");
+    capa.hidden = true;
+  }, true);
 })();
 
 (function(){
