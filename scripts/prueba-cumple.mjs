@@ -102,7 +102,7 @@ const hasta = fuente.indexOf("\n}", fuente.indexOf("function estadoSobres")) + 2
 vale(desde >= 0 && hasta > 2, "se pudo recortar el calculo de sobres del worker");
 const reloj = new Function(
   fuente.slice(desde, hasta) +
-  "\nreturn { estadoSobres, ranuraDe, RANURA_TOPE, KIT, KIT_DESDE, TOPE_SOBRES };")();
+  "\nreturn { estadoSobres, ranuraDe, empiezaRanura, CORTE, CORTE_EN, CORTE2, CORTE2_EN, KIT, KIT_DESDE, TOPE_SOBRES };")();
 const KIT_HOY = reloj.estadoSobres(0, 0, Date.now()).kit;
 
 console.log("\n--- limpieza ---");
@@ -114,7 +114,18 @@ const ana = await entra("ana@ejemplo.test", "Ana", 3);
 let r = await ana("yo");
 vale(r.datos.dentro === true, "la sesión queda abierta");
 vale(r.datos.yo.nombre === "Ana", "guarda el nombre");
-vale(r.datos.total === 31, "el set son 31 cartas");
+// Cuantas cartas hay HOY. No se escribe un numero a mano: se cuenta de las
+// series que ya abrieron, que si no esta prueba se pone roja sola a las 00:00
+// del 24 con el sitio funcionando perfectamente, igual que paso con el kit.
+const CATALOGO_ENTERO = JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8"));
+const SERIES_HOY = CATALOGO_ENTERO.series.filter((s) => Date.now() >= s.abre);
+const CARTAS_HOY = CATALOGO_ENTERO.cartas.filter((c) => SERIES_HOY.some((s) => s.id === c.serie)).length;
+vale(r.datos.total === CARTAS_HOY, "el set son las cartas de las series abiertas (" + CARTAS_HOY + ")");
+vale(Array.isArray(r.datos.series) && r.datos.series.length === SERIES_HOY.length,
+  "y dice cuales son esas series (" + SERIES_HOY.map((s) => s.id).join(", ") + ")");
+// Lo que no puede pasar nunca: que una serie sin abrir se cuele en la respuesta.
+vale(r.datos.series.every((s) => SERIES_HOY.some((x) => x.id === s.id)),
+  "sin colar ninguna que todavia no abre");
 vale(r.datos.listos === 4 + KIT_HOY,
   `con 3 ranuras de retraso tiene ${4 + KIT_HOY} sobres (tiene ${r.datos.listos})`);
 vale(r.datos.distintas === 0, "empieza sin cartas");
@@ -169,9 +180,20 @@ const exitos = simultaneas.filter((x) => x.status === 200).length;
 vale(exitos === 1, "cuatro peticiones a la vez reparten una sola carta (fueron " + exitos + ")");
 vale(sql("SELECT COUNT(*) AS n FROM cartas")[0].n === 1, "y solo una carta acaba en la base");
 
-console.log("\n--- el tope del 24 ---");
+console.log("\n--- el juego no cierra ---");
+// Aqui se comprobaba el cierre del 24: con el alta muy adelantada el worker
+// contestaba 409, "ya no quedan sobres". Ese final ya no existe, asi que ahora
+// se vigila lo contrario, que es lo que de verdad puede romperse: por lejos que
+// quede su ranura, la respuesta tiene que ser "todavia no toca" y tiene que
+// haber una hora concreta en camino. Un 409 aqui significaria que alguien
+// resucito el cierre sin querer.
 sql("UPDATE usuarios SET alta = 9999 WHERE correo = 'zoe@ejemplo.test'");
-vale((await zoe("sobre", {})).status === 409, "pasado el tope ya no hay sobres");
+vale((await zoe("sobre", {})).status === 425,
+  "con el alta lejisimos dice que todavia no toca, no que se acabo");
+const nuncaCierra = (await zoe("yo")).datos;
+vale(nuncaCierra.cerrado === false, "y el juego no se da por cerrado");
+vale(typeof nuncaCierra.proxima === "number" && nuncaCierra.proxima > Date.now(),
+  "siempre hay un sobre en camino, con su hora puesta");
 
 console.log("\n--- el acelerón del 23 ---");
 // Ese día los sobres caen cada hora en vez de cada cuatro. Se comprueba
@@ -190,20 +212,36 @@ async function enRanura(n) {
   return (await zoe("yo")).datos;
 }
 
-let e = await enRanura(132);
-vale(e.quedan === 22, "desde la primera ranura del 23 quedan 22 sobres, no 6 (quedan " + e.quedan + ")");
-vale(e.proxima === R23, "y esa primera empieza a las 02:00 del 23, donde cae el corte");
+const CUATRO_HORAS = 4 * 60 * 60 * 1000;
 
-e = await enRanura(131);
-vale(e.quedan === 23, "la de las 22:00 del 22, la última de a cuatro horas, suma 23 (suma " + e.quedan + ")");
+let e = await enRanura(132);
+vale(e.proxima === R23, "la ranura 132 empieza a las 02:00 del 23, donde cae el corte de la fiesta");
 
 // Las horas del tramo rápido caen donde deben.
 vale((await enRanura(140)).proxima === R23 + 8 * UNA_H, "la ranura 140 empieza a las 10:00 del 23");
 vale((await enRanura(152)).proxima === R23 + 20 * UNA_H, "la 152, a las 22:00 del 23");
 vale((await enRanura(153)).proxima === R23 + 21 * UNA_H,
-  "y la última, la 153, a las 23:00 del 23: una hora antes del cierre");
-vale((await enRanura(154)).quedan === 0, "pasada la 153 ya no queda ninguno");
-vale((await zoe("sobre", {})).status === 409, "y pedir uno devuelve 409");
+  "y la 153, a las 23:00 del 23: la última que cae cada hora");
+
+// Y aquí es donde antes se acababa el juego. Ahora empieza el tercer tramo y
+// los sobres vuelven a caer cada cuatro horas, sin fecha de cierre.
+//
+// Las dos de abajo son LA prueba de que no se movió nada: la 154 tiene que caer
+// exactamente donde estaba el cierre. Si cayera antes, todas las ranuras del 23
+// se habrían corrido y a cada quien le cambiaría el pasado.
+e = await enRanura(154);
+vale(e.proxima === R23 + 22 * UNA_H,
+  "la 154 empieza a las 00:00 del 24, justo donde el juego se acababa");
+vale((await enRanura(155)).proxima === R23 + 22 * UNA_H + CUATRO_HORAS,
+  "y la 155 cuatro horas después, no una: el ritmo de la fiesta se queda en la fiesta");
+vale((await enRanura(160)).proxima === R23 + 22 * UNA_H + 6 * CUATRO_HORAS,
+  "la 160 cae a las 00:00 del 25, o sea seis sobres al día como antes de la fiesta");
+
+// El juego ya no cierra: pedir un sobre de una ranura que no ha llegado es
+// "todavía no toca" (425), nunca "se acabó" (409).
+vale(e.cerrado === false, "y pasada la 153 el juego no se da por cerrado");
+vale((await zoe("sobre", {})).status === 425,
+  "pedir uno antes de tiempo dice que todavía no toca, no que el set cerró");
 
 // Y lo que no se puede romper: las ranuras de antes del corte conservan su hora,
 // porque el alta de cada invitado está guardada como uno de esos números y si se
@@ -788,7 +826,10 @@ vale(/\(ruta === "borrar" \|\| ruta === "quitarcarta"\) \? "baja"/.test(panel),
   "quitar una carta suena a baja");
 
 const cat = JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")).cartas;
-vale(cat.length === 31, "son 31 cartas");
+vale(cat.length === 48, "son 48 cartas, 31 de la Serie 31 y 17 de la Expansion 1");
+vale(cat.filter((c) => c.serie === "base").length === 31, "31 en la Serie 31");
+vale(cat.filter((c) => c.serie === "exp1").length === 17, "17 en la Expansion 1");
+vale(cat.every((c) => c.serie === "base" || c.serie === "exp1"), "y ninguna sin serie");
 // El peso de cada carta es 6 - rareza. Antes sumaban justo 100 y la prueba lo
 // afirmaba, pero eso era casualidad del reparto de entonces: al mover una
 // rareza dejaba de cumplirse sin que nada estuviera roto. Lo que de verdad
@@ -1355,7 +1396,7 @@ vale(fuente.includes("plato: u.platillo || null,"), "y lo que pidio cada quien")
   vale(T === 25, "el tope son 25 sobres (es " + T + ")");
 
   const ahora = Date.now();
-  const actual = Math.min(reloj.ranuraDe(ahora), reloj.RANURA_TOPE);
+  const actual = reloj.ranuraDe(ahora);   // ya no hay tope que recorte
   const kit = KIT_HOY;
 
   // Alguien que no entra desde el primer dia: le tocarian muchisimos.
@@ -1741,7 +1782,7 @@ vale(reloj.estadoSobres(0, 0, yaConKit).kit === reloj.KIT, "desde su dia el kit 
 // Cinco exactos: se compara contra la cuenta de siempre al MISMO reloj, para
 // que la diferencia no se mezcle con las ranuras que pasan entre dos relojes.
 const abiertos = 10;
-const actualKit = Math.min(reloj.ranuraDe(yaConKit), reloj.RANURA_TOPE);
+const actualKit = reloj.ranuraDe(yaConKit);   // ya no hay tope que recorte
 // El alta se elige para que la pila quede pequeña. Antes se comparaban dos
 // pilas enormes partiendo de alta 0, y desde que hay tope eso no dice nada:
 // las dos se recortarian a 15 y la diferencia saldria cero.
@@ -1759,10 +1800,18 @@ vale(conKit === sinKit + reloj.KIT,
 vale(reloj.estadoSobres(0, 0, yaConKit, 20).listos === reloj.TOPE_SOBRES,
   "ni con veinte sobres de regalo se pasa de 25");
 
-// Y que el kit no regale ranuras infinitas: el total tambien sube cinco y no mas.
-const quedanConKit = reloj.estadoSobres(0, 0, yaConKit).quedan;
-vale(quedanConKit === reloj.RANURA_TOPE + 1 + reloj.KIT,
-  `el total de sobres sube cinco y para ahi (${quedanConKit})`);
+// Aqui se contaba el total de sobres que quedaban hasta el cierre, y se
+// comprobaba que el kit lo subiera cinco y ni uno mas. Ese total ya no es un
+// numero: el juego no acaba. Lo que queda por vigilar es que siempre haya otro
+// en camino, por lejos que se mire.
+const dentroDeUnAno = yaConKit + 365 * 24 * 60 * 60 * 1000;
+// El alta va diez ranuras por delante y no tres: el kit adelanta cinco, asi que
+// con tres aun le tocarian sobres y proxima saldria null por tenerlos listos.
+const muyLejos = reloj.estadoSobres(reloj.ranuraDe(dentroDeUnAno) + 10, 0, dentroDeUnAno);
+vale(muyLejos.listos === 0 && typeof muyLejos.proxima === "number" &&
+     muyLejos.proxima > dentroDeUnAno,
+  "dentro de un año sigue habiendo un sobre en camino, con su hora");
+vale(muyLejos.cerrado === false, "y el juego sigue sin cerrar");
 
 
 // El CSS vive dentro de un <style> en la propia pagina, asi que una llave mal
@@ -1924,23 +1973,41 @@ vale(fuente.includes("if (!POR_NUM.has(num)) return mal('Esa carta no existe.', 
 }
 
 vale(pesos.every((p) => p > 0), "ninguna carta tiene peso cero");
-const sumaPesos = pesos.reduce((a, b) => a + b, 0);
-vale(sumaPesos === 187,
-  "los pesos suman 187 (cambia este numero si mueves una rareza)");
+
+// Las probabilidades se miden POR SERIE y no sobre el catalogo entero: sortea()
+// reparte dentro de la serie del sobre que se abrio, asi que la suma de las 48
+// juntas no es un numero que el juego use para nada.
+const pesoSerie = (id) =>
+  cat.filter((c) => c.serie === id).reduce((a, c) => a + pesoDe(c), 0);
+const saleEn = (id, rz) =>
+  cat.filter((c) => c.serie === id && c.rareza === rz)
+     .reduce((a, c) => a + pesoDe(c), 0) / pesoSerie(id);
+
+vale(pesoSerie("base") === 187,
+  "los pesos de la Serie 31 suman 187 (cambia este numero si mueves una rareza)");
+vale(pesoSerie("exp1") === 103, "y los de la Expansion 1 suman 103");
 
 // Lo que Rick pidio: que las de cinco cuesten. Se comprueba el numero que
 // importa y no la formula, que es cuantas veces sale una de cinco estrellas.
-const saleRareza = (rz) =>
-  cat.filter((c) => c.rareza === rz).reduce((a, c) => a + pesoDe(c), 0) / sumaPesos;
-vale(Math.abs(saleRareza(5) * 100 - 2.67) < 0.05,
-  "una de cinco estrellas sale el " + (saleRareza(5) * 100).toFixed(2) + "% de las veces");
+vale(Math.abs(saleEn("base", 5) * 100 - 2.67) < 0.05,
+  "una de cinco estrellas sale el " + (saleEn("base", 5) * 100).toFixed(2) + "% de las veces");
 // Antes era el 5.21%, asi que se quedo en la mitad justa.
-vale(Math.abs(saleRareza(5) * 2 - 0.0521) < 0.002,
+vale(Math.abs(saleEn("base", 5) * 2 - 0.0521) < 0.002,
   "la mitad de lo que salia antes, ni mas ni menos");
 // Y las otras cuatro casi no se movieron: el cambio era solo para la de arriba.
 vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
-  Math.abs(saleRareza(i + 1) * 100 - antes) < 1.3),
+  Math.abs(saleEn("base", i + 1) * 100 - antes) < 1.3),
   "y las demas rarezas se quedaron donde estaban");
+
+// Y la Expansion tiene que costar lo mismo pese a tener diecisiete cartas y no
+// treinta y una. Lo que iguala a las dos no es cuantas cartas hay dentro, es el
+// peso por rareza: si alguien añade una serie sin cuidar ese reparto, el sobre
+// nuevo se vuelve una via facil para las de cinco y salta aqui.
+for (let r = 1; r <= 5; r++) {
+  vale(Math.abs(saleEn("exp1", r) - saleEn("base", r)) * 100 < 3.5,
+    "una de " + r + " estrellas sale casi igual en las dos series (" +
+    (saleEn("exp1", r) * 100).toFixed(2) + "% y " + (saleEn("base", r) * 100).toFixed(2) + "%)");
+}
 // --- el gold, por dentro ---
 {
   // Se saca la funcion del worker y se tira muchas veces, que es la unica
@@ -1981,7 +2048,7 @@ vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
   // nadie calcula de cabeza: hay que sacar primero la carta de cinco (2.67%)
   // y encima acertar el 1/300. Si este numero se desploma algun dia, es que
   // la carta de la que se presume dejo de serlo.
-  const golDeCinco = saleRareza(5) / GOLD[5];
+  const golDeCinco = saleEn("base", 5) / GOLD[5];
   vale(Math.round(1 / golDeCinco) > 9000,
     "una gold de cinco estrellas sale 1 de cada " + Math.round(1 / golDeCinco) +
     " sobres, contando que primero hay que sacar la de cinco");
@@ -2574,7 +2641,7 @@ vale(pagina.includes(".mini-c.es-gold .mini-e svg{height:7px}"),
 vale(fuente.includes("const gold = esGold(carta.rareza);"),
   "la tirada de gold va por la rareza de esa carta");
 
-vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
+vale(new Set(cat.map((c) => c.num)).size === 48, "no hay números repetidos");
 
 // La numeración va corrida del 001 al 031 y de menos estrellas a más, con RICK
 // de 001. Se vigila aquí porque el número dejó de ser una etiqueta suelta: ahora
@@ -2583,15 +2650,29 @@ vale(new Set(cat.map((c) => c.num)).size === 31, "no hay números repetidos");
 // renumera a las de atrás y deja apuntando mal a todo lo que la gente ya tiene,
 // así que una carta nueva pide migrar la base, no solo tocar el catálogo.
 vale(cat.map((c) => c.num).join() === cat.map((_, i) => String(i + 1).padStart(3, "0")).join(),
-  "los números van corridos del 001 al 031");
-const rarezas = cat.map((c) => c.rareza);
-vale(rarezas.every((r, i) => i === 0 || r >= rarezas[i - 1]),
-  "y ordenados de menos estrellas a más");
-// La 001 es la mas comun y la 031 la mas rara. Antes esto se comprobaba
-// nombrando a RICK, pero esa carta ya no esta en el set: lo que importa no era
-// ella, sino que el numero suba con las estrellas de punta a punta.
-vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...rarezas),
-  "la 001 es de las mas comunes y la 031 de las mas raras");
+  "los números van corridos del 001 al 048");
+
+// El orden por estrellas ya NO vale de punta a punta, y no es un descuido: la
+// Expansion empieza otra vez en una estrella, asi que la 032 baja respecto a la
+// 031. Es inevitable. El numero es la posicion y esta guardado en la base, asi
+// que una serie nueva solo puede ir DETRAS; intercalarla por rareza renumeraria
+// todo lo de atras y dejaria apuntando mal lo que la gente ya tiene.
+//
+// Lo que si se vigila es que dentro de cada serie el orden se respete, que es
+// lo que de verdad decia la regla.
+for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")).series) {
+  const suyas = cat.filter((c) => c.serie === s.id);
+  const rs = suyas.map((c) => c.rareza);
+  vale(rs.every((r, i) => i === 0 || r >= rs[i - 1]),
+    "la serie " + s.id + " va de menos estrellas a mas");
+  vale(suyas[0].rareza === Math.min(...rs) && suyas[suyas.length - 1].rareza === Math.max(...rs),
+    "y empieza por las mas comunes y acaba en las mas raras");
+  // Y que cada serie ocupe un tramo seguido de numeros: si se entrelazaran, el
+  // "detras y nunca en medio" se habria roto sin que nadie lo notara.
+  const pos = suyas.map((c) => cat.indexOf(c));
+  vale(pos.every((p, i) => i === 0 || p === pos[i - 1] + 1),
+    "y sus numeros van seguidos, sin entrelazarse con los de otra serie");
+}
 
 
 // ---------------------------------------------------------------------------
@@ -2607,7 +2688,7 @@ vale(cat[0].rareza === Math.min(...rarezas) && cat[30].rareza === Math.max(...ra
   const esq = readFileSync(join(RAIZ, "schema.sql"), "utf8");
 
   vale(cat.every((c) => ELS.indexOf(c.elemento) >= 0),
-    "las 31 cartas tienen uno de los tres elementos");
+    "las " + cat.length + " cartas tienen uno de los tres elementos");
 
   // La rueda cierra y nadie gana a dos. Si alguien tocara GANA_A para que
   // PLANTA ganara a los otros dos, esto salta.

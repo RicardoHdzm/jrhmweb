@@ -8,7 +8,7 @@
 <!-- Privado: no debe aparecer en buscadores ni en el sitemap. -->
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#060606">
-<meta name="description" content="31 cartas, un sobre cada cuatro horas (cada dos el día de la fiesta) y trueques entre invitados, hasta el cumpleaños 31 de Rick el 24 de diciembre.">
+<meta name="description" content="Cartas coleccionables, un sobre cada cuatro horas, trueques y batallas entre invitados. Del cumpleaños 31 de Rick en adelante.">
 <link rel="icon" href="/favicon.gif" type="image/gif">
 <!-- El icono de cuando esto se añade a la pantalla de inicio, que es como lo
      va a abrir medio mundo en la fiesta. El GIF de arriba no vale para eso:
@@ -1551,14 +1551,14 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
   <div class="col-in" role="dialog" aria-label="Como se juega">
     <div class="col-cab">
       <p class="col-tit">COMO SE JUEGA</p>
-      <p class="col-num">31 cartas</p>
+      <p class="col-num" id="reglas-num">31 cartas</p>
       <button class="btn" id="reglas-cerrar" type="button">CERRAR</button>
     </div>
     <ol class="reglas-lista">
       <li><b>Los sobres.</b> Nuevo sobre disponible cada cuatro horas, siempre en punto: 2:00,
         6:00, 10:00, 14:00, 18:00 y 22:00. Si no entras no pierdes ninguno: se
         te van guardando y los abres todos juntos cuando vuelvas.</li>
-      <li><b>Las cartas.</b> Cada sobre trae una de las 31, al azar.</li>
+      <li><b>Las cartas.</b> Cada sobre trae una carta de su serie, al azar.</li>
       <li><b>Las estrellas.</b> De una a cinco, y dicen lo dificil que es que
         salga. Una de cinco estrellas aparece una vez cada diecinueve sobres.</li>
       <li><b>Los cambios.</b> Cualquier carta tuya se cambia con los demas
@@ -1569,7 +1569,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
         ellos.</li>
       <li><b>Las STRICKES.</b> Una de cada ciento cuarenta y siete cartas sale
         dorada. Vale cinco estrellas mas que la normal y vive en su propia
-        pestaña: no cuenta para las 31, y solo se cambia por otra STRICKE.</li>
+        pestaña: no cuenta para la coleccion, y solo se cambia por otra STRICKE.</li>
       <li><b>La forja.</b> Once copias de una misma carta se funden en una
         STRICKE: te quedas con la tuya y las otras diez se doran.</li>
       <li><b>El final.</b> El 23, dia del evento, caen cada hora. El
@@ -3243,6 +3243,10 @@ function pintaSobre(){
   // quedaba en "Serie 31" aunque estuvieras abriendo otra cosa.
   var nom = document.getElementById("serie-n");
   if(nom && suya) nom.textContent = suya.nombre;
+  // Y cuantas cartas hay en total, que estaba escrito a mano: el servidor
+  // cuenta solo las series abiertas, asi que el 24 pasa de 31 a 48 solo.
+  var rn = document.getElementById("reglas-num");
+  if(rn && typeof SESION.total === "number") rn.textContent = SESION.total + " cartas";
   // Y que lo diga, no solo que se vea distinto: el color solo lo entiende
   // quien ya ha visto un sobre normal, y a muchos el primero que les llega
   // es el regalado. Va en la caja destacada, que es lo que primero se mira.

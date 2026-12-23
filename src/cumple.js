@@ -300,6 +300,13 @@ function seriesAbiertas(ahora) {
     .map((s) => ({ id: s.id, nombre: s.nombre, color: s.color, cartas: POR_SERIE.get(s.id).cartas.length }));
 }
 
+// De cuantas cartas se habla ahora mismo. NUNCA CARTAS.length: eso diria 48
+// desde el dia que se sube esto, y la coleccion se veria con diecisiete huecos
+// que nadie puede llenar hasta el 24.
+function cuantasHay(ahora) {
+  return CARTAS.filter((c) => serieAbierta(c.serie, ahora)).length;
+}
+
 // Por defecto la de siempre: una peticion vieja, o sin cuerpo, se comporta como
 // antes de que existieran las series.
 function sortea(serie = 'base') {
@@ -531,8 +538,8 @@ function correoSobre(nombre, liga, kitAhora) {
             `regalo ademas del tuyo.\n\n`
           : '') +
         `Despues cae un sobre nuevo cada cuatro horas (2, 6 y 10, mañana y ` +
-        `tarde) hasta el 24 de diciembre, y el 23, dia del evento, cada dos. ` +
-        `Son 31 cartas y se cambian con los demas invitados.\n\n` +
+        `tarde), y el 23, dia del evento, cada hora. Las cartas se cambian con ` +
+        `los demas invitados.\n\n` +
         `Si no pediste esto, puedes ignorarlo.\n`,
       html: `
         <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:480px">
@@ -549,9 +556,8 @@ function correoSobre(nombre, liga, kitAhora) {
                  ${kitAhora} sobres de regalo</b> ademas del tuyo.</p>`
             : ''}
           <p style="font-size:14px">Despues cae un sobre nuevo cada cuatro horas
-             (2, 6 y 10, mañana y tarde) hasta el 24 de diciembre, y el 23, dia del
-             evento, cada dos. Son 31 cartas, y se cambian con los demas
-             invitados.</p>
+             (2, 6 y 10, mañana y tarde), y el 23, dia del evento, cada hora. Las
+             cartas se cambian con los demas invitados.</p>
           <p style="color:#999;font-size:13px">Si no pediste esto, puedes ignorarlo.</p>
         </div>
       `,
@@ -941,7 +947,7 @@ async function forja(request, env) {
     coleccion,
     golds,
     distintas: Object.keys(coleccion).length,
-    total: CARTAS.length,
+    total: cuantasHay(Date.now()),
   });
 }
 
@@ -1051,7 +1057,7 @@ async function abreSobre(request, env) {
     coleccion,
     golds,
     distintas: Object.keys(coleccion).length,
-    total: CARTAS.length,
+    total: cuantasHay(ahora),
     // Ya descontado el que se acaba de abrir, si este era de regalo.
     regalo: regaloPendiente(usuario) - (eraRegalo ? 1 : 0),
     duelosobre: dueloPendiente(usuario) - (eraDuelo ? 1 : 0),
