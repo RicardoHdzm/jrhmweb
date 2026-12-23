@@ -941,8 +941,13 @@ button.due-t-n:hover,button.due-t-n:focus-visible{outline:none;color:var(--hot);
 .perf-r b{position:absolute;left:0;right:0;bottom:0;z-index:2;font-family:var(--pix);
   font-size:5px;color:#fff;font-weight:normal;padding:4px;letter-spacing:.04em;line-height:1.6;
   background:linear-gradient(0deg,rgba(0,0,0,.92),transparent)}
-.perf-r.no{border-style:dashed;border-color:#1e1e1e}
-.perf-r.no img{filter:grayscale(1) brightness(.22)}
+/* La que no tiene NO enseña la ilustracion, ni apagada. En el resto del sitio
+   una carta bloqueada se queda en el signo y ni siquiera la descarga, y el
+   perfil no tiene por que ser la excepcion: ver el dibujo de lo que te falta
+   estropea el unico momento en que esa carta se enseña, que es al abrir el
+   sobre. De paso son 31 imagenes menos por visita. */
+.perf-r.no{border-style:dashed;border-color:#1e1e1e;display:grid;place-items:center}
+.perf-r.no .cerrada{font-family:var(--pix);font-size:15px;color:#2f2f2f;line-height:1}
 .perf-r.no b{color:#333;background:none}
 
 .perf-elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px;margin-top:10px}
@@ -3106,13 +3111,17 @@ var pedirGato = null;
             var m = mete(med, "button", "perf-m" + (l.hecho ? "" : " no"));
             m.type = "button";
             m.innerHTML = medalla();
+            // La pista sale SIEMPRE, tambien en los conseguidos. Antes el que ya
+            // tenias decia solo "conseguido" y dejabas de saber de que era: un
+            // logro que no se puede explicar no se puede presumir, que es para lo
+            // que esta. Lo que cambia entre los dos es el "listo" y el color.
             m.setAttribute("aria-label",
-              l.nombre + (l.hecho ? ", conseguido" : ", te falta: " + l.pista));
+              l.nombre + (l.hecho ? ", conseguido: " : ", te falta: ") + l.pista);
             m.addEventListener("click", function(){
               blip("tic");
               pie.className = "perf-pie" + (l.hecho ? " si" : "");
-              pie.textContent = l.nombre.toUpperCase() + " \u00b7 " +
-                (l.hecho ? "CONSEGUIDO" : l.pista.toUpperCase());
+              pie.textContent = l.nombre.toUpperCase() +
+                (l.hecho ? " \u00b7 LISTO \u00b7 " : " \u00b7 ") + l.pista.toUpperCase();
             });
           })(p.logros[k]);
         }
@@ -3154,9 +3163,15 @@ var pedirGato = null;
         var ca = ARTES[n];
         var lo = !!tiene[ca.num];
         var cas = mete(rej2, "div", "perf-r" + (lo ? "" : " no"));
-        var img = document.createElement("img");
-        img.src = ca.img; img.alt = lo ? ca.alt : ""; img.loading = "lazy";
-        cas.appendChild(img);
+        if(lo){
+          var img = document.createElement("img");
+          img.src = ca.img; img.alt = ca.alt; img.loading = "lazy";
+          cas.appendChild(img);
+        }else{
+          // Igual que en la coleccion: la bloqueada se queda en el signo y ni
+          // siquiera descarga la ilustracion.
+          mete(cas, "span", "cerrada", "?");
+        }
         // textContent, que el nombre sale del catalogo pero el molde es el mismo.
         mete(cas, "b", "", lo ? ca.nombre.toUpperCase() : "No. " + ca.num);
       }

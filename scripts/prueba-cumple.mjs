@@ -203,7 +203,7 @@ console.log("\n--- el acelerón del 23 ---");
 // Lo que se coloca es la ranura que gastaría AHORA, que es el alta más lo que
 // lleva abierto; por eso hay que descontarle los sobres que ya sacó, o todo
 // sale corrido por uno.
-const R23 = Date.UTC(2026, 11, 23, 9, 0, 0);   // 23 dic, 02:00 en Culiacán: el corte
+const R23 = Date.UTC(2026, 11, 23, 7, 0, 0);   // 23 dic, 00:00 en Culiacán: el corte
 const UNA_H = 60 * 60 * 1000;
 const yaAbrio = sql(`SELECT COUNT(*) AS n FROM sobres
   WHERE usuario = (SELECT id FROM usuarios WHERE correo = 'zoe@ejemplo.test')`)[0].n;
@@ -214,28 +214,46 @@ async function enRanura(n) {
 
 const CUATRO_HORAS = 4 * 60 * 60 * 1000;
 
-let e = await enRanura(132);
-vale(e.proxima === R23, "la ranura 132 empieza a las 02:00 del 23, donde cae el corte de la fiesta");
-
-// Las horas del tramo rápido caen donde deben.
-vale((await enRanura(140)).proxima === R23 + 8 * UNA_H, "la ranura 140 empieza a las 10:00 del 23");
-vale((await enRanura(152)).proxima === R23 + 20 * UNA_H, "la 152, a las 22:00 del 23");
-vale((await enRanura(153)).proxima === R23 + 21 * UNA_H,
-  "y la 153, a las 23:00 del 23: la última que cae cada hora");
+// Las horas del tramo rápido caen donde deben. El día del evento va entero de
+// hora en hora, de medianoche a medianoche: son 24, no 22.
+//
+// Se miran con empiezaRanura y NO preguntándole al worker por `proxima`: una
+// ranura que ya pasó tiene el sobre listo, y entonces `proxima` vale null en
+// vez de una hora. Preguntando, estas pruebas se caen solas en cuanto el reloj
+// las alcanza; ya pasó con la 101 el 18 de diciembre, y el día del evento
+// pasaría una vez por hora. La fórmula no es una copia: sale recortada del
+// propio src/cumple.js, y justo debajo se comprueba que el worker contesta lo
+// mismo cuando se le pregunta de verdad.
+vale(reloj.empiezaRanura(132) === R23,
+  "la ranura 132 empieza a las 00:00 del 23, donde cae el corte de la fiesta");
+vale(reloj.empiezaRanura(140) === R23 + 8 * UNA_H, "la ranura 140 empieza a las 08:00 del 23");
+vale(reloj.empiezaRanura(154) === R23 + 22 * UNA_H, "la 154, a las 22:00 del 23");
+vale(reloj.empiezaRanura(155) === R23 + 23 * UNA_H,
+  "y la 155, a las 23:00 del 23: la última que cae cada hora");
 
 // Y aquí es donde antes se acababa el juego. Ahora empieza el tercer tramo y
 // los sobres vuelven a caer cada cuatro horas, sin fecha de cierre.
 //
-// Las dos de abajo son LA prueba de que no se movió nada: la 154 tiene que caer
-// exactamente donde estaba el cierre. Si cayera antes, todas las ranuras del 23
-// se habrían corrido y a cada quien le cambiaría el pasado.
-e = await enRanura(154);
-vale(e.proxima === R23 + 22 * UNA_H,
-  "la 154 empieza a las 00:00 del 24, justo donde el juego se acababa");
-vale((await enRanura(155)).proxima === R23 + 22 * UNA_H + CUATRO_HORAS,
-  "y la 155 cuatro horas después, no una: el ritmo de la fiesta se queda en la fiesta");
-vale((await enRanura(160)).proxima === R23 + 22 * UNA_H + 6 * CUATRO_HORAS,
-  "la 160 cae a las 00:00 del 25, o sea seis sobres al día como antes de la fiesta");
+// Las de abajo son LA prueba de que el tramo de la fiesta acaba donde debe: la
+// 156 tiene que caer a las 00:00 del 24, que es cuando abre la Expansión.
+let e = await enRanura(156);
+vale(e.proxima === R23 + 24 * UNA_H,
+  "la 156 empieza a las 00:00 del 24, justo cuando abre la Expansión");
+vale((await enRanura(157)).proxima === R23 + 24 * UNA_H + CUATRO_HORAS,
+  "y la 157 cuatro horas después, no una: el ritmo de la fiesta se queda en la fiesta");
+vale((await enRanura(162)).proxima === R23 + 24 * UNA_H + 6 * CUATRO_HORAS,
+  "la 162 cae a las 00:00 del 25, o sea seis sobres al día como antes de la fiesta");
+
+// Y esta es la que habría cazado el fallo al adelantar la hora a medianoche: si
+// se mueve el arranque del tramo rápido y no se mueve su final, el ritmo vuelve
+// a ser de cuatro horas ANTES de que abra la Expansión, o después. Las dos
+// fechas tienen que ser la misma y viven en archivos distintos, así que nada
+// las ata salvo esto.
+const serieExp = JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8"))
+  .series.find((s) => s.id === "exp1");
+vale(!!serieExp && reloj.CORTE2_EN === serieExp.abre,
+  "el tramo de cada hora acaba exactamente cuando abre la Expansión");
+vale(reloj.CORTE2 - reloj.CORTE === 24, "y dura el día entero: 24 sobres, uno por hora");
 
 // El juego ya no cierra: pedir un sobre de una ranura que no ha llegado es
 // "todavía no toca" (425), nunca "se acabó" (409).
@@ -941,8 +959,17 @@ console.log("\n--- el perfil ---");
   // Las medallas son botones porque en el telefono no hay raton que se pose
   // encima: sin esto, quien no tenga un logro no puede enterarse de cual es.
   vale(/mete\(med, "button", "perf-m"/.test(paginaP), "cada logro es un boton que se puede tocar");
-  vale(/aria-label[\s\S]{0,120}te falta: " \+ l\.pista/.test(paginaP),
-    "y dice en voz alta que le falta");
+  vale(/aria-label[\s\S]{0,160}te falta: "\) \+ l\.pista/.test(paginaP),
+    "y dice en voz alta de que va");
+  // La pista sale tambien en los conseguidos: un logro que no se puede explicar
+  // no se puede presumir, que es para lo que esta.
+  vale(/pie\.textContent[\s\S]{0,200}l\.pista\.toUpperCase\(\)/.test(paginaP),
+    "el logro ya conseguido tambien dice como se saca");
+  // Y la rejilla no enseña la ilustracion de lo que no tienes: en el resto del
+  // sitio una carta bloqueada se queda en el signo y ni se descarga.
+  vale(/if\(lo\)\{[\s\S]{0,200}createElement\("img"\)/.test(paginaP) &&
+    /mete\(cas, "span", "cerrada", "\?"\)/.test(paginaP),
+    "el perfil no enseña la ilustracion de las cartas que no tiene");
   // Una medalla, no una estrella: la estrella ya significa rareza en este sitio.
   vale(paginaP.includes("function medalla()") && !paginaP.includes("palomita("),
     "el logro se dibuja con una medalla");

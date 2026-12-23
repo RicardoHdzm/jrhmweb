@@ -63,19 +63,35 @@ const ARRANCA_EXP1 = Date.UTC(2026, 11, 24, 7, 0, 0);   // 24 dic, 00:00 en Culi
 // o de menos.
 const RANURA_FIESTA = 1 * 60 * 60 * 1000;
 const CORTE = 132;
-const CORTE_EN = ORIGEN + CORTE * RANURA;        // 23 dic, 02:00 en Culiacan
+// A las 00:00 del 23, no a las 02:00, que es lo que pidio Rick: el dia del
+// evento empieza a medianoche, no cuando toque la rejilla.
+//
+// Y por eso esta clavado a una fecha en vez de calculado. ORIGEN cae a las
+// 02:00, asi que las ranuras de cuatro horas caen en 02, 06, 10, 14, 18 y 22:
+// medianoche NO esta en esa rejilla y no hay numero de CORTE que la alcance.
+//
+// Lo unico que cambia es que la ranura 131 dura dos horas en vez de cuatro
+// (22:00 a 00:00). Ninguna ranura retrocede, que es lo que rompe a la gente:
+// se comprobo minuto a minuto desde el 1 de diciembre y la numeracion solo
+// sube. Adelantar un sobre es seguro; atrasarlo no.
+const CORTE_EN = Date.UTC(2026, 11, 23, 7, 0, 0);   // 23 dic, 00:00 en Culiacan
 
 // El ritmo de cada hora era solo para el dia de la fiesta. Pasada la fiesta
 // vuelve a ser de cada cuatro, que si no serian veinticuatro sobres al dia por
 // persona y el set de 48 se acabaria en una semana.
 //
-// Igual que el CORTE, este se escribe como numero de ranura. La 154 es la
-// primera de despues de la fiesta (CORTE_EN + 22 horas = 24 dic, 00:00), asi
-// que de la 0 a la 153 nadie cambia de numero: solo se añade tramo por delante.
-// Eso es lo unico que no se puede romper. Bajar el ritmo de un tramo YA
-// EMPEZADO si moveria ranuras hacia atras y le rompería el pasado a la gente;
-// hacerlo a partir de un instante futuro, como aqui, es seguro.
-const CORTE2 = 154;
+// Igual que el CORTE, este se escribe como numero de ranura. La 156 es la
+// primera de despues de la fiesta (CORTE_EN + 24 horas = 24 dic, 00:00): el dia
+// entero de hora en hora, de medianoche a medianoche. Eran 22 cuando la hora
+// arrancaba a las 02:00; al adelantarla a las 00:00 son 24, y por eso este
+// numero sube con el otro. Si se dejara en 154, la Expansion abriria a las
+// 22:00 del 23.
+//
+// Subirlo solo añade ranuras por delante: nadie cambia de numero hacia atras.
+// Bajar el ritmo de un tramo YA EMPEZADO si moveria ranuras hacia atras y le
+// romperia el pasado a la gente; hacerlo a partir de un instante futuro, como
+// aqui, es seguro.
+const CORTE2 = 156;
 const CORTE2_EN = CORTE_EN + (CORTE2 - CORTE) * RANURA_FIESTA;  // 24 dic, 00:00
 
 function ranuraDe(t) {
