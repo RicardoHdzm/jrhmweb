@@ -1056,8 +1056,60 @@ console.log("\n--- el perfil ---");
   // de este cuerpo, asi que sus STRICKES siguen doradas pase lo que pase.
   vale(!/:root\{[^}]*--acento/.test(paginaP), "que no se escapa al resto del sitio");
   vale(/\.perf-carta\{border:2px solid var\(--acento\)/.test(paginaP), "y pinta la carta");
-  vale(paginaP.includes('.perf-tono{') && /mete\(tonos, "span", "perf-tonos-t", "TU COLOR"\)/.test(paginaP),
+  vale(paginaP.includes('.perf-tono{') && /mete\(dorso, "p", "perf-d-rot", "TU COLOR"\)/.test(paginaP),
     "hay muestras para elegirlo");
+
+  // --- la carta se da la vuelta para editar ---
+  // Los colores estaban sueltos bajo la carta, a la vista todo el rato para
+  // algo que se toca una vez. Rick dijo que estorbaban el 23 dic: ahora la
+  // carta se voltea, que es el gesto que esta pagina ya usa para el
+  // formulario de asistencia.
+  vale(/\.perf-flip\{[^}]*transform-style:preserve-3d/.test(paginaP) &&
+    /\.perf-flip\.girada\{transform:rotateY\(180deg\)\}/.test(paginaP),
+    "la carta del perfil se da la vuelta para editarla");
+  // Apiladas en la misma celda, no absolutas: el alto lo pone la cara mas alta
+  // y no hay que medir nada, que este perfil cambia de alto con las medallas.
+  vale(/\.perf-flip > \*\{grid-area:1\/1;backface-visibility:hidden/.test(paginaP),
+    "las dos caras se apilan, asi que el alto sale solo");
+  vale(/var bn = mete\(acc, "button", "perf-edita", "EDITAR PERFIL"\)/.test(paginaP) &&
+    !/"CAMBIAR NOMBRE"/.test(paginaP),
+    "el boton es EDITAR PERFIL, no CAMBIAR NOMBRE");
+  // inert y no solo backface: el campo de atras cogeria el foco con el
+  // tabulador y escribirias a ciegas en una carta que no se ve.
+  vale(/carta\.inert = si;\s*\n\s*dorso\.inert = !si;/.test(paginaP),
+    "y la cara que esta de espaldas no se toca ni se tabula");
+  // El dorso se arma al pintar el perfil, asi que el campo NO puede quedarse
+  // el foco: en el telefono saltaria el teclado nada mas abrir el perfil.
+  vale(/function nombreForm\(donde, p, enfoca\)/.test(paginaP) &&
+    /if\(enfoca\) campo\.focus\(\)/.test(paginaP) &&
+    /nombreForm\(dorso, p, false\)/.test(paginaP),
+    "y el campo no se queda el foco al pintar, solo al pedir editar");
+  // Solo en el tuyo: en el de otra persona no hay nada que editar.
+  vale(/if\(p\.yo\)\{\s*\n\s*var dorso = mete\(flip, "div", "perf-carta perf-dorso"\)/.test(paginaP),
+    "el dorso solo existe en tu propio perfil");
+
+  // Las TRES cosas que se editan, en el mismo sitio. El avatar se elegia con
+  // un boton encima de la ilustracion y el nombre con otro debajo de la
+  // carta: lo de editar estaba repartido por tres sitios.
+  vale(/mete\(dorso, "p", "perf-d-rot", "TU NOMBRE"\)/.test(paginaP) &&
+    /mete\(dorso, "p", "perf-d-rot", "TU COLOR"\)/.test(paginaP) &&
+    /mete\(dorso, "p", "perf-d-rot", "TU CARTA"\)/.test(paginaP) &&
+    /rejillaAvatar\(dorso, p\)/.test(paginaP),
+    "detras estan las tres: nombre, color y la carta del avatar");
+  // Y el boton que habia encima de la ilustracion ya no existe, ni su CSS:
+  // una regla que no puede casar con nada solo engaña al que la lea luego.
+  // Ni la regla de CSS ni la clase al armarlo. El comentario que cuenta donde
+  // vivia si puede nombrarlo: para eso esta.
+  vale(!/\.perf-cambiar[{,:]/.test(paginaP) && !/"perf-cambiar"/.test(paginaP),
+    "y no queda rastro del boton de encima de la ilustracion");
+  // Sin avatar el hueco decia "ELIGE UNA DE TUS CARTAS" al lado de un boton
+  // que lo hacia. Sin el boton, tiene que decir por donde se va.
+  vale(/"ELIGELA EN EDITAR PERFIL"/.test(paginaP),
+    "y quien no tiene avatar lee por donde se elige");
+  // Las dos caras comparten altura, asi que una rejilla sin tope creceria con
+  // cada carta nueva y estiraria tambien el frente.
+  vale(/\.perf-dorso \.perf-elige\{[^}]*max-height:\d+px;overflow-y:auto/.test(paginaP),
+    "la rejilla del avatar tiene tope, para no estirar el frente");
   // La lista la manda el servidor: escrita en la pagina, quitar un color de
   // alla dejaria aqui un boton que siempre falla.
   vale(/p\.colores && p\.colores\.length/.test(paginaP) && !/#f0bf3f',\s*'#45f3ff/.test(paginaP),
@@ -2993,6 +3045,19 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "el camino de lienzo a imagen compartida esta fuera de las dos");
   const estrellas = (pagina.match(/function estrella\(c, x, y, s\)\{/g) || []).length;
   vale(estrellas === 1, "y la estrella del lienzo se dibuja en un solo sitio (" + estrellas + ")");
+  // CERRAR LA HOJA DE COMPARTIR NO ES UN FALLO. navigator.share rechaza la
+  // promesa tanto si algo sale mal como si la persona la cierra a proposito, y
+  // las dos cosas caian en el mismo catch: cerrabas la hoja y se te abria
+  // detras la capa con la imagen, asi que el mismo paso salia dos veces. La que
+  // avisa de que fue aposta es AbortError.
+  vale(/if\(e && e\.name === "AbortError"\) return;/.test(pagina),
+    "cerrar la hoja de compartir no abre ademas la capa de respaldo");
+  // Pero la capa sigue ahi para cuando de verdad fallo, y para el ordenador,
+  // que no tiene hoja ninguna.
+  vale(/\.catch\(function\(e\)\{[\s\S]{0,140}abrir\(blob, archivo\);/.test(pagina) &&
+    /\} else abrir\(blob, archivo\);/.test(pagina),
+    "y si falla de verdad, o no hay hoja, la capa sigue saliendo");
+
   const shares = (pagina.match(/navigator\.share\(/g) || []).length;
   vale(shares === 1, "igual que la hoja de compartir del telefono (" + shares + ")");
   vale(pagina.includes('comparteLienzo(dibuja(), "carta-de-rick.png"'),

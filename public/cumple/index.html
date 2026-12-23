@@ -870,7 +870,35 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    que antes. .col-in separa a sus hijos con rejilla, y esa caja es ahora UN
    solo hijo, asi que la separacion de dentro hay que devolverla aqui. */
 #perf-col{display:grid;gap:14px}
-.perf-carta{border:2px solid var(--acento);background:#0a0a0a;margin:0 0 6px}
+/* LA CARTA SE DA LA VUELTA, como la de la portada con el formulario de
+   asistencia. Las dos caras se apilan en la MISMA celda de la rejilla en vez
+   de ir absolutas: asi el alto lo pone la cara mas alta y no hay que medir
+   nada, que este perfil cambia de alto segun las medallas y las series que
+   haya abiertas. */
+.perf-flip{display:grid;transform-style:preserve-3d;margin:0 0 6px;
+  transition:transform .6s cubic-bezier(.4,0,.2,1)}
+.perf-flip > *{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.perf-flip.girada{transform:rotateY(180deg)}
+/* A quien prefiere no ver animaciones se le cambia la cara sin voltearla. */
+@media (prefers-reduced-motion:reduce){ .perf-flip{transition:none} }
+.perf-carta{border:2px solid var(--acento);background:#0a0a0a;margin:0}
+/* El dorso es mas corto que el frente —que lleva ilustracion, cifras y
+   medallas— y el alto lo manda el mas alto de los dos. Centrado, el hueco que
+   sobra queda repartido y parece el dorso de una carta; arrimado arriba
+   parecia que faltaba algo por cargar. */
+.perf-dorso{transform:rotateY(180deg);padding:16px;display:flex;
+  flex-direction:column;justify-content:center;gap:0;overflow-y:auto}
+.perf-d-tit{font-family:var(--pix);font-size:8px;color:var(--acento);
+  letter-spacing:.12em;line-height:2;margin:0 0 14px}
+.perf-d-rot{font-family:var(--pix);font-size:5px;color:var(--dim2);
+  letter-spacing:.1em;line-height:2;margin:0 0 7px}
+/* Lo que va debajo de un campo respira un poco mas. */
+.perf-dorso .perf-campo{margin:0 0 12px}
+.perf-dorso .perf-tonos{margin:0 0 14px}
+/* Con tope y desplazable: las dos caras comparten altura, asi que sin tope el
+   dorso creceria con cada carta nueva y estiraria tambien el frente, que se
+   quedaria con un hueco debajo de las medallas. */
+.perf-dorso .perf-elige{margin-top:0;max-height:118px;overflow-y:auto;padding-right:2px}
 /* Alto en vez de proporcion fija. Con aspect-ratio y un tope de alto el ancho
    se encogia tambien para mantener la proporcion, y en escritorio la carta
    quedaba a media anchura con un hueco negro al lado. Asi ocupa todo el ancho
@@ -900,10 +928,9 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   letter-spacing:.03em;word-break:break-word;text-shadow:0 2px 6px #000,0 0 12px #000}
 .perf-desde{font-family:var(--pix);font-size:5px;color:var(--acento);margin:7px 0 0;
   letter-spacing:.14em;text-shadow:0 1px 4px #000}
-.perf-cambiar{position:absolute;top:9px;right:9px;z-index:3;background:rgba(0,0,0,.72);
-  border:1px solid var(--acento);color:var(--acento);font-family:var(--pix);font-size:5px;
-  letter-spacing:.09em;padding:6px 8px;cursor:pointer}
-.perf-cambiar:hover,.perf-cambiar:focus-visible{outline:none;background:var(--acento);color:#000}
+/* Aqui vivia la regla del boton CAMBIAR que iba encima de la ilustracion. Se fue
+   al dorso con el nombre y los colores, asi que la regla se va con el: un
+   selector que ya no puede casar con nada solo engaña al que lo lea luego. */
 
 .perf-linea{display:flex;align-items:center;gap:9px;padding:11px 12px;
   border-bottom:1px solid var(--line)}
@@ -3130,7 +3157,7 @@ var pedirGato = null;
   var cerrar = document.getElementById("perf-cerrar");
   var cuerpo = document.getElementById("perf-cuerpo");
   var cuenta = document.getElementById("perf-num");
-  var eligiendo = false;
+  // (el avatar ya no se abre y se cierra: vive en el dorso, siempre armado)
 
   function mete(padre, etiqueta, clase, texto){
     var e = document.createElement(etiqueta);
@@ -3170,24 +3197,28 @@ var pedirGato = null;
       // selector de avatar, que vive fuera de ella.
       cuerpo.style.setProperty("--acento", p.color || "var(--oro)");
 
-      var carta = mete(cuerpo, "div", "perf-carta");
+      // DOS CARAS. El frente es la carta de siempre; el dorso, lo que se puede
+      // cambiar. Se apilan en la misma celda de una rejilla en vez de ir
+      // absolutas: asi el alto lo pone la cara mas alta y no hay que medir
+      // nada, que el perfil cambia de alto segun las medallas y las series.
+      var flip = mete(cuerpo, "div", "perf-flip");
+      var carta = mete(flip, "div", "perf-carta");
       var art = mete(carta, "div", "perf-art" + (p.avatar ? "" : " sin"));
       if(p.avatar){
         var im = document.createElement("img");
         im.src = p.avatar.img; im.alt = p.avatar.alt; im.loading = "lazy";
         art.appendChild(im);
       }else{
-        mete(art, "span", "perf-vacia", p.yo ? "ELIGE UNA DE TUS CARTAS" : "SIN CARTA");
+        // Sin carta elegida y sin boton encima: el camino es EDITAR PERFIL,
+        // asi que el hueco lo dice en vez de quedarse mudo.
+        mete(art, "span", "perf-vacia", p.yo ? "ELIGELA EN EDITAR PERFIL" : "SIN CARTA");
       }
       var sobre = mete(art, "div", "perf-sobre");
       mete(sobre, "p", "perf-nom", p.nombre);
       if(p.desde) mete(sobre, "p", "perf-desde", "DESDE EL " + dia(p.desde).toUpperCase());
-      if(p.yo){
-        var bc = mete(art, "button", "perf-cambiar", "CAMBIAR");
-        bc.type = "button";
-        bc.setAttribute("aria-label", "Cambiar tu avatar");
-        bc.addEventListener("click", function(){ blip("sel"); eligeAvatar(p); });
-      }
+      // El boton CAMBIAR vivia aqui, encima de la ilustracion. Se fue al dorso
+      // con el nombre y los colores: lo de editar estaba repartido por tres
+      // sitios y Rick pidio que estuviera en uno.
 
       // La cifra que manda. Antes eran cuatro casillas iguales y ninguna pesaba
       // mas que otra; lo que la gente mira aqui es cuanto le falta.
@@ -3242,19 +3273,56 @@ var pedirGato = null;
         pie = mete(carta, "p", "perf-pie", "TOCA UNA MEDALLA PARA VER QUE ES");
       }
 
-      /* --- cambiar el nombre --- */
+      /* --- editar: el dorso de la carta --- */
+      // Antes el nombre y los colores vivian sueltos debajo de la carta y
+      // estorbaban: ocho cuadros de color a la vista todo el rato para algo que
+      // se toca una vez. Ahora la carta se da la vuelta, que es el gesto que
+      // esta pagina ya usa para el formulario de asistencia.
       if(p.yo){
+        var dorso = mete(flip, "div", "perf-carta perf-dorso");
+        mete(dorso, "p", "perf-d-tit", "EDITAR PERFIL");
+
         var acc = mete(cuerpo, "div", "perf-acc");
-        var bn = mete(acc, "button", "perf-edita", "CAMBIAR NOMBRE");
+        var bn = mete(acc, "button", "perf-edita", "EDITAR PERFIL");
         bn.type = "button";
-        bn.addEventListener("click", function(){ blip("sel"); nombreForm(acc, p); });
+        bn.setAttribute("aria-expanded", "false");
+        function voltea(si){
+          flip.classList.toggle("girada", si);
+          bn.textContent = si ? "VOLVER" : "EDITAR PERFIL";
+          bn.setAttribute("aria-expanded", si ? "true" : "false");
+          // inert: la cara que esta de espaldas no se toca, no se tabula y no
+          // la lee un lector de pantalla. backface-visibility la esconde de la
+          // vista, pero el campo de atras seguiria cogiendo el foco con el
+          // tabulador y escribirias a ciegas en una carta que no se ve.
+          carta.inert = si;
+          dorso.inert = !si;
+        }
+        voltea(false);
+        bn.addEventListener("click", function(){
+          blip("sel");
+          var abre = !flip.classList.contains("girada");
+          voltea(abre);
+          // El foco al campo solo al abrir, y despues de girar: en el telefono
+          // el teclado tapa media pantalla y verlo salir antes que la carta se
+          // de la vuelta se siente como que algo fallo.
+          if(abre) setTimeout(function(){
+            var c = dorso.querySelector(".perf-campo input");
+            if(c) c.focus();
+          }, 420);
+        });
+
+        // El nombre: un campo normal, sin tener que pedirlo con otro boton.
+        // Aqui dentro ya estas editando, asi que esconderlo detras de un paso
+        // mas no guardaba nada.
+        mete(dorso, "p", "perf-d-rot", "TU NOMBRE");
+        nombreForm(dorso, p, false);
 
         // La lista la manda el servidor con tu propio perfil: si estuviera
         // escrita aqui, quitar un color de alla dejaria aqui un boton que
         // siempre falla.
         if(p.colores && p.colores.length){
-          var tonos = mete(acc, "div", "perf-tonos");
-          mete(tonos, "span", "perf-tonos-t", "TU COLOR");
+          mete(dorso, "p", "perf-d-rot", "TU COLOR");
+          var tonos = mete(dorso, "div", "perf-tonos");
           p.colores.forEach(function(c, i){
             var b = document.createElement("button");
             b.type = "button";
@@ -3281,9 +3349,16 @@ var pedirGato = null;
               }catch(e){ blip("error"); }
             });
             tonos.appendChild(b);
-          });
+            });
+          }
+
+          // Y la carta que te representa. Va la ultima porque es lo mas alto de
+          // los tres, y con tope de alto: las dos caras comparten altura, asi que
+          // un dorso que creciera con cada carta nueva estiraria tambien el
+          // frente y le dejaria un hueco debajo de las medallas.
+          mete(dorso, "p", "perf-d-rot", "TU CARTA");
+          rejillaAvatar(dorso, p);
         }
-      }
 
       /* --- cuanto lleva de cada serie. Solo cuando hay mas de una: con una sola
          repetiria la cifra grande de arriba. --- */
@@ -3407,7 +3482,10 @@ var pedirGato = null;
     }
 
   /* --- cambiar el nombre --- */
-  function nombreForm(donde, p){
+  // enfoca: solo cuando la persona ha pedido editar. Al pintar NO, que el
+  // dorso se arma con el perfil y en el telefono saltaria el teclado sin
+  // que nadie haya tocado nada.
+  function nombreForm(donde, p, enfoca){
     if(donde.querySelector(".perf-campo")) return;
     var caja = mete(donde, "div", "perf-campo");
     var campo = document.createElement("input");
@@ -3418,7 +3496,7 @@ var pedirGato = null;
     ok.type = "button";
     ok.style.margin = "0";
     var aviso = mete(donde, "p", "perf-aviso", "");
-    campo.focus();
+    if(enfoca) campo.focus();
 
     ok.addEventListener("click", async function(){
       var v = campo.value.trim();
@@ -3450,15 +3528,10 @@ var pedirGato = null;
   }
 
   /* --- elegir avatar, solo entre las que tienes --- */
-  async function eligeAvatar(p){
-    if(eligiendo) return;
-    eligiendo = true;
-    var viejo = document.getElementById("perf-elige");
-    if(viejo){ viejo.remove(); eligiendo = false; return; }
-
-    var caja = document.createElement("div");
-    caja.id = "perf-elige";
-    mete(caja, "p", "perf-tit", "TU AVATAR");
+  // Las cartas entre las que eliges tu avatar. Antes se abria y se cerraba
+  // sola debajo de la carta, con un boton encima de la ilustracion; ahora se
+  // arma dentro del dorso y ya esta, sin abrir ni cerrar nada.
+  function rejillaAvatar(caja, p){
     var suyas = (p.tiene || []);
     if(!suyas.length){
       mete(caja, "p", "perf-aviso", "TODAVIA NO TIENES NINGUNA CARTA.");
@@ -3492,9 +3565,6 @@ var pedirGato = null;
         })(suyas[i]);
       }
     }
-    // Antes de la primera seccion con titulo, que es donde se espera verlo.
-        cuerpo.insertBefore(caja, cuerpo.querySelector(".perf-tit"));
-    eligiendo = false;
   }
 
   /* --- abrir --- */
@@ -3902,9 +3972,20 @@ var comparteLienzo = null;
       var f = null;
       try { f = new File([blob], archivo, { type: "image/png" }); } catch(e){}
       // En el telefono se abre la hoja de compartir; si no, la capa.
+      //
+      // CERRAR LA HOJA NO ES UN FALLO. navigator.share rechaza la promesa tanto
+      // si algo sale mal como si la persona cierra la hoja a proposito, y las
+      // dos cosas caian en el mismo catch: cerrabas la hoja y se te abria la
+      // capa con la imagen detras, asi que el mismo paso salia dos veces. La
+      // que avisa de que fue aposta es AbortError; con esa no hay nada que
+      // hacer, ya decidio. La capa queda para cuando de verdad fallo, y para
+      // el ordenador, que no tiene hoja ninguna.
       if(f && navigator.canShare && navigator.canShare({ files: [f] })){
         navigator.share({ files: [f], text: mensaje })
-          .catch(function(){ abrir(blob, archivo); });
+          .catch(function(e){
+            if(e && e.name === "AbortError") return;
+            abrir(blob, archivo);
+          });
       } else abrir(blob, archivo);
     }, "image/png");
   };
