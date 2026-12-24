@@ -2318,10 +2318,25 @@ function cierraSobre(){
 // pero las series las manda el servidor), se vuelve a la primera.
 var serieElegida = "base";
 
-function pintaSeries(){
+// 'sinElegir' es que ahora mismo no hay nada que elegir, por cualquiera de las
+// dos razones: el sobre que toca no es de ninguna serie —los de regalo y los de
+// batalla reparten de todas juntas— o no hay sobre que abrir.
+function pintaSeries(sinElegir){
   var caja = document.getElementById("series");
   if(!caja) return;
   var lista = SESION.series || [];
+  // Aunque haya dos series. En un sobre suelto los botones prometerian algo que
+  // el sobre no cumple ("no debe haber ningun boton, pero te puede salir
+  // cualquiera de esas cartas"), y sin sobre que abrir no eligen nada: solo
+  // ensenan un sobre que todavia no hay.
+  //
+  // Se esconden pero NO se olvida lo que tenia elegido: cuando vuelva a haber
+  // sobre de ranura, el selector sale tal y como lo dejo.
+  if(sinElegir){
+    caja.hidden = true;
+    caja.innerHTML = "";
+    return;
+  }
   // Con una sola serie no hay nada que elegir: ni se enseña. Asi hasta que abra
   // la Expansion la pantalla es exactamente la de siempre.
   if(lista.length < 2){
@@ -4329,16 +4344,11 @@ function cuando(ms){
 // Cuenta atras al siguiente sobre. Se redibuja cada segundo mientras falte.
 var relojSobre = null;
 function pintaSobre(){
-  // El selector va aqui dentro y no suelto: asi cada sitio que ya repintaba el
-  // sobre repinta tambien que series hay, sin tener que acordarse.
-  pintaSeries();
   var sobre = document.getElementById("sobre");
   var pide = document.getElementById("pide");
   var cuantos = document.getElementById("cuantos");
   var prox = document.getElementById("proximo");
   if(!sobre || !pide) return;
-  if(relojSobre){ clearInterval(relojSobre); relojSobre = null; }
-  prox.textContent = "";
   // Rosa mientras le queden sobres de regalo por abrir. El servidor manda:
   // aqui solo se mira si queda alguno.
   var esRegalo = (SESION.regalo || 0) > 0;
@@ -4346,6 +4356,16 @@ function pintaSobre(){
   // orden es el mismo que usa el servidor para gastarlos, asi que el color
   // siempre es el del sobre que se va a abrir ahora.
   var esDuelo = !esRegalo && (SESION.duelosobre || 0) > 0;
+  // El selector va aqui dentro y no suelto: asi cada sitio que ya repintaba el
+  // sobre repinta tambien que series hay, sin tener que acordarse.
+  //
+  // Y va DESPUES de saber que sobre toca, porque hay dos casos en los que no
+  // sale: los de regalo y los de batalla, que reparten de las dos series
+  // juntas, y cuando no hay ningun sobre listo. Rick: "cuando no hay sobre para
+  // abrir no deben salir los botones de seleccionar el tipo de sobre".
+  pintaSeries(esRegalo || esDuelo || (SESION.listos || 0) < 1);
+  if(relojSobre){ clearInterval(relojSobre); relojSobre = null; }
+  prox.textContent = "";
   sobre.classList.toggle("es-regalo", esRegalo);
   sobre.classList.toggle("es-duelo", esDuelo);
   // Y si no es ninguno de los dos, el color de la serie elegida. El de
@@ -4356,8 +4376,15 @@ function pintaSobre(){
   else sobre.style.removeProperty("--hot");
   // Y que la cara del sobre diga de cual es. Estaba escrito a mano y se
   // quedaba en "Serie 31" aunque estuvieras abriendo otra cosa.
+  //
+  // En uno suelto no pone una serie, porque no es de ninguna: pone que van
+  // todas. Dejar ahi la que tuviera elegida seria decirle que va a salir de la
+  // Expansion cuando puede salir de cualquiera.
   var nom = document.getElementById("serie-n");
-  if(nom && suya) nom.textContent = suya.nombre;
+  if(nom){
+    if((esRegalo || esDuelo) && (SESION.series || []).length > 1) nom.textContent = "Todas las series";
+    else if(suya) nom.textContent = suya.nombre;
+  }
   // Y cuantas cartas hay en total, que estaba escrito a mano: el servidor
   // cuenta solo las series abiertas, asi que el 24 pasa de 31 a 48 solo.
   var rn = document.getElementById("reglas-num");

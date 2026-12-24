@@ -269,9 +269,13 @@ function estadoSobres(alta, abiertos, ahora, regalo = 0) {
 const PESOS = CARTAS.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)));
 const PESO_TOTAL = PESOS.reduce((a, b) => a + b, 0);
 
-// Las series. Cada sobre pertenece a una y solo reparte cartas de la suya, asi
-// que quien ya tiene la Serie 31 completa puede gastar todos sus sobres en la
-// Expansion sin que le vuelvan a salir las de siempre.
+// Las series. Un sobre DE LA RANURA pertenece a una y solo reparte cartas de la
+// suya, asi que quien ya tiene la Serie 31 completa puede gastar todos sus
+// sobres en la Expansion sin que le vuelvan a salir las de siempre.
+//
+// Los de regalo y los de batalla no: esos no son de ninguna serie y reparten de
+// todas las abiertas juntas (ver montonAbierto, mas abajo). No se elige, porque
+// no hay nada que elegir.
 //
 // El peso se vuelve a sumar por serie y no se reaprovecha el total de arriba:
 // cada sobre sortea dentro de su propio monton. En la Expansion suman 103, asi
@@ -327,16 +331,55 @@ function cuantasHay(ahora) {
 // Por defecto la de siempre: una peticion vieja, o sin cuerpo, se comporta como
 // antes de que existieran las series.
 function sortea(serie = 'base') {
-  const s = POR_SERIE.get(serie);
-  if (!s) return null;
+  return sorteaDe(POR_SERIE.get(serie));
+}
+
+// El sorteo de verdad, separado para que lo puedan usar los dos montones: el de
+// una serie y el de todas juntas. Es el mismo de siempre, solo que recibe de
+// donde sacar en vez de buscarlo.
+function sorteaDe(m) {
+  if (!m || !m.cartas.length) return null;
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
-  let t = (buf[0] / 4294967296) * s.total;
-  for (let i = 0; i < s.cartas.length; i++) {
-    t -= s.pesos[i];
-    if (t < 0) return s.cartas[i];
+  let t = (buf[0] / 4294967296) * m.total;
+  for (let i = 0; i < m.cartas.length; i++) {
+    t -= m.pesos[i];
+    if (t < 0) return m.cartas[i];
   }
-  return s.cartas[s.cartas.length - 1];
+  return m.cartas[m.cartas.length - 1];
+}
+
+// El monton de los sobres que no son de ninguna serie: TODAS las abiertas
+// juntas. De aqui reparten los de regalo y los de batalla.
+//
+// Rick: "en los sobres de regalo y de batalla no debe existir el boton para
+// seleccionar entre serie 31 o expansion... que esten las 48 cartas en esos
+// sobres". Esos sobres llegan solos —te los manda el admin, o los gana una
+// batalla— y no se piden de ningun escaparate, asi que no hay sobre del que
+// decir de que serie es: el monton es todo lo que existe ese dia.
+//
+// Y sale igual de caro que un sobre normal, que es lo que importa: pegando los
+// dos montones, una de cinco estrellas sale el 2.76% de las veces, entre el
+// 2.67% de la Serie 31 y el 2.92% de la Expansion. Lo que si cambia es UNA
+// CONCRETA, que se diluye entre cuarenta y ocho en vez de entre treinta y una:
+// estos sobres dan variedad, no atajos.
+//
+// Se guarda armado porque esto corre en cada sobre que se abre, y la clave es
+// que series habia abiertas: el dia que abra una nueva, el monton se rehace
+// solo en vez de quedarse con el viejo.
+const MONTONES = new Map();
+function montonAbierto(ahora) {
+  const vivas = SERIES.filter((s) => ahora >= s.abre).map((s) => s.id);
+  const clave = vivas.join('+');
+  let m = MONTONES.get(clave);
+  if (!m) {
+    const dentro = new Set(vivas);
+    const cartas = CARTAS.filter((c) => dentro.has(c.serie));
+    const pesos = cartas.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)));
+    m = { cartas, pesos, total: pesos.reduce((a, b) => a + b, 0) };
+    MONTONES.set(clave, m);
+  }
+  return m;
 }
 
 // Cada carta que sale de un sobre tira ademas por gold, y esa tirada depende
@@ -1022,13 +1065,31 @@ async function abreSobre(request, env) {
   if (estado.listos < 1) return mal('Todavia no toca. Espera al siguiente sobre.', 425);
 
   const ranura = usuario.alta + abiertos.n;
-  const carta = sortea(serie);
+
+  // DE QUE MONTON SALE. Un sobre de regalo o de batalla no es de ninguna serie:
+  // reparte de todas las abiertas juntas. Uno de la ranura si es de una, la que
+  // eligio en la pantalla.
+  //
+  // Esto solo MIRA lo que le queda, no gasta nada; gastarlo sigue estando mas
+  // abajo, despues del INSERT, que es el que decide de verdad si el sobre se
+  // abrio. Y el orden —primero los de regalo, luego los de batalla— es el mismo
+  // de abajo y el mismo que pinta la pagina, asi que el sobre que se ve en la
+  // pantalla es el que de verdad se abre.
+  const eraRegalo = regaloPendiente(usuario) > 0;
+  const eraDuelo = !eraRegalo && dueloPendiente(usuario) > 0;
+  const suelto = eraRegalo || eraDuelo;
+  const carta = suelto ? sorteaDe(montonAbierto(ahora)) : sortea(serie);
+
+  // Y que serie se apunta en la fila. En los de la ranura, la del sobre. En los
+  // sueltos no hay serie de sobre, asi que se apunta la de la carta que salio,
+  // que es lo unico cierto.
+  const serieFila = suelto ? carta.serie : serie;
 
   // El INSERT con la clave unica (usuario, ranura) es el que manda. Si llegan
   // dos peticiones a la vez, la segunda choca aqui y no reparte carta.
   try {
     await db.prepare('INSERT INTO sobres (usuario, ranura, carta, abierto, serie) VALUES (?, ?, ?, ?, ?)')
-      .bind(usuario.id, ranura, carta.num, ahora, serie)
+      .bind(usuario.id, ranura, carta.num, ahora, serieFila)
       .run();
   } catch {
     return mal('Ese sobre ya estaba abierto.', 409);
@@ -1041,7 +1102,6 @@ async function abreSobre(request, env) {
   //
   // El AND lo vuelve a comprobar en la base y no aqui: dos sobres a la vez
   // no pueden gastar el mismo regalo dos veces.
-  const eraRegalo = regaloPendiente(usuario) > 0;
   if (eraRegalo) {
     await db.prepare(
       'UPDATE usuarios SET regalo_abierto = regalo_abierto + 1 ' +
@@ -1056,7 +1116,6 @@ async function abreSobre(request, env) {
   // asi el que ya estaba no cambia de comportamiento. El AND vuelve a
   // comprobarlo en la base, igual que arriba, para que dos sobres a la vez no
   // gasten el mismo premio dos veces.
-  const eraDuelo = !eraRegalo && dueloPendiente(usuario) > 0;
   if (eraDuelo) {
     await db.prepare(
       'UPDATE duelo_premios SET abiertos = abiertos + 1 ' +

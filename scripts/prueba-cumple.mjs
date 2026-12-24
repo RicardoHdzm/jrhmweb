@@ -238,13 +238,26 @@ vale(reloj.empiezaRanura(155) === R23 + 23 * UNA_H,
 //
 // Las de abajo son LA prueba de que el tramo de la fiesta acaba donde debe: la
 // 156 tiene que caer a las 00:00 del 24, que es cuando abre la Expansión.
-let e = await enRanura(156);
-vale(e.proxima === R23 + 24 * UNA_H,
+// Con la fórmula y no preguntándole al worker, por lo mismo que las de arriba:
+// la 156 cayó a las 00:00 del 24 y desde ese momento el worker contesta
+// proxima = null, porque ese sobre ya está listo. Preguntando, estas tres se
+// caían solas en cuanto el reloj las alcanzaba, y el 24 alcanzó a dos.
+vale(reloj.empiezaRanura(156) === R23 + 24 * UNA_H,
   "la 156 empieza a las 00:00 del 24, justo cuando abre la Expansión");
-vale((await enRanura(157)).proxima === R23 + 24 * UNA_H + CUATRO_HORAS,
+vale(reloj.empiezaRanura(157) === R23 + 24 * UNA_H + CUATRO_HORAS,
   "y la 157 cuatro horas después, no una: el ritmo de la fiesta se queda en la fiesta");
-vale((await enRanura(162)).proxima === R23 + 24 * UNA_H + 6 * CUATRO_HORAS,
+vale(reloj.empiezaRanura(162) === R23 + 24 * UNA_H + 6 * CUATRO_HORAS,
   "la 162 cae a las 00:00 del 25, o sea seis sobres al día como antes de la fiesta");
+
+// Y que el worker conteste esa misma hora cuando se le pregunta de verdad, que
+// es lo único que la fórmula sola no demuestra. La ranura NO se escribe a mano:
+// se saca del reloj y se pide la de dentro de dos, que siempre está por venir
+// y por tanto siempre tiene hora. Escrita a mano, esta prueba vuelve a tener
+// fecha de caducidad.
+const porVenir = reloj.ranuraDe(Date.now()) + 2;
+let e = await enRanura(porVenir);
+vale(e.proxima === reloj.empiezaRanura(porVenir),
+  "y el worker da la misma hora que la fórmula para una ranura por venir");
 
 // Y esta es la que habría cazado el fallo al adelantar la hora a medianoche: si
 // se mueve el arranque del tramo rápido y no se mueve su final, el ritmo vuelve
@@ -2972,6 +2985,55 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(/queEs\.textContent = esRegalo \? "Sobre de regalo"/.test(pagina) &&
     pagina.includes('"Incluye 1 Carta"'),
     "el sobre de regalo lo dice ademas de verse distinto");
+}
+
+// --- los sobres sueltos reparten de todas las series ---
+// Rick: "en los sobres de regalo y de batalla no debe existir el boton para
+// seleccionar entre serie 31 o expansion... que esten las 48 cartas en esos
+// sobres". Un sobre que llega solo no se pide de ningun escaparate, asi que no
+// es de ninguna serie: reparte del monton entero.
+{
+  vale(fuente.includes("const suelto = eraRegalo || eraDuelo;"),
+    "el servidor sabe cuando el sobre que toca no es de ninguna serie");
+  vale(fuente.includes("const carta = suelto ? sorteaDe(montonAbierto(ahora)) : sortea(serie);"),
+    "y entonces sortea del monton de todas las abiertas, no de la elegida");
+  vale(fuente.includes("function montonAbierto(ahora)") &&
+    fuente.includes("const vivas = SERIES.filter((s) => ahora >= s.abre).map((s) => s.id);"),
+    "ese monton son SOLO las series ya abiertas, no el catalogo entero");
+  vale(fuente.includes("const serieFila = suelto ? carta.serie : serie;") &&
+    fuente.includes(".bind(usuario.id, ranura, carta.num, ahora, serieFila)"),
+    "y la fila apunta la serie de la carta, que es lo unico cierto en un suelto");
+
+  // El orden no se puede tocar: decidir de que monton sale solo MIRA lo que le
+  // queda, pero gastarlo tiene que seguir despues del INSERT, que es lo que de
+  // verdad decide si el sobre se abrio. Juntarlos gastaria un regalo en una
+  // peticion repetida que luego choca y no reparte carta.
+  const decide = fuente.indexOf("const suelto = eraRegalo || eraDuelo;");
+  const mete = fuente.indexOf("INSERT INTO sobres (usuario, ranura, carta, abierto, serie)");
+  const gasta = fuente.indexOf("UPDATE usuarios SET regalo_abierto = regalo_abierto + 1");
+  vale(decide > -1 && mete > decide && gasta > mete,
+    "se decide antes de repartir, pero no se gasta hasta despues del INSERT");
+
+  // Y la pantalla: sin botones en esos sobres. Y tampoco cuando no hay sobre
+  // que abrir —Rick: "cuando no hay sobre para abrir no deben salir los botones
+  // de seleccionar el tipo de sobre"—, que ahi no eligen nada: solo ensenan uno
+  // que todavia no existe.
+  vale(pagina.includes("pintaSeries(esRegalo || esDuelo || (SESION.listos || 0) < 1);") &&
+    !/pintaSeries\(\)/.test(pagina),
+    "la pagina le dice a pintaSeries si hay algo que elegir, siempre");
+  vale(/function pintaSeries\(sinElegir\)\{[\s\S]{0,1200}?if\(sinElegir\)\{[\s\S]{0,120}?caja\.hidden = true;/.test(pagina),
+    "y esconde los botones antes de mirar cuantas series hay");
+  vale(pagina.includes('nom.textContent = "Todas las series"'),
+    "la cara del sobre no miente: dice que van todas, no una");
+
+  // El monton pegado no puede ser un atajo a las de cinco estrellas: si alguien
+  // mueve una rareza y lo vuelve mas barato que un sobre normal, salta aqui.
+  const pesoTodo = cat.reduce((a, c) => a + pesoDe(c), 0);
+  const cincoTodo = cat.filter((c) => c.rareza === 5).reduce((a, c) => a + pesoDe(c), 0) / pesoTodo;
+  vale(Math.abs(cincoTodo - saleEn("base", 5)) * 100 < 0.6 &&
+    Math.abs(cincoTodo - saleEn("exp1", 5)) * 100 < 0.6,
+    "una de cinco cuesta casi igual en un suelto que en cualquier sobre (" +
+    (cincoTodo * 100).toFixed(2) + "%)");
 }
 
 // --- las ventanas solo se cierran con su boton ---
