@@ -2036,11 +2036,36 @@ var CARTA = null;        // la que salio del sobre; la usa el boton de compartir
    el navegador seria un boton de "dame la de cinco estrellas" en la consola. */
 var ARTES = [];
 var PORNUM = {};
+var SERIEN = {};   // de que serie va cada bloque: base 0, exp1 1...
 
 function guardaCatalogo(lista){
   ARTES = lista;
   PORNUM = {};
-  for(var i = 0; i < lista.length; i++) PORNUM[lista[i].num] = lista[i];
+  SERIEN = {};
+  for(var i = 0; i < lista.length; i++){
+    PORNUM[lista[i].num] = lista[i];
+    // En que orden van las series. Sale de COMO VIENEN las cartas, que el
+    // catalogo las manda en bloques y cada serie empieza donde acaba la
+    // anterior: asi no hay una segunda lista que mantener de acuerdo con la
+    // primera. Una serie que no haya abierto no esta aqui, igual que no estan
+    // sus cartas.
+    if(!(lista[i].serie in SERIEN)) SERIEN[lista[i].serie] = Object.keys(SERIEN).length;
+  }
+}
+
+// Como se ordenan las rejillas de la coleccion: por SERIE primero, y dentro de
+// cada una de la mas comun a la mas rara y por numero.
+//
+// La serie manda ANTES que la rareza, y eso no es un detalle. Ordenando solo
+// por rareza, la Expansion se reparte entre las de Serie 31: la 032, que es de
+// una estrella, cae entre la 001 y la 031, y la numeracion deja de poderse
+// seguir. Con la serie delante, la coleccion se lee como esta numerada —
+// primero las treinta y una, luego las diecisiete— y dentro de cada bloque las
+// estrellas siguen haciendo de separador, que es lo que hacia que no hiciera
+// falta poner titulos.
+function porSerieYRareza(x, y){
+  return (SERIEN[x.serie] || 0) - (SERIEN[y.serie] || 0) ||
+    x.rareza - y.rareza || (x.num < y.num ? -1 : x.num > y.num ? 1 : 0);
 }
 
 // Tantas estrellas como diga la rareza. El ancho del viewBox se calcula para
@@ -2760,12 +2785,11 @@ var pedirGato = null;
       return;
     }
     nota.textContent = "Solo se cambian por otra STRICKE.";
-    // Mismo orden que la otra rejilla: de la mas comun a la mas rara.
+    // Mismo orden que la otra rejilla: por serie, y dentro de cada una de la
+    // mas comun a la mas rara.
     nums.map(function(n){ return PORNUM[n]; })
       .filter(Boolean)
-      .sort(function(x, y){
-        return x.rareza - y.rareza || (x.num < y.num ? -1 : x.num > y.num ? 1 : 0);
-      })
+      .sort(porSerieYRareza)
       .forEach(function(a){
         // Con las estrellas subidas, que es el sitio donde se enseñan.
         caja.appendChild(miniatura(a, mis[a.num], true));
@@ -2849,13 +2873,10 @@ var pedirGato = null;
     // Cada vez que se abre la coleccion se empieza por las cartas.
     abrePestana("pane-cartas");
     rejilla.innerHTML = "";
-    // De la mas comun a la mas rara, y por numero dentro de cada grupo, asi
-    // que la vista acaba en las cinco estrellas. Las estrellas de cada
-    // miniatura hacen de separador, asi que los grupos se ven solos sin
-    // poner titulos entre medias.
-    var enOrden = ARTES.slice().sort(function(x, y){
-      return x.rareza - y.rareza || (x.num < y.num ? -1 : x.num > y.num ? 1 : 0);
-    });
+    // Por serie y, dentro de cada una, de la mas comun a la mas rara y por
+    // numero. Las estrellas de cada miniatura hacen de separador, asi que los
+    // grupos se ven solos sin poner titulos entre medias.
+    var enOrden = ARTES.slice().sort(porSerieYRareza);
     enOrden.forEach(function(a){
       // CARTAS es el catalogo de las normales y nada mas. SESION.coleccion ya
       // llega del servidor contando solo las de gold = 0, asi que una carta que

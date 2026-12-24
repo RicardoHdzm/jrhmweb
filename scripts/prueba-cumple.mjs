@@ -2682,6 +2682,29 @@ vale(pagina.includes('id="col-tab-gold"') && pagina.includes('data-pane="pane-go
   vale(pagina.includes('abrePestana("pane-cartas");'),
     "y al abrir la coleccion se empieza por las cartas");
 }
+{
+  /* --- el orden de las rejillas: la serie manda antes que la rareza ---
+     Rick: "las cartas de la Expansion en el Perfil se mezclan con la de Serie
+     31, deberian ir despues (por la numeracion)". Ordenando solo por rareza la
+     032 —que es de una estrella— cae entre la 001 y la 031, y la numeracion
+     deja de poderse seguir. Con la serie delante la coleccion se lee como esta
+     numerada, y dentro de cada bloque las estrellas siguen separando los
+     grupos. */
+  const firma = "function porSerieYRareza(x, y){";
+  vale(pagina.includes(firma),
+    "las rejillas de la coleccion ordenan con porSerieYRareza");
+  const desde = pagina.slice(pagina.indexOf(firma));
+  const laSerie = desde.indexOf("SERIEN[x.serie]");
+  const laRareza = desde.indexOf("x.rareza");
+  vale(laSerie > -1 && laRareza > -1 && laSerie < laRareza,
+    "y la serie pesa ANTES que la rareza, que es lo que saca la Expansion del medio");
+  vale(/if\(!\(lista\[i\]\.serie in SERIEN\)\) SERIEN\[lista\[i\]\.serie\] = Object\.keys\(SERIEN\)\.length;/.test(pagina),
+    "el orden de las series sale de como vienen las cartas, sin una segunda lista");
+  vale((pagina.match(/\.sort\(porSerieYRareza\)/g) || []).length === 2,
+    "y lo usan las dos rejillas: las cartas y las STRICKES");
+  vale((pagina.match(/x\.rareza - y\.rareza/g) || []).length === 1,
+    "la rareza se compara en un solo sitio, asi que nadie vuelve a ordenar por su cuenta");
+}
 // El top 5 se quito entero: ruta, pestaña, pintor y estilos. Se comprueba
 // que no quede un cabo suelto, que es lo facil de olvidar al borrar algo que
 // tocaba cinco sitios.
