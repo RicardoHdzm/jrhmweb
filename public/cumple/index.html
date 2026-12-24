@@ -406,19 +406,32 @@ p{margin:0}
    sello del elemento.
    El -webkit- no sobra: sin el no se ve NADA en el iPhone, que es con lo que
    entra medio mundo, y un logo que no esta no avisa de que falta.
-   Y VAN EN PROPIEDADES SUELTAS, no en la forma corta. Se escribio primero
-   como -webkit-mask:url(...) center/contain no-repeat y en el iPhone salio
-   el logo gigante y cortado: Safari acepta esa propiedad pero se come el
-   tamaño que va tras la barra, asi que recortaba a los 1308px del GIF y se
-   veia un trozo del centro. Chrome lo hacia bien, que es lo que engaña.
+
+   AQUI NO SE PIDE NADA QUE PUEDA SALIR A MEDIAS. Esto se subio dos veces
+   roto y en las dos se veia bien en Chrome:
+   - primero con la forma corta, -webkit-mask:url(...) center/contain,
+     que Safari acepta comiendose el tamaño que va tras la barra;
+   - luego con aspect-ratio para el alto y mask-size:contain para el
+     recorte, y en el iPhone el logo seguia saliendo al doble de alto y
+     cortado por los lados, enseñando solo la mitad del centro.
+   Asi que ahora no se usa ninguna de las dos:
+   - el alto sale de padding-bottom, que es un porcentaje del ANCHO del
+     padre, el mismo contra el que se mide ese 82%. 82 x 249/1308 = 15.61,
+     o sea la proporcion exacta del GIF sin pedirsela a nadie. Es el truco
+     de siempre, de antes de que existiera aspect-ratio, y no falla.
+   - el recorte va al 100% 100% del bloque, no a contain. Como el bloque YA
+     tiene la proporcion del logo, estirarlo a su medida es lo mismo que
+     encajarlo dentro, pero sin que nadie tenga que calcular el encaje. Si
+     algun dia el alto saliera mal, el logo se veria estirado; nunca
+     gigante ni cortado, que es lo que se veia.
    El 82% es a ojo: el hueco es ancho y bajo, y el logo es un rotulo de 5 a 1,
    asi que mas estrecho se pierde en el centro y mas ancho toca los bordes. */
-.casa-logo{display:block;width:82%;aspect-ratio:1308/249;max-height:100%;
+.casa-logo{display:block;width:82%;height:0;padding-bottom:15.61%;
   background:var(--hot);
   -webkit-mask-image:url(/logo.gif);mask-image:url(/logo.gif);
   -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
   -webkit-mask-position:center;mask-position:center;
-  -webkit-mask-size:contain;mask-size:contain}
+  -webkit-mask-size:100% 100%;mask-size:100% 100%}
 
 .pie{display:grid;gap:calc(1.3 * var(--u))}
 .xp{display:flex;gap:1px;height:calc(2.2 * var(--u));padding:1px;border:1px solid var(--line);background:#000}

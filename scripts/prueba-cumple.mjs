@@ -1620,23 +1620,40 @@ vale(!pagina.includes('class="datos"') && !/\.dato \.v\{/.test(pagina),
 // Lo de -webkit- no sobra: sin esas lineas el logo NO SE VE en el iPhone, y
 // un hueco vacio no avisa de nada.
 //
-// Y van en propiedades SUELTAS. Se subio una vez con la forma corta,
-// -webkit-mask:url(...) center/contain no-repeat, y en el iPhone salio el
-// logo gigante y cortado: Safari acepta la propiedad pero se come el tamaño
-// que va tras la barra, asi que recortaba a los 1308px del GIF. Chrome lo
-// hacia bien, que es lo que engaña, y por eso esto se comprueba aqui y no
-// mirando una pantalla.
+// Y van en propiedades SUELTAS, y sin pedir nada que pueda salir a medias.
+// Esto se subio DOS veces roto, y las dos veces se veia bien en Chrome:
+// primero con la forma corta -webkit-mask:url(...) center/contain, que
+// Safari acepta comiendose el tamaño tras la barra; y luego con
+// aspect-ratio + mask-size:contain, con el logo al doble de alto y cortado.
+// Por eso el alto sale de padding-bottom y el recorte va al 100% 100%: son
+// las dos formas que no dependen de que el navegador calcule nada.
+// Se comprueba aqui y no mirando una pantalla porque la pantalla que hay
+// a mano es Chrome, y Chrome dio por buenas las dos versiones rotas.
 {
   const i = pagina.indexOf(".casa-logo{");
   const cuerpo = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
   vale(cuerpo.includes('-webkit-mask-image:url(/logo.gif)') &&
        /[^-]mask-image:url\(\/logo\.gif\)/.test(cuerpo),
     "el logo se recorta con mascara, con la linea de -webkit- y sin ella");
-  vale(cuerpo.includes('-webkit-mask-size:contain') &&
-       /[^-]mask-size:contain/.test(cuerpo),
-    "y el tamaño va en su propiedad, que es la que Safari si respeta");
+  vale(cuerpo.includes('-webkit-mask-size:100% 100%') &&
+       /[^-]mask-size:100% 100%/.test(cuerpo),
+    "y se estira al bloque entero, que no hay que calcular ningun encaje");
   vale(!/mask:url\(/.test(cuerpo),
     "y no en la forma corta, que en el iPhone sale el logo gigante y cortado");
+  vale(!/aspect-ratio/.test(cuerpo) && !/mask-size:contain/.test(cuerpo),
+    "y ni aspect-ratio ni contain, que son las dos que fallaron en el iPhone");
+  // El alto es un porcentaje del ANCHO del padre, el mismo contra el que se
+  // mide el ancho del logo, asi que la proporcion del GIF sale de dividir uno
+  // entre otro. Si alguien toca el ancho y se olvida del alto, el logo sale
+  // estirado y esto lo canta: la cuenta es 1308 de ancho por 249 de alto.
+  {
+    const an = cuerpo.match(/width:([\d.]+)%/);
+    const al = cuerpo.match(/padding-bottom:([\d.]+)%/);
+    const debe = an ? Number(an[1]) * 249 / 1308 : null;
+    vale(!!an && !!al && Math.abs(Number(al[1]) - debe) < 0.02,
+      "y el alto es el que le toca al ancho: " + (an ? an[1] : "?") + "% de ancho pide " +
+        (debe === null ? "?" : debe.toFixed(2)) + "% de alto, y hay " + (al ? al[1] : "ninguno"));
+  }
   vale(/\.casa\{[^}]*overflow:hidden/.test(pagina),
     "y la caja recorta lo que se salga, pase lo que pase con la mascara");
   vale(/background:var\(--hot\)/.test(cuerpo),
