@@ -505,7 +505,7 @@ async function quienEs(request, env) {
   if (!jeton) return null;
   const fila = await env.CUMPLE_DB.prepare(
     `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.regalo_abierto,
-            u.asiste, u.acomp, u.platillo, u.platillo2, s.expira,
+            s.expira,
             COALESCE(p.ganados, 0)  AS duelo_ganados,
             COALESCE(p.abiertos, 0) AS duelo_abiertos
        FROM sesiones s
@@ -521,44 +521,8 @@ async function quienEs(request, env) {
 
 // ------------------------------------------------------------ el correo
 
-// El correo de "elige de comer". Es otro texto y no un parrafo mas pegado al
-// de siempre: quien lo recibe ya entro, ya confirmo y ya tiene sus cartas, asi
-// que contarle otra vez como caen los sobres entierra lo unico que se le pide.
-// El menu se arma desde PLATILLOS para que diga lo mismo que el formulario.
-function correoMenu(nombre, liga) {
-  const opciones = Object.values(PLATILLOS);
-  return {
-    subject: 'Falta que elijas de comer para el cumple de Rick',
-    text:
-      `Hola ${nombre}:\n\n` +
-      `Ya confirmaste que vienes, gracias. Falta una cosa: decir que vas a ` +
-      `comer, que en el salon necesitan el pedido con antelacion.\n\n` +
-      `Entra aqui y elige en el mismo formulario donde confirmaste:\n\n${liga}\n\n` +
-      `Las opciones son:\n` +
-      opciones.map((o) => `  - ${o}\n`).join('') +
-      `\nSi vienes acompañado, hay que elegir tambien por esa persona.\n\n` +
-      `Es la misma liga de siempre y te sirve las veces que quieras.\n`,
-    html: `
-      <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:480px">
-        <p>Hola ${escapaHtml(nombre)}:</p>
-        <p>Ya confirmaste que vienes, gracias. Falta una cosa: <b>decir que vas a
-           comer</b>, que en el salon necesitan el pedido con antelacion.</p>
-        <p><a href="${escapaHtml(liga)}"
-              style="display:inline-block;background:#111;color:#fff;padding:14px 22px;
-                     border-radius:4px;text-decoration:none;font-weight:600">
-           Elegir de comer</a></p>
-        <p style="font-size:14px">Las opciones son:</p>
-        <ul style="font-size:14px">${opciones.map((o) => `<li>${escapaHtml(o)}</li>`).join('')}</ul>
-        <p style="font-size:14px">Si vienes acompañado, hay que elegir tambien por
-           esa persona.</p>
-        <p style="color:#666;font-size:14px">Es la misma liga de siempre y te sirve
-           las veces que quieras.</p>
-      </div>
-    `,
-  };
-}
 
-async function mandaLiga(env, correo, nombre, liga, motivo) {
+async function mandaLiga(env, correo, nombre, liga) {
   // El kit cambia lo que se encuentra el invitado nada mas entrar, asi que el
   // correo solo lo menciona mientras este repartiendo. Si algun dia se quita,
   // el correo deja de prometerlo solo.
@@ -573,7 +537,7 @@ async function mandaLiga(env, correo, nombre, liga, motivo) {
     body: JSON.stringify({
       from: env.FROM_EMAIL,
       to: [correo],
-      ...(motivo === 'menu' ? correoMenu(nombre, liga) : correoSobre(nombre, liga, kitAhora)),
+      ...correoSobre(nombre, liga, kitAhora),
     }),
   });
   if (!res.ok) {
@@ -906,17 +870,6 @@ async function yo(request, env) {
     dentro: true,
     ultima: ultima ? ultima.num : null,
     ultimaGold: ultima ? ultima.gold === 1 : false,
-    // null mientras no haya respondido; si respondio, lo que dijo.
-    rsvp: usuario.asiste === null || usuario.asiste === undefined
-      ? null
-      : {
-          asiste: usuario.asiste === 1,
-          acomp: usuario.acomp || 0,
-          // null aqui significa que confirmo antes de que hubiera menu. La
-          // pagina lo usa para volver a abrirle el formulario y pedirselo.
-          plato: usuario.platillo || null,
-          plato2: usuario.platillo2 || null,
-        },
     yo: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo },
     coleccion,
     golds,
@@ -1160,71 +1113,6 @@ async function abreSobre(request, env) {
   });
 }
 
-// ---------------------------------------------------------- la asistencia
-
-async function confirma(request, env) {
-  const usuario = await quienEs(request, env);
-  if (!usuario) return mal('Entra primero.', 401);
-
-  let cuerpo;
-  try {
-    cuerpo = await request.json();
-  } catch {
-    return mal('Peticion invalida.');
-  }
-
-  const db = env.CUMPLE_DB;
-  const ahora = Date.now();
-
-  // Desconfirmar: vuelve a dejarlo sin responder.
-  if (cuerpo.quitar === true) {
-    // Se va tambien el pedido: si vuelve a confirmar puede querer otra cosa,
-    // y dejarlo puesto haria que el panel contara un plato de alguien que
-    // ahora mismo no viene.
-    await db.prepare(
-      'UPDATE usuarios SET asiste = NULL, acomp = 0, platillo = NULL, platillo2 = NULL, rsvp_en = ? WHERE id = ?'
-    )
-      .bind(ahora, usuario.id)
-      .run();
-    return json({ rsvp: null });
-  }
-
-  const asiste = cuerpo.asiste === true ? 1 : 0;
-  // Los acompañantes solo cuentan si viene, y con un tope: el campo es libre y
-  // alguien va a escribir 999 por probar.
-  const acomp = asiste ? Math.max(0, Math.min(10, parseInt(cuerpo.acomp, 10) || 0)) : 0;
-  // El platillo solo se pide a quien viene, y el segundo solo a quien trae
-  // acompañante. Se valida contra el menu y no se acepta vacio: "Sin Platillo"
-  // es una opcion de verdad, asi que no elegir nada no es lo mismo que no
-  // querer nada, y para el pedido esa diferencia importa.
-  const plato = asiste ? String((cuerpo.plato != null ? cuerpo.plato : '')) : '';
-  if (asiste && !Object.prototype.hasOwnProperty.call(PLATILLOS, plato)) {
-    return mal('Elige un platillo.');
-  }
-  const plato2 = asiste && acomp > 0 ? String((cuerpo.plato2 != null ? cuerpo.plato2 : '')) : '';
-  if (asiste && acomp > 0 && !Object.prototype.hasOwnProperty.call(PLATILLOS, plato2)) {
-    return mal('Elige tambien el platillo de tu acompañante.');
-  }
-
-  const nombre = limpiaNombre(cuerpo.nombre) || usuario.nombre;
-  if (nombre.length < 2) return mal('Pon tu nombre, aunque sea el apodo.');
-  if (await nombreTomado(db, nombre, usuario.id)) {
-    return mal('Ya hay alguien con ese nombre. Ponle algo que te distinga.', 409);
-  }
-
-  // El nombre de la cuenta es el que se ve en los trueques y en el panel:
-  // uno solo por persona, para que no haya dos versiones del mismo invitado.
-  await db.prepare(
-    'UPDATE usuarios SET asiste = ?, acomp = ?, platillo = ?, platillo2 = ?, rsvp_en = ?, nombre = ? WHERE id = ?'
-  )
-    .bind(asiste, acomp, plato || null, plato2 || null, ahora, nombre, usuario.id)
-    .run();
-
-  return json({
-    rsvp: { asiste: asiste === 1, acomp, plato: plato || null, plato2: plato2 || null },
-    nombre,
-  });
-}
 
 // ------------------------------------------------------------- los trueques
 
@@ -3115,86 +3003,6 @@ async function adminLiga(request, env) {
   return json({ mandado: true });
 }
 
-// Reenvio en lote a quien confirmo y todavia no ha dicho de comer. Es lo mas
-// delicado del panel: manda correos de verdad a gente de verdad y no se puede
-// deshacer. De ahi las tres cautelas. La lista la arma el servidor con su
-// propia consulta y no se acepta la que mande el navegador, porque una lista
-// de destinatarios que llega de fuera es una lista que alguien puede cambiar.
-// El tope se comprueba antes de mandar el primero. Y va por lotes, para no
-// chocar con los limites del Worker ni con los de Resend.
-async function adminLigasMenu(request, env) {
-  const jefe = await quienAdmin(request, env);
-  if (!jefe) return mal('No existe esa ruta.', 404);
-
-  const faltanVars = ['RESEND_API_KEY', 'FROM_EMAIL'].filter((v) => !env[v]);
-  if (faltanVars.length) {
-    console.error('Faltan variables en el Worker: ' + faltanVars.join(', '));
-    return mal('No pudimos mandar los correos.', 500);
-  }
-
-  const db = env.CUMPLE_DB;
-  const ahora = Date.now();
-  const d = new Date(ahora);
-  const medianocheUTC = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-
-  // La misma condicion que pinta la chapa roja en el panel: viene, y le falta
-  // su platillo o el de quien le acompaña.
-  const pendientes = await db.prepare(
-    `SELECT id, correo, nombre FROM usuarios
-       WHERE asiste = 1 AND (platillo IS NULL OR (acomp > 0 AND platillo2 IS NULL))
-       ORDER BY id`
-  ).all();
-  const todos = pendientes.results || [];
-  if (!todos.length) return json({ mandados: 0, fallaron: [], quedan: 0 });
-
-  const gasto = await db.prepare(
-    `SELECT SUM(CASE WHEN creado >= ? THEN 1 ELSE 0 END) AS hoy,
-            SUM(CASE WHEN creado >= ? THEN 1 ELSE 0 END) AS dia
-       FROM ligas`
-  ).bind(medianocheUTC, ahora - 24 * 60 * 60 * 1000).first();
-
-  const lote = todos.slice(0, LOTE_LIGAS);
-  // Se toma la peor de las dos cuentas. No damos por hecho a que hora reinicia
-  // el proveedor, asi que la ventana de 24 horas vale de cota aunque el dia
-  // UTC acabe de empezar.
-  const gastado = Math.max((gasto && gasto.hoy) || 0, (gasto && gasto.dia) || 0);
-  // Si el lote no cabe entero no se manda ninguno. A medias quedaria sin saber
-  // quien lo recibio, y el proveedor empezaria a rechazar justo cuando mas
-  // falta que funcione.
-  if (gastado + lote.length > TOPE_CORREOS) {
-    return mal(
-      'No caben. Van ' + gastado + ' correos de ' + TOPE_CORREOS +
-        ' y el lote son ' + lote.length + '. Espera a que pase el dia.',
-      409
-    );
-  }
-
-  const fallaron = [];
-  let mandados = 0;
-  for (let i = 0; i < lote.length; i++) {
-    const u = lote[i];
-    const jeton = jetonNuevo();
-    const huella = await huellaDe(jeton);
-    const t0 = Date.now();
-    await db.prepare(
-      'INSERT INTO ligas (huella, correo, nombre, creado, expira) VALUES (?, ?, ?, ?, ?)'
-    ).bind(huella, u.correo, u.nombre, t0, t0 + DURA_LIGA).run();
-
-    const liga = `${new URL(request.url).origin}/cumple/?e=${jeton}`;
-    if (await mandaLiga(env, u.correo, u.nombre, liga, 'menu')) {
-      mandados++;
-    } else {
-      // La liga que no salio no se queda apuntada: contaria contra el tope
-      // sin que nadie la haya recibido.
-      await db.prepare('DELETE FROM ligas WHERE huella = ?').bind(huella).run();
-      fallaron.push(u.nombre);
-    }
-    // Resend admite dos por segundo. Sin esta pausa el lote se rechaza solo.
-    if (i < lote.length - 1) await new Promise((res) => setTimeout(res, 550));
-  }
-
-  return json({ mandados, fallaron, quedan: todos.length - mandados });
-}
 
 async function adminSobres(request, env, ctx) {
   const jefe = await quienAdmin(request, env);
@@ -3255,20 +3063,15 @@ async function adminNombre(request, env) {
 // El nombre y la rareza salen del catalogo del worker y no de otra peticion:
 // el panel no carga cartas.json, y pedirselo aparte seria un viaje mas para
 // repetir datos que aqui ya estan.
-// El menu de la fiesta. La clave es lo que se guarda en la base; el texto es
-// lo que se lee, y esta escrito igual en el formulario de la invitacion. La
-// prueba compara los dos sitios, porque si se separan el panel acabaria
-// sumando pedidos con un nombre que el invitado nunca vio.
-// El tope diario de Resend. Esta aqui y no suelto en dos sitios porque el
-// panel lo enseña y el envio en lote lo hace cumplir, y tienen que ser el
-// mismo numero.
+// El menu de la fiesta del 23 de diciembre de 2026. Ya no se pide a nadie: el
+// formulario se fue con la fiesta. Esto se queda porque el panel traduce con
+// el las claves guardadas en la base, que son el registro de que comio cada
+// quien. Sin el, 'angus' se quedaria en 'angus'.
+// El tope diario de Resend. Ahora solo se ENSEÑA: el panel pone cuantos van
+// de los cien, para que Rick lo sepa antes de reenviar una liga. Quien lo
+// hacia cumplir era el envio en lote, que se fue con la fiesta; las ligas
+// sueltas nunca lo comprobaron, y como la liga ya no vence casi no se piden.
 const TOPE_CORREOS = 100;
-
-// De cuantos en cuantos va el reenvio en lote. No es por prudencia vaga: un
-// Worker del plan libre admite 50 peticiones salientes por cada entrada, y
-// Resend acepta dos por segundo. Veinte envios caben de sobra en lo primero
-// y, con la pausa, no se pasan de lo segundo.
-const LOTE_LIGAS = 20;
 
 const PLATILLOS = {
   angus: 'Hamburguesa Angus con Papas $150',
@@ -3496,7 +3299,6 @@ export async function atiende(request, env, ruta, ctx) {
   if (ruta === 'catalogo' && !post) return catalogo();
   if (ruta === 'sobre' && post) return abreSobre(request, env);
   if (ruta === 'forja' && post) return forja(request, env);
-  if (ruta === 'rsvp' && post) return confirma(request, env);
   if (ruta === 'gente' && get) return gente(request, env);
   if (ruta === 'perfil' && get) return perfil(request, env);
   if (ruta === 'nombre' && post) return cambiaNombre(request, env);
@@ -3525,7 +3327,6 @@ export async function atiende(request, env, ruta, ctx) {
   if (ruta === 'admin/nombre' && post) return adminNombre(request, env);
   if (ruta === 'admin/cartas' && post) return adminCartas(request, env);
   if (ruta === 'admin/quitarcarta' && post) return adminQuitaCarta(request, env);
-  if (ruta === 'admin/ligasmenu'   && post) return adminLigasMenu(request, env);
   if (ruta === 'admin/borrar' && post) return adminBorrar(request, env);
 
   return mal('No existe esa ruta.', 404);

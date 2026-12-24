@@ -438,51 +438,24 @@ console.log("\n--- salir ---");
 await uno("salir", {});
 vale((await uno("yo")).datos.dentro === false, "al salir se cierra la sesión");
 
-console.log("\n--- la asistencia ---");
+console.log("\n--- las rutas que se fueron con la fiesta ---");
 for (const t of TABLAS) sql(`DELETE FROM ${t}`);
 const lia = await entra("lia@ejemplo.test", "Lia", 0);
 const max = await entra("max@ejemplo.test", "Max", 0);
 const nel = await entra("nel@ejemplo.test", "Nel", 0);
 
-vale((await lia("yo")).datos.rsvp === null, "se empieza sin responder");
-
-// Quien viene tiene que decir de comer. No es un capricho del formulario: lo
-// exige el worker, que es lo unico que no se puede saltar.
-r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2 });
-vale(r.status === 400, "confirmar sin elegir platillo no cuela");
-r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "pizza" });
-vale(r.status === 400, "ni inventarse uno que no esta en el menu");
-r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "angus" });
-vale(r.status === 400, "ni olvidarse del de quien te acompaña");
-
-r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "angus", plato2: "costilla" });
-vale(r.status === 200 && r.datos.rsvp.asiste === true && r.datos.rsvp.acomp === 2, "Lia confirma con 2");
-vale(r.datos.rsvp.plato === "angus" && r.datos.rsvp.plato2 === "costilla", "y con lo que van a comer");
-r = await lia("yo");
-vale(r.datos.rsvp && r.datos.rsvp.asiste === true && r.datos.rsvp.acomp === 2,
-  "al volver, la confirmación sigue guardada");
-vale(r.datos.rsvp.plato === "angus" && r.datos.rsvp.plato2 === "costilla",
-  "y el pedido tambien");
-
-// No querer platillo es una respuesta, y se guarda como tal.
-r = await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 0, plato: "nada" });
-vale(r.status === 200 && r.datos.rsvp.plato === "nada" && r.datos.rsvp.plato2 === null,
-  "no querer platillo se guarda, y al quedarse sin +1 se va el segundo");
-// Y se la devuelve a como estaba, que los conteos de mas abajo cuentan con
-// sus dos acompañantes.
-await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "angus", plato2: "costilla" });
-
-r = await max("rsvp", { nombre: "Max", asiste: true, acomp: 999, plato: "nada", plato2: "nada" });
-vale(r.datos.rsvp.acomp === 10, "los acompañantes se topan en 10 (quedó " + r.datos.rsvp.acomp + ")");
-
-r = await nel("rsvp", { nombre: "Nel", asiste: false, acomp: 3 });
-vale(r.datos.rsvp.asiste === false && r.datos.rsvp.acomp === 0,
-  "quien no va no arrastra acompañantes");
-vale(r.datos.rsvp.plato === null && r.datos.rsvp.plato2 === null,
-  "ni platillo, que a quien no viene no se le pregunta");
 
 const sinSesion = cliente();
-vale((await sinSesion("rsvp", { asiste: true })).status === 401, "sin sesión no se confirma");
+
+// La fiesta fue el 23 de diciembre de 2026 y el formulario se fue con ella.
+// Lo que se vigila es que la ruta NO CONTESTE, no solo que nadie la enlace:
+// mientras contestara seguiria escribiendo en las cuatro columnas de la
+// asistencia por una fiesta que ya paso. Las columnas se quedan, que son el
+// registro de quien vino y que comio, y el panel las sigue leyendo.
+vale(!("rsvp" in (await lia("yo")).datos), "/yo ya no manda la respuesta de la asistencia");
+vale((await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "angus" })).status === 404,
+  "y la ruta que la guardaba ya no responde");
+vale((await sinSesion("rsvp", { asiste: true })).status === 404, "tampoco sin sesion");
 
 // La lista publica de quien viene ya no existe: lo que hacia se ve ahora en
 // el panel, filtrando. Se comprueba que la ruta este cerrada de verdad y no
@@ -731,13 +704,6 @@ vale((await lia("sobre", {})).status === 200, "Lia abre su sobre");
 
 
 
-r = await lia("rsvp", { quitar: true });
-vale(r.status === 200 && r.datos.rsvp === null, "Lia se desconfirma");
-vale((await lia("yo")).datos.rsvp === null, "y queda otra vez sin responder");
-
-r = await lia("rsvp", { nombre: "Lia la de Culiacan", asiste: true, acomp: 0, plato: "angus" });
-vale(r.datos.nombre === "Lia la de Culiacan", "al confirmar se puede cambiar el nombre");
-vale((await lia("yo")).datos.yo.nombre === "Lia la de Culiacan", "y es el nombre de la cuenta");
 
 console.log("\n--- el panel ---");
 // Es la superficie mas peligrosa del sitio: desde aqui se borran cuentas
@@ -1075,8 +1041,8 @@ console.log("\n--- el perfil ---");
   // --- la carta se da la vuelta para editar ---
   // Los colores estaban sueltos bajo la carta, a la vista todo el rato para
   // algo que se toca una vez. Rick dijo que estorbaban el 23 dic: ahora la
-  // carta se voltea, que es el gesto que esta pagina ya usa para el
-  // formulario de asistencia.
+  // carta se voltea: es el gesto que esta pagina reserva para lo que se
+  // configura una vez y no se vuelve a tocar.
   vale(/\.perf-flip\{[^}]*transform-style:preserve-3d/.test(paginaP) &&
     /\.perf-flip\.girada\{transform:rotateY\(180deg\)\}/.test(paginaP),
     "la carta del perfil se da la vuelta para editarla");
@@ -1416,12 +1382,14 @@ vale(muyLargos.length === 0,
 // La misma trampa de la fuente, pero en toda la pagina y no solo en las
 // cartas: Press Start 2P dibuja las MAYUSCULAS acentuadas como minusculas, asi
 // que RAZON con tilde salia RAZoN. Las minusculas acentuadas se pintan bien,
-// por eso "Mi cumpleaños 31" dentro de la carta no tiene ningun problema: lo
+// por eso una minuscula acentuada dentro de la carta nunca ha dado problema: lo
 // que se vigila es solo la mayuscula.
 //
-// La enE queda fuera a proposito. Rick la quiere asi: en MI CUMPLEAÑOS la ene
-// sale pequeña y hundida, y ese desajuste le da el aire retro que busca. Es
-// una decision de diseño, no un descuido, asi que la prueba no la toca. Las
+// La enE queda fuera a proposito. Rick la quiere asi: en mayuscula sale
+// pequeña y hundida, y ese desajuste le da el aire retro que busca (se veia
+// en MI CUMPLEAÑOS, que se fue con la fiesta; hoy no queda ninguna, pero la
+// decision sigue en pie). Es diseño y no un descuido, asi que la prueba no
+// la toca. Las
 // vocales acentuadas si se siguen vigilando, porque ahi el efecto solo parece
 // un error: nadie escribe RAZoN a proposito.
 //
@@ -1616,8 +1584,11 @@ vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
 // ella. A 460 de ancho cabian justos y por eso en escritorio no se veia; a
 // 320 la carta baja a 398 de alto y el pie se salia 24px.
 {
-  const dentroDeLaCarta = [".jefe{", ".jefe-fila{", ".franja{", ".datos{",
-                           ".dato .v{", ".pie{", ".pie .fila{"];
+  // .datos y .dato .v estaban aqui: eran la invitacion —razon, cuando y
+  // donde— y se fueron con la fiesta. La ilustracion no entra en la lista
+  // porque no lleva huecos propios, solo el borde.
+  const dentroDeLaCarta = [".jefe{", ".jefe-fila{", ".franja{",
+                           ".pie{", ".pie .fila{"];
   for (const sel of dentroDeLaCarta) {
     const i = pagina.indexOf(sel);
     const cuerpo = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
@@ -1627,10 +1598,15 @@ vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
       (fijos.length ? ", y no: " + fijos.join(" / ") : ""));
   }
 }
-// El cinturon, por si algun dia un dato cae en dos lineas: que ceda el texto,
-// que ya se lee arriba, y no el pie, que es lo unico que no se recupera.
-vale(/\.datos\{[^}]*min-height:0/.test(pagina),
-  "y .datos puede encoger antes que empujar al pie fuera");
+// La ilustracion es el unico hijo flexible de la cara, desde que la
+// invitacion se fue con la fiesta. Sin ninguno, el pie —lo unico que no se
+// recupera— se sube a pegarse a la franja y el sobrante cuelga debajo.
+vale(/\.ventana\{[^}]*flex:1 1 auto/.test(pagina),
+  "la ilustracion crece hasta llenar la cara, que si no el pie no se queda abajo");
+vale(/\.ventana\{[^}]*min-height:0/.test(pagina),
+  "y puede encoger, que ahi dentro hay una imagen");
+vale(!/flex:1 1 auto[^}]*\}\s*\.dato /.test(pagina) && !pagina.includes('class="datos"'),
+  "y la invitacion ya no esta en la carta");
 
 // --- la cuenta atras, encima de los botones ---
 // Estaba debajo, en una fila que el grid le inventaba al no tener area.
@@ -1742,35 +1718,9 @@ vale(pagina.includes("width:min(100%,715px)") &&
   const reglaN = j >= 0 ? pagina.slice(j, pagina.indexOf("}", j)) : "";
   vale(j > 0 && reglaN.includes("flex:0 0 auto"), "y la cuenta de cartas no se corta nunca");
 }
-// --- la barra de experiencia no se asoma al girar la carta ---
-// Una animacion de opacidad sube su elemento a una capa propia, y una capa
-// propia deja de respetar el backface-visibility de la cara que la contiene:
-// en el movil la barra seguia pintandose con la carta del reves.
-vale(pagina.includes(".volteada .xp i.punta{animation:none}"),
-  "la punta de la barra deja de latir mientras la carta esta girada");
-vale(pagina.includes(".sin-frente .frente{visibility:hidden}"),
-  "y la cara de delante deja de pintarse del todo");
-// La quinta animacion es el barrido de las cartas gold, y cae dentro de la
-// cara de delante: exactamente el caso del que avisa la cuenta de arriba. Por
-// eso lleva su apagado, igual que la punta de la barra.
-// No vale con que el apagado este escrito: tiene que poder ganarle a la
-// regla que lo enciende. La primera version decia ".volteada .gold-luz" y no
-// apagaba nada, porque la de encender lleva mas clases. La guarda daba verde
-// mirando el texto, que es justo lo que no hay que hacer.
 {
   const enciende = ".frente.es-gold .gold-luz i{animation:reflejo-gold";
-  const apaga = ".volteada .frente.es-gold .gold-luz i{animation:none}";
   vale(pagina.includes(enciende), "el barrido solo corre en la carta que es gold");
-  vale(pagina.includes(apaga),
-    "el barrido de la gold se apaga mientras la carta esta girada");
-  // Y que lo sea de verdad: se saca de la pagina el selector que apaga, no
-  // se compara una constante contra otra. Contar clases es tosco, pero coge
-  // el error que de verdad paso.
-  const clases = (s) => (s.match(/\./g) || []).length;
-  const m = pagina.match(/([^{}\n]*)\.gold-luz i\{animation:none\}/);
-  vale(m && clases(m[1] + ".gold-luz") > clases(enciende),
-    "y el apagado de la pagina es mas especifico que el encendido: " +
-    (m ? m[1].trim() + ".gold-luz i" : "no hay apagado"));
 }
 // El reflejo se cortaba al reiniciar el bucle. Se arreglo cambiando el
 // degradado de fondo que movia background-position por una banda que se
@@ -1834,21 +1784,9 @@ for (const [donde, texto] of [["la invitacion", pagina], ["el panel", panel]]) {
       : "y en " + donde + " nada lo vuelve a encender");
 }
 
-{
-  const i = pagina.indexOf("clearTimeout(aMedias);");
-  const dentro = i >= 0 ? pagina.slice(i, i + 230) : "";
-  vale(i > 0 && dentro.includes('cuerpo.classList.toggle("sin-frente", detras);'),
-    "el guion la esconde a mitad del giro");
-  vale(dentro.includes("}, 350);"),
-    "a los 350, que es la mitad de los .7s de la vuelta");
-  // El clearTimeout es lo que hace que dos toques seguidos no dejen la clase
-  // puesta del reves.
-  vale(i > 0 && pagina.indexOf("var aMedias = null;") > 0,
-    "y dos toques seguidos no la dejan colgada");
-}
-// Alambre: si alguien añade una animacion nueva, que se pare aqui y mire si
-// cae dentro de una cara de la carta. Son las cuatro de siempre: el brillo y
-// el guiño del sobre, la punta de la barra y el aviso del boton.
+// Alambre: si alguien añade una animacion nueva, que se pare aqui y la mire.
+// Son las cinco de siempre: el brillo y el guiño del sobre, la punta de la
+// barra, el aviso del boton y el barrido de las gold.
 {
   // Las apagadas no cuentan: "animation:none" es precisamente el arreglo.
   const declaradas = (pagina.match(/animation:[a-z]/g) || []).length;
@@ -1856,68 +1794,11 @@ for (const [donde, texto] of [["la invitacion", pagina], ["el panel", panel]]) {
   const cuantas = declaradas - apagadas;
   vale(cuantas === 5,
     "hay " + cuantas + " animaciones en la pagina; si cambia el numero, mira " +
-    "si la nueva cae dentro de una cara de la carta y necesita lo de arriba");
+    "si hace falta apagarla en algun sitio");
 }
 
-// --- el menu de la fiesta ---
-// Esta escrito en dos sitios: el worker, que valida y suma el pedido, y el
-// formulario, que es lo que lee el invitado. Si se separan, el panel acabaria
-// contando platos con un nombre que nadie vio nunca.
-{
-  const i = fuente.indexOf("const PLATILLOS = {");
-  const bloque = i >= 0 ? fuente.slice(i, fuente.indexOf("};", i)) : "";
-  const delWorker = [];
-  for (const linea of bloque.split("\n")) {
-    const m = linea.match(/^\s*([a-z0-9]+):\s*'(.+)',\s*$/);
-    if (m) delWorker.push([m[1], m[2]]);
-  }
-  vale(delWorker.length === 4,
-    "el menu del worker tiene cuatro opciones (tiene " + delWorker.length + ")");
-  for (const [clave, texto] of delWorker) {
-    const linea = '<option value="' + clave + '">' + texto + '</option>';
-    const n = pagina.split(linea).length - 1;
-    vale(n === 2, clave + " esta escrito igual en los dos desplegables del formulario");
-  }
-  // "Sin Platillo" tiene que ser una opcion de verdad: no es lo mismo que no
-  // haber elegido, y para el pedido esa diferencia cuenta.
-  // Y que no haya ninguna de mas. Esta guarda falta hacia poco y se colo una
-  // opcion copiada a mano que decia "Boneless BBQ/Buffalo $140" pero llevaba
-  // value="costilla": quien la eligiera quedaba apuntado comiendo otra cosa.
-  // Las guardas de arriba no la vieron porque solo miran que lo del worker
-  // este en el formulario, no que el formulario no tenga nada mas.
-  for (const id of ["f-plato", "f-plato2"]) {
-    const i = pagina.indexOf('<select id="' + id + '"');
-    const trozo = i >= 0 ? pagina.slice(i, pagina.indexOf("</select>", i)) : "";
-    const ops = [...trozo.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)]
-      .map((m) => [m[1], m[2]]);
-    vale(i > 0 && ops.length === delWorker.length + 1,
-      id + " tiene el menu entero y nada mas (" + ops.length + " opciones para " +
-      delWorker.length + " platillos y el 'Elige...')");
-    vale(ops[0][0] === "", "y empieza por el hueco sin elegir");
-    const sobran = ops.slice(1).filter(([k, texto]) => {
-      const suyo = delWorker.find(([c]) => c === k);
-      return !suyo || suyo[1] !== texto;
-    });
-    vale(sobran.length === 0,
-      sobran.length
-        ? "en " + id + " hay opciones que no son del menu del worker, o con otro texto: " +
-          sobran.map(([k, v]) => k + ' = "' + v + '"').join(", ")
-        : "y cada opcion de " + id + " es la del worker, con su texto");
-  }
-  vale(delWorker.some(([k]) => k === "nada"), "no querer platillo es una opcion y no un hueco");
-}
 
-// --- se guarda y se valida ---
-vale(fuente.includes("if (asiste && !Object.prototype.hasOwnProperty.call(PLATILLOS, plato))"),
-  "a quien viene se le exige elegir del menu");
-vale(fuente.includes("if (asiste && acomp > 0 && !Object.prototype.hasOwnProperty.call(PLATILLOS, plato2))"),
-  "y si trae a alguien, tambien lo de esa persona");
-vale(fuente.includes("'UPDATE usuarios SET asiste = ?, acomp = ?, platillo = ?, platillo2 = ?, rsvp_en = ?, nombre = ? WHERE id = ?'"),
-  "el pedido se guarda con la respuesta");
-vale(fuente.includes("platillo = NULL, platillo2 = NULL"),
-  "y desconfirmar se lo lleva, para que el panel no cuente platos de quien ya no viene");
-
-// --- las columnas existen ---
+// --- las columnas siguen ahi: son el registro de la fiesta ---
 {
   const esquema = readFileSync(join(RAIZ, "schema.sql"), "utf8");
   vale(esquema.includes("platillo  TEXT") && esquema.includes("platillo2 TEXT"),
@@ -1930,19 +1811,13 @@ vale(fuente.includes("platillo = NULL, platillo2 = NULL"),
   vale(texto.includes("ALTER TABLE usuarios ADD COLUMN platillo  TEXT") &&
        texto.includes("ALTER TABLE usuarios ADD COLUMN platillo2 TEXT"),
     "que añade las dos columnas");
-  // El orden importa: el worker nuevo escribe esas columnas en cada
-  // confirmacion, asi que si se despliega antes de aplicarla, fallan todas.
+  // El orden importaba: el worker escribia esas columnas en cada confirmacion,
+  // asi que desplegarlo antes de aplicarla las rompia todas. Ya no se escriben,
+  // pero la migracion se queda escrita: hay bases que todavia no la aplicaron.
   vale(texto.includes("antes de desplegar el worker nuevo"),
     "y dice que se aplica antes de desplegar, que es el orden que no se puede equivocar");
 }
 
-// --- quien confirmo antes de que hubiera menu ---
-vale(fuente.includes("plato: usuario.platillo || null"),
-  "la pagina recibe lo que pidio, o null si todavia no ha pedido");
-vale(pagina.includes("if(r.asiste && (!r.plato || (r.acomp > 0 && !r.plato2))){"),
-  "y a quien confirmo sin menu se le vuelve a abrir el formulario");
-vale(pagina.includes('decir("Ya hay menu. Elige de comer y vuelve a enviar.");'),
-  "diciendole por que, que si no parece que se perdio su respuesta");
 
 // --- y Rick puede leer el pedido ---
 vale(fuente.includes("menu: PLATILLOS,"), "el panel recibe el menu del worker");
@@ -1999,84 +1874,13 @@ vale(fuente.includes("await asientaTope(db, usuario, estado.perdidos);"),
 vale(pagina.includes('" SOBRES, EL TOPE"'),
   "y la pagina le dice que esta al tope, que si no parece que la cuenta atras se averio");
 
-// --- avisar en lote a quien no ha elegido ---
-// Es lo mas delicado del panel: manda correos de verdad a gente de verdad y
-// no hay forma de recogerlos. Lo que se vigila aqui son las tres cautelas.
-vale(fuente.includes("ruta === 'admin/ligasmenu'"), "el envio en lote esta en el ruteo");
 {
-  const i = fuente.indexOf("async function adminLigasMenu");
-  const cuerpo = i >= 0 ? fuente.slice(i, fuente.indexOf("\nasync function", i + 10)) : "";
-  vale(i > 0, "existe el envio en lote");
-
-  // 1. La lista la arma el servidor. Una lista de destinatarios que llega de
-  //    fuera es una lista que alguien puede cambiar.
-  vale(cuerpo.includes("WHERE asiste = 1 AND (platillo IS NULL OR (acomp > 0 AND platillo2 IS NULL))"),
-    "elige el solo a quien avisar, y no se fia de la lista del navegador");
-  vale(!cuerpo.includes("cuerpo.correos") && !cuerpo.includes("cuerpo.ids"),
-    "no acepta destinatarios de fuera");
-
-  // 2. El tope se comprueba antes de mandar el primero, y si el lote no cabe
-  //    entero no sale ninguno.
-  const dondeTope = cuerpo.indexOf("gastado + lote.length > TOPE_CORREOS");
-  const dondeManda = cuerpo.indexOf("mandaLiga(");
-  vale(dondeTope > 0 && dondeManda > 0 && dondeTope < dondeManda,
-    "mira el tope de correos antes de mandar nada");
-  vale(cuerpo.includes("Math.max((gasto && gasto.hoy) || 0, (gasto && gasto.dia) || 0)"),
-    "y se queda con la peor de las dos cuentas, como el panel");
-
-  // 3. Lo que no salio no se queda apuntado: contaria contra el tope sin que
-  //    nadie lo haya recibido.
-  vale(cuerpo.includes("await db.prepare('DELETE FROM ligas WHERE huella = ?').bind(huella).run();"),
-    "la liga que no se pudo mandar se borra");
-  vale(cuerpo.includes("fallaron.push(u.nombre)"), "y se dice de quien fue");
-
-  vale(cuerpo.includes("todos.slice(0, LOTE_LIGAS)"), "va por lotes");
-  vale(cuerpo.includes("setTimeout(res, 550)"), "con pausa entre uno y otro, que Resend admite dos por segundo");
-  vale(cuerpo.includes("'menu'"), "y manda el correo del menu, no el de los sobres");
-}
-{
-  // Veinte por tanda no es un numero bonito: es lo que cabe por debajo de los
-  // 50 envios que admite un Worker del plan libre por cada peticion.
-  const i = fuente.indexOf("const LOTE_LIGAS =");
-  const linea = i >= 0 ? fuente.slice(i, fuente.indexOf(";", i)) : "";
-  vale(linea.includes("20"), "el lote son 20");
   vale(fuente.includes("const TOPE_CORREOS = 100;"), "y el tope de Resend, 100");
   vale(fuente.includes("tope: TOPE_CORREOS"),
-    "el panel enseña el mismo numero que el envio hace cumplir");
+    "y el panel enseña ese mismo numero, que es lo unico que se hace con el");
 }
 
-// --- el correo del menu ---
-{
-  const i = fuente.indexOf("function correoMenu(");
-  const cuerpo = i >= 0 ? fuente.slice(i, fuente.indexOf("\nfunction correoSobre", i)) : "";
-  vale(i > 0, "hay un correo propio para pedir el platillo");
-  vale(cuerpo.includes("Object.values(PLATILLOS)"),
-    "que lista el menu desde el mismo sitio que el formulario");
-  vale(cuerpo.includes("Falta que elijas de comer"),
-    "y lo dice ya en el asunto, que es lo unico que mucha gente lee");
-  // El de siempre habla de sobres y de como caen: pegarle un parrafo mas
-  // habria enterrado lo unico que se pide aqui.
-  vale(!cuerpo.includes("cada cuatro horas"), "sin repetirle como caen los sobres");
-}
-vale(fuente.includes("motivo === 'menu' ? correoMenu(nombre, liga) : correoSobre(nombre, liga, kitAhora)"),
-  "y mandaLiga elige uno de los dos, sin mezclarlos");
 
-// --- el boton, en el panel ---
-vale(panel.includes('b.textContent = "¿SEGURO? SON " + lote'),
-  "avisar en lote pide dos toques, y dice cuantos correos son");
-vale(panel.includes("var recadoLote"),
-  "el resultado del envio sobrevive a la recarga, que es cuando se lee");
-{
-  const i = panel.indexOf("function pintaAviso(");
-  const cuerpo = i >= 0 ? panel.slice(i, panel.indexOf("\n  async function", i)) : "";
-  vale(cuerpo.includes("Math.min(cuentas, 20,"),
-    "el boton no ofrece mandar mas de los que caben");
-  vale(cuerpo.includes("if(lote <= 0){"),
-    "y si no cabe ninguno lo dice en vez de ofrecer un boton que va a fallar");
-  // Correos, no personas: el aviso le llega al invitado, no a su acompañante.
-  vale(cuerpo.includes("u.asiste === 1 && (!u.plato || (u.acomp && !u.plato2))"),
-    "cuenta cuentas y no personas, que es lo que se manda");
-}
 // --- recortar la lista del panel ---
 // Tres cosas que se combinan: lo escrito en el buscador, la respuesta y el
 // platillo. Combinarse es el punto; por separado ya se podia antes.
@@ -2137,11 +1941,13 @@ vale(panel.includes("fPlato = fPlato === clave ? null : clave;"),
 // dentro del perfil; el tope sigue haciendo falta para los que quedan.
 vale(/\.btn\{[^}]*padding:12px clamp\(/.test(pagina),
   "y el relleno cede en pantallas estrechas, para que ninguno parta en dos lineas");
-// El boton se llama ASISTENCIA en los dos sitios: el html y el texto que se
-// le pone al volver de la cara de atras.
-vale(!/CONFIRMAR ASISTENCIA/.test(pagina), "ya no dice CONFIRMAR ASISTENCIA en ningun sitio");
-vale(/>ASISTENCIA</.test(pagina) && /: "ASISTENCIA"/.test(pagina),
-  "dice ASISTENCIA tanto en el html como al volver de la cara de atras");
+// El boton de ASISTENCIA abria el dorso de la carta, que era el formulario.
+// Los dos se fueron con la fiesta. Se vigila que no vuelva uno sin el otro:
+// con el giro puesto y sin dorso, la carta se da la vuelta y enseña un fondo
+// vacio; con el dorso puesto y sin ruta, el formulario no guardaria nada.
+vale(!/ASISTENCIA/.test(pagina), "no queda ningun rastro de la asistencia en la pagina");
+vale((pagina.match(/class="cara/g) || []).length === 1,
+  "y la carta de la escena tiene una sola cara, asi que no hay nada que girar");
 
 // --- la portada ---
 // Las cinco estrellas arriba y las cinco abajo, con el dibujo de las cartas.
@@ -2154,25 +1960,6 @@ vale(/>ASISTENCIA</.test(pagina) && /: "ASISTENCIA"/.test(pagina),
 vale(/entra-est[\s\S]{0,400}entra-marca[\s\S]{0,400}entra-est/.test(pagina),
   "una encima del nombre y la otra debajo");
 
-// Cuando y donde, debajo del cumpleaños. La linea esta escrita a mano, asi que
-// lo que se vigila es que no se quede contradiciendo a DATOS.fiesta el dia que
-// Rick mueva la fecha: ahi es donde esto se rompe de verdad.
-{
-  const f = (pagina.match(/fiesta: "([^"]+)"/) || [])[1] || "";
-  const d = new Date(f);
-  const dia = String(d.getDate()).padStart(2, "0") + "/" +
-              String(d.getMonth() + 1).padStart(2, "0");
-  const h = d.getHours();
-  const hora = (h > 12 ? h - 12 : h) + ":" + String(d.getMinutes()).padStart(2, "0") +
-               (h >= 12 ? "PM" : "AM");
-  vale(pagina.includes(">" + dia + "<"),
-    "la fecha de la portada dice lo mismo que DATOS.fiesta (" + dia + ")");
-  vale(pagina.includes(">" + hora + "<"),
-    "y la hora tambien (" + hora + ")");
-  vale(pagina.includes(">Privado Country Club<"), "y dice donde es");
-}
-vale(/entra-tit[\s\S]{0,260}entra-cuando/.test(pagina),
-  "y todo eso va debajo del cumpleaños, no encima");
 // --- cuantas tienes de cada una ---
 // En la esquina de abajo a la derecha de cada carta de la coleccion.
 vale(/\.mini-x\{margin-left:auto/.test(pagina),
@@ -2226,7 +2013,11 @@ const soloTexto = (s) =>
    .replace(/<!--[\s\S]*?-->/g, " ")
    .replace(/<[^>]*>/g, " ");
 const texto = soloTexto(pagina);
-vale(texto.includes("CUMPLE"), "se pudo leer el texto de la pagina");
+// El centinela: si soloTexto() se rompiera y devolviera vacio, las dos
+// guardas de abajo darian verde sin haber mirado nada. Antes se apoyaba en
+// "MI CUMPLEAÑOS", que se fue con la fiesta; ahora, en el boton de la
+// portada, que es lo primero que ve cualquiera que entre.
+vale(texto.includes("PEDIR ACCESO"), "se pudo leer el texto de la pagina");
 const conMayusculaAcentuada = texto
   .split("\n")
   .map((linea, i) => [i + 1, linea.trim()])
@@ -2427,18 +2218,11 @@ const sacaFn = (n) => {
   const ini = fuente.lastIndexOf("async", i) === i - 6 ? i - 6 : i;
   return fuente.slice(ini, fuente.indexOf("\n}", i) + 2);
 };
-// El menu entra tal cual esta escrito en el worker, que es lo que hace que
-// esta prueba valga: si alguien lo cambia alli, el correo cambia aqui.
-const sacaPlatillos = () => {
-  const i = fuente.indexOf("const PLATILLOS = {");
-  return fuente.slice(i, fuente.indexOf("};", i) + 2);
-};
 const correoLiga = await new Promise((listo) => {
   const armado = new Function("fetch",
     `const KIT = ${reloj.KIT};\nconst KIT_DESDE = ${reloj.KIT_DESDE};\n` +
-    sacaPlatillos() + "\n" +
     sacaFn("escapaHtml") + "\n" + sacaFn("correoSobre") + "\n" +
-    sacaFn("correoMenu") + "\n" + sacaFn("mandaLiga") + "\nreturn { mandaLiga };"
+    sacaFn("mandaLiga") + "\nreturn { mandaLiga };"
   )(async (_u, o) => { listo(JSON.parse(o.body)); return { ok: true }; });
   armado.mandaLiga({ RESEND_API_KEY: "x", FROM_EMAIL: "a@b" }, "x@y.test", "Rick",
     "https://jrhm.studio/cumple/?e=TOKENDEPRUEBA");
@@ -2449,39 +2233,6 @@ vale(/las veces que quieras/.test(correoLiga.text) && /las veces que quieras/.te
   "el correo dice que la liga sirve siempre, en texto y en html");
 vale(!correoTodo.includes("${"), "no quedo ninguna plantilla sin resolver en el correo");
 vale(correoTodo.includes("?e=TOKENDEPRUEBA"), "la liga va dentro del correo");
-// Y el del menu, por lo mismo: es el que se va a mandar en lote a treinta y
-// pico personas, y nadie lo ve antes sin gastar uno de los 100 del dia.
-const correoDelMenu = await new Promise((listo) => {
-  const armado = new Function("fetch",
-    `const KIT = ${reloj.KIT};\nconst KIT_DESDE = ${reloj.KIT_DESDE};\n` +
-    sacaPlatillos() + "\n" +
-    sacaFn("escapaHtml") + "\n" + sacaFn("correoSobre") + "\n" +
-    sacaFn("correoMenu") + "\n" + sacaFn("mandaLiga") + "\nreturn { mandaLiga };"
-  )(async (_u, o) => { listo(JSON.parse(o.body)); return { ok: true }; });
-  armado.mandaLiga({ RESEND_API_KEY: "x", FROM_EMAIL: "a@b" }, "x@y.test", "Rick",
-    "https://jrhm.studio/cumple/?e=TOKENDEPRUEBA", "menu");
-});
-{
-  const todo = correoDelMenu.text + correoDelMenu.html;
-  vale(!todo.includes("${"), "al correo del menu no le queda ninguna plantilla sin resolver");
-  vale(todo.includes("?e=TOKENDEPRUEBA"), "y lleva su liga");
-  vale(/Falta que elijas de comer/.test(correoDelMenu.subject),
-    "el asunto dice a que viene");
-  // Los tres platillos, con su precio, en texto y en html: quien lo lea en un
-  // cliente que no pinta html tiene que poder elegir igual.
-  // Los platillos se leen del worker, no de una copia escrita aqui. Habia
-  // una copia y se quedo con tres cuando el menu paso a cuatro: la guarda
-  // seguia en verde sin mirar el platillo nuevo, que es justo la deriva que
-  // las demas guardas evitan.
-  const delMenu = (sacaPlatillos().match(/'(.+)'/g) || []).map((s) => s.slice(1, -1));
-  vale(delMenu.length >= 3, "el correo compara los " + delMenu.length + " platillos del worker");
-  for (const p of delMenu) {
-    vale(correoDelMenu.text.includes(p) && correoDelMenu.html.includes(p),
-      "el correo lista " + p + ", en texto y en html");
-  }
-  vale(!/cada cuatro horas/.test(todo),
-    "y no le repite como caen los sobres, que enterraria lo unico que se le pide");
-}
 
 
 // El peso de cada carta. La formula se escribe aqui igual que en el worker, y
@@ -3528,12 +3279,10 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
 
   // Y fuera del panel de admin: ahi se cuentan cabezas para la comida, y un
   // invitado de mentira sin confirmar en esa lista es un numero mal el dia de
-  // la fiesta. El envio masivo no hace falta tocarlo: filtra asiste = 1 y la
-  // maquina lo tiene en NULL, asi que no recibe correo jamas.
+  // la fiesta. Ya no hay envio masivo que la pudiera alcanzar, y sus columnas de
+  // asistencia estan en NULL, asi que tampoco sale en el pedido.
   vale(/FROM usuarios u\s*\n\s*WHERE u\.correo <> \?\s*\n\s*ORDER BY u\.creado DESC/.test(fuente),
     "la maquina tampoco sale en el panel de admin");
-  vale(/WHERE asiste = 1 AND \(platillo IS NULL/.test(fuente),
-    "y el envio masivo solo mira a quien confirmo, asi que nunca le escribe");
   // Sin este indice el panel de admin se recorre las ligas enteras una vez
   // por invitado: era la carga mas cara del sitio, unas 9000 filas por
   // apertura con 57 invitados.

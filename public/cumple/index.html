@@ -8,7 +8,7 @@
 <!-- Privado: no debe aparecer en buscadores ni en el sitemap. -->
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#060606">
-<meta name="description" content="Cartas coleccionables, un sobre cada cuatro horas, trueques y batallas entre invitados. Del cumpleaños 31 de Rick en adelante.">
+<meta name="description" content="Cartas coleccionables, un sobre cada cuatro horas, trueques y batallas. Rickstar Trading Card Game.">
 <link rel="icon" href="/favicon.gif" type="image/gif">
 <!-- El icono de cuando esto se añade a la pantalla de inicio, que es como lo
      va a abrir medio mundo en la fiesta. El GIF de arriba no vale para eso:
@@ -37,7 +37,7 @@
      el navegador, y no tiene contra que resolver una relativa. -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="RICKSTAR TRADING CARD GAME">
-<meta property="og:description" content="Miércoles 23 de diciembre · 6:00 pm · Privado Country Club">
+<meta property="og:description" content="Cartas coleccionables, trueques y batallas · 48 cartas en dos series">
 <meta property="og:url" content="https://jrhm.studio/cumple/">
 <meta property="og:locale" content="es_MX">
 <meta property="og:image" content="https://jrhm.studio/cumple/og.png">
@@ -47,7 +47,7 @@
 <meta property="og:image:alt" content="Logo de JRHM.STUDIO">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RICKSTAR TRADING CARD GAME">
-<meta name="twitter:description" content="Miércoles 23 de diciembre · 6:00 pm · Privado Country Club">
+<meta name="twitter:description" content="Cartas coleccionables, trueques y batallas · 48 cartas en dos series">
 <meta name="twitter:image" content="https://jrhm.studio/cumple/og.png">
 
 <link rel="preload" href="/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -254,12 +254,9 @@ p{margin:0}
 .tilt{transform-style:preserve-3d;transition:transform .3s ease-out}
 /* Para que la carta se deje mover con el dedo. Sin esto el navegador se queda
    el gesto para desplazar la pagina y manda pointercancel al primer pixel: la
-   inclinacion se apaga antes de empezar a verse.
-   Va solo de este lado. Al voltearla, el dorso lleva el formulario de
-   asistencia y tiene que poder desplazarse, escribirse y seleccionarse como
-   cualquier otro. Y de paso, arrastrar el dedo sobre la ilustracion deja de
-   sacar el menu de guardar imagen. */
-body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
+   inclinacion se apaga antes de empezar a verse. Y de paso, arrastrar el dedo
+   sobre la ilustracion deja de sacar el menu de guardar imagen. */
+.tilt{touch-action:none;-webkit-touch-callout:none;
   -webkit-user-select:none;user-select:none}
 /* Con el dedo encima la carta va pegada a el: el suavizado que al raton le
    sienta bien, aqui se siente como retraso. Al soltar vuelve la transicion y
@@ -276,12 +273,10 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 @supports (container-type:inline-size){
   .flip{container-type:inline-size;--u:1cqw}
 }
-.volteada .flip{transform:rotateY(180deg)}
 .cara{position:absolute;inset:0;backface-visibility:hidden;overflow:hidden;
   background:linear-gradient(160deg,#141414,#060606 60%);
   border:2px solid var(--hot);box-shadow:0 0 0 4px #000,0 0 38px rgba(255,255,255,.14);
   padding:calc(2.4 * var(--u));display:flex;flex-direction:column;gap:calc(1.9 * var(--u))}
-.dorso{transform:rotateY(180deg);overflow-y:auto;padding:calc(3.5 * var(--u));gap:0}
 /* La carta gold: el mismo barrido del sobre, un poco mas lento porque aqui
    se mira la carta y no se pasa de largo. En la paleta no hay color con el
    que distinguirlas (--hot es blanco puro, igual que todo lo demas), asi que
@@ -339,16 +334,6 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
   from{transform:translateX(-170%) skewX(-18deg)}
   to{transform:translateX(400%) skewX(-18deg)}
 }
-/* Lo mismo que le pasaba a la punta de la barra: una animacion sube su
-   elemento a una capa propia, y una capa propia deja de respetar el
-   backface-visibility de la cara que la contiene, asi que al girar la carta
-   el barrido se seguia viendo por detras. Se apaga mientras esta girada.
-   Ojo al selector: tiene que repetir .frente.es-gold. Escrito como
-   ".volteada .gold-luz" no apagaba nada, porque la regla que lo enciende
-   lleva dos clases y gana por especificidad. Se veia bien igualmente, pero
-   solo porque .sin-frente esconde la cara entera, que es la segunda linea de
-   defensa y no esta: la animacion seguia corriendo. */
-.volteada .frente.es-gold .gold-luz i{animation:none}
 .brillo{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;
   transition:opacity .3s ease;
   background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.3),transparent 62%)}
@@ -375,7 +360,15 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
    b los pone .pie .fila; aqui solo el cuerpo, que es mayor que el de la fila. */
 .pie .lv{font-size:calc(2.2 * var(--u))}
 
-.ventana{position:relative;flex:0 0 auto;height:41%;border:1px solid var(--line);
+/* La ilustracion es lo que crece. Antes medía un 41% fijo y el hueco que
+   sobraba se lo quedaba .datos, que llevaba la invitacion —razon, cuando y
+   donde— y era el unico hijo flexible de la cara. Al irse la invitacion con
+   la fiesta, sin esto no quedaba nada flexible: el pie se subia a pegarse a
+   la franja y el sobrante quedaba colgando debajo.
+   El min-height:0 es el mismo cinturon que llevaba .datos: un hijo flexible
+   no encoge por debajo de su contenido si no se le dice, y aqui dentro hay
+   una imagen. */
+.ventana{position:relative;flex:1 1 auto;min-height:0;border:1px solid var(--line);
   background:#000;overflow:hidden}
 .ventana img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .franja{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
@@ -395,21 +388,6 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .franja span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .franja span:empty{display:none}
 
-/* El min-height:0 es el cinturon. Un elemento flexible no encoge por debajo
-   de su contenido a menos que se le diga, asi que cuando un dato cae en dos
-   lineas (pasa con la direccion en pantallas estrechas) el sobrante empujaba
-   al pie fuera de la carta. Con esto cede .datos, que es texto que ya se lee
-   arriba, y no el pie, que es lo unico que no se puede recuperar. */
-.datos{flex:1 1 auto;min-height:0;display:grid;align-content:start;
-  gap:calc(1.52 * var(--u));
-  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
-  padding:calc(1.74 * var(--u)) 0}
-.dato .k{font-size:calc(1.9 * var(--u));color:var(--dim);letter-spacing:.14em}
-.dato .k i{display:inline-block;width:5px;height:5px;background:var(--hot);margin-right:5px;
-  vertical-align:1px;font-style:normal}
-.dato .v{font-size:calc(2.3 * var(--u));color:var(--ink);line-height:1.9;
-  margin-top:calc(.65 * var(--u));word-break:break-word}
-.dato .v b{color:var(--hot);font-weight:400}
 
 .pie{display:grid;gap:calc(1.3 * var(--u))}
 .xp{display:flex;gap:1px;height:calc(2.2 * var(--u));padding:1px;border:1px solid var(--line);background:#000}
@@ -417,27 +395,6 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .xp i.on{background:linear-gradient(var(--hot) 0 55%,#a3a3a3 55%)}
 .xp i.punta{animation:late 1.1s ease-in-out infinite}
 @keyframes late{50%{opacity:.3}}
-/* Al girar la carta para ver el formulario se veia parpadear la barra de
-   experiencia por encima de el. La culpa es de esa punta que late: cambia la
-   opacidad, y una animacion de opacidad hace que el navegador suba ese trozo
-   a su propia capa. Una capa suelta ya no respeta el backface-visibility de
-   la cara que la contiene, asi que seguia pintandose con la carta del reves.
-   Pasa en el movil y no en el escritorio porque alli el compositor reparte
-   las capas de otra manera. Dentro de la cara de delante no hay nada mas que
-   se anime, y encaja con que lo unico que se viera fuera esta barra.
-   Se cierra por dos lados, y cada uno bastaria solo: la punta deja de latir
-   mientras la carta esta girada, con lo que no hay capa que se escape, y la
-   cara entera deja de pintarse pasada la mitad del giro, que es la red por
-   si algun dia se cuela ahi otra cosa animada.
-   La clase sin-frente la pone el guion, no una transicion: una transicion de
-   visibility con duracion cero no llega a cambiar el valor en este motor,
-   probado. Y puesta por el guion cubre tambien la vuelta, porque se queda
-   durante la primera mitad del camino de regreso, que es justo cuando la
-   cara de delante todavia esta del reves.
-   La cara de atras no lleva nada de esto porque no tiene nada animado
-   dentro. Si algun dia se le pone algo, le hace falta lo mismo. */
-.volteada .xp i.punta{animation:none}
-.sin-frente .frente{visibility:hidden}
 .pie .fila{display:flex;justify-content:space-between;gap:calc(1.3 * var(--u));
   font-size:calc(1.9 * var(--u));color:var(--dim)}
 .pie .fila b{color:var(--hot);font-weight:400}
@@ -445,10 +402,6 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .estrellas svg{height:calc(2.4 * var(--u));width:auto;display:block;fill:var(--hot);
   filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
 
-/* ---------------- dorso: confirmar ---------------- */
-.dorso h2{margin:0;font-size:calc(2.4 * var(--u));color:var(--hot);letter-spacing:.12em;line-height:2;
-  border-bottom:1px solid var(--line);padding-bottom:9px;flex:0 0 auto}
-.form{flex:1 1 auto;display:grid;align-content:center;gap:13px;padding:6px 0}
 .campo{display:grid;gap:6px;min-width:0}
 .campo label{font-size:calc(1.9 * var(--u));color:var(--dim);letter-spacing:.12em}
 .campo input,.campo select{width:100%;background:#000;border:1px solid var(--line);
@@ -456,11 +409,15 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
   padding:calc(2.4 * var(--u)) calc(2.2 * var(--u));border-radius:0}
 .campo input:focus,.campo select:focus{outline:none;border-color:var(--hot)}
 .campo.mal input,.campo.mal select{border-color:#ff6b6b}
-.dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .estado{font-size:calc(1.9 * var(--u));line-height:2;color:var(--dim);min-height:2em;text-align:center;
   flex:0 0 auto;margin-top:auto;padding-top:6px}
 .estado.mal{color:#ff8f8f}
 .estado.bien{color:var(--hot)}
+/* El de la escena no reserva su hueco. Los otros tres —portada, trueques y
+   batallas— lo reservan para que la caja no pegue un salto al aparecer un
+   recado; este vive bajo los botones, donde el salto no mueve nada. */
+#estado{min-height:0;margin-top:0;padding-top:0}
+#estado:empty{display:none}
 
 .reto{flex:1 1 auto;display:grid;align-content:center;justify-items:center;gap:13px;padding:6px 0}
 .reto .texto{font-size:calc(1.9 * var(--u));color:var(--dim);letter-spacing:.1em;text-align:center;line-height:2}
@@ -478,9 +435,6 @@ body:not(.volteada) .tilt{touch-action:none;-webkit-touch-callout:none;
 .entra .gato{width:min(100%,180px)}
 .entra .gato button{font-size:14px}
 
-.hecho{flex:1 1 auto;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center}
-.hecho .grande{font-size:calc(2.7 * var(--u));color:var(--hot);letter-spacing:.1em;line-height:2}
-.hecho .chico{font-size:calc(2.2 * var(--u));color:var(--dim);line-height:2;max-width:26ch}
 
 /* ---------------- botones ---------------- */
 /* La cuenta y los botones, en la misma fila del grid de la escena. La cuenta
@@ -741,20 +695,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 .entra-rotulo{display:grid;gap:9px;justify-items:center}
 .entra-est{height:9px;width:auto;display:block;fill:var(--hot);
   filter:drop-shadow(0 0 7px rgba(255,255,255,.45))}
-.entra-tit{font-size:8px;color:var(--dim);letter-spacing:.16em;line-height:2.4;text-align:center}
-/* El cumpleaños y el cuando-donde van juntos por el mismo motivo. */
-.entra-quien{display:grid;gap:5px}
-/* Son 37 caracteres, la linea mas larga de la portada. A 7px fijos median
-   273 de los 280 de la columna en un telefono de 320: entraba, pero con el
-   2.4% de holgura, y eso es un redondeo de distancia de partirse, igual que
-   avisa el comentario del rotulo de aqui arriba. Escalada deja ~9% abajo y
-   crece hasta 7.5px en pantalla ancha, sin pasar del titulo. */
-.entra-cuando{font-size:clamp(6.5px,2.05vw,7.5px);color:var(--dim);letter-spacing:.04em;
-  line-height:2.2;text-align:center}
-/* Y si aun asi no cupiera, que se parta entre datos y nunca por medio del
-   nombre del sitio. */
-.entra-cuando span{white-space:nowrap}
-.entra-cuando i{color:var(--dim2);font-style:normal;padding:0 1px}
 .entra-form{display:grid;gap:12px}
 .entra-pie{font-size:6.5px;color:var(--dim2);line-height:2.2;text-align:center}
 .entra .campo label{font-size:6.5px}
@@ -870,11 +810,10 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    que antes. .col-in separa a sus hijos con rejilla, y esa caja es ahora UN
    solo hijo, asi que la separacion de dentro hay que devolverla aqui. */
 #perf-col{display:grid;gap:14px}
-/* LA CARTA SE DA LA VUELTA, como la de la portada con el formulario de
-   asistencia. Las dos caras se apilan en la MISMA celda de la rejilla en vez
-   de ir absolutas: asi el alto lo pone la cara mas alta y no hay que medir
-   nada, que este perfil cambia de alto segun las medallas y las series que
-   haya abiertas. */
+/* LA CARTA SE DA LA VUELTA. Las dos caras se apilan en la MISMA celda de la
+   rejilla en vez de ir absolutas: asi el alto lo pone la cara mas alta y no
+   hay que medir nada, que este perfil cambia de alto segun las medallas y las
+   series que haya abiertas. */
 .perf-flip{display:grid;transform-style:preserve-3d;margin:0 0 6px;
   transition:transform .6s cubic-bezier(.4,0,.2,1)}
 .perf-flip > *{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -1574,11 +1513,6 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <p class="entra-marca">RICKSTAR<br>TRADING CARD GAME</p>
       <svg class="entra-est" viewBox="0 0 59 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#e5"/><use href="#e5" x="12.5"/><use href="#e5" x="25"/><use href="#e5" x="37.5"/><use href="#e5" x="50"/></svg>
     </div>
-    <div class="entra-quien">
-      <p class="entra-tit">MI CUMPLEAÑOS 31</p>
-      <p class="entra-cuando"><span>23/12</span> <i>|</i> <span>Privado Country Club</span>
-        <i>|</i> <span>6:00PM</span></p>
-    </div>
     <form class="entra-form" id="entra-form" novalidate>
       <div class="campo">
         <label for="e-nombre">NOMBRE</label>
@@ -1657,20 +1591,6 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
             <span id="para"></span>
           </div>
 
-          <div class="datos">
-            <div class="dato">
-              <p class="k"><i></i>RAZON</p>
-              <p class="v"><b>Mi cumpleaños 31</b></p>
-            </div>
-            <div class="dato">
-              <p class="k"><i></i>CUANDO</p>
-              <p class="v"><b>Miercoles 23 de diciembre</b><br>6:00 pm</p>
-            </div>
-            <div class="dato">
-              <p class="k"><i></i>DONDE</p>
-              <p class="v"><b>Privado Country Club</b><br>Av. Federalismo S/N, Culiacan</p>
-            </div>
-          </div>
 
           <div class="pie">
             <div class="fila"><span class="lv">NIVEL.<b id="lv">30</b></span></div>
@@ -1689,67 +1609,6 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
           <span class="brillo"></span>
         </div>
 
-        <!-- ---------- dorso ---------- -->
-        <div class="cara dorso">
-          <h2>CONFIRMA TU ASISTENCIA</h2>
-
-          <form class="form" id="form" novalidate>
-            <div class="campo" id="c-nombre">
-              <label for="f-nombre">TU NOMBRE</label>
-              <input id="f-nombre" name="nombre" type="text" maxlength="40" autocomplete="name">
-            </div>
-            <div class="dupla">
-              <div class="campo">
-                <label for="f-asiste">ASISTENCIA</label>
-                <select id="f-asiste" name="asiste">
-                  <option value="si">Confirmo</option>
-                  <option value="no">No podre</option>
-                </select>
-              </div>
-              <div class="campo">
-                <label for="f-acomp">+1</label>
-                <select id="f-acomp" name="acomp">
-                  <option value="0">No</option>
-                  <option value="1">Si</option>
-                </select>
-              </div>
-            </div>
-            <!-- El platillo solo aparece si vienes, y el del +1 solo si traes
-                 a alguien: preguntar de comer a quien ya dijo que no podra
-                 seria raro. Lo esconde y lo saca pintaPlatos. -->
-            <div class="campo" id="c-plato" hidden>
-              <label for="f-plato">QUE VAS A COMER</label>
-              <select id="f-plato" name="plato">
-                <option value="">Elige...</option>
-                <option value="angus">Hamburguesa Angus con Papas $150</option>
-                <option value="costilla">Sandwich de Costilla BBQ $140</option>
-                <option value="boneless">Boneless BBQ/Buffalo $160</option>
-                <option value="nada">Sin Platillo</option>
-              </select>
-            </div>
-            <div class="campo" id="c-plato2" hidden>
-              <label for="f-plato2">Y TU +1</label>
-              <select id="f-plato2" name="plato2">
-                <option value="">Elige...</option>
-                <option value="angus">Hamburguesa Angus con Papas $150</option>
-                <option value="costilla">Sandwich de Costilla BBQ $140</option>
-                <option value="boneless">Boneless BBQ/Buffalo $160</option>
-                <option value="nada">Sin Platillo</option>
-              </select>
-            </div>
-            <button class="btn lleno" type="submit" id="f-btn" style="width:100%">ENVIAR</button>
-          </form>
-
-          <div class="hecho" id="hecho" hidden>
-            <p class="grande" id="hecho-t"></p>
-            <p class="chico" id="hecho-s"></p>
-            <p class="chico" id="hecho-p"></p>
-            <button class="btn" id="desconfirmar" type="button">CAMBIAR RESPUESTA</button>
-          </div>
-
-          <p class="estado" id="estado"></p>
-          <span class="brillo"></span>
-        </div>
 
       </div>
     </div>
@@ -1769,6 +1628,10 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
          reloj. Van aqui arriba, con la cuenta de sobres, porque lo que dicen
          es cuando vuelves, y eso no se busca debajo del menu. -->
     <p class="proximo" id="proximo"></p>
+    <!-- Donde salen los recados de la escena; hoy solo "no se pudo abrir el
+         sobre". Vivia en el dorso de la carta, donde estaba el formulario, asi
+         que un fallo al abrir se escribia en una cara que nadie miraba. -->
+    <p class="estado" id="estado"></p>
     <!-- La forja. Solo sale al abrir una carta desde CARTAS teniendo las once
          copias normales, que es cuando se puede hacer algo con ella. El resto
          del tiempo estorbaria debajo de la carta. -->
@@ -1777,7 +1640,6 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <button class="btn lleno" id="forja-btn" type="button">FORJAR STRICKE</button>
     </div>
     <div class="botonera" id="botonera">
-      <button class="btn" id="girar" type="button">ASISTENCIA</button>
       <!-- Guardada, no borrada: el lienzo que dibuja la imagen sigue entero mas
            abajo. Para devolverla, quitar el hidden de esta linea. -->
       <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
@@ -2017,14 +1879,14 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 <audio id="audio-bat" preload="none" src="audio/battle.mp3?v=84610864" loop></audio>
 
 <script>
-/* ===== datos de la fiesta — cambia solo esto ===== */
+/* ===== el nivel de Rick — cambia solo esto ===== */
 var DATOS = {
-  edad: 31,
-  fiesta: "2026-12-23T18:00:00",
-  // El cumpleaños es a medianoche del 24; la fiesta, la noche antes. La barra
-  // de XP va de un cumpleaños al otro, por eso hace falta también el anterior.
-  cumple: "2026-12-24T00:00:00",
-  cumpleAnterior: "2025-12-24T00:00:00"
+  edad: 32,
+  // Para moverlo el año que viene: sube la edad y el año de las dos fechas.
+  // La barra de EXP va de un cumpleaños al otro y el nivel salta al llegar, asi
+  // que hacen falta las dos fechas. El pie de la carta cuenta los dias que faltan.
+  cumple: "2027-12-24T00:00:00",
+  cumpleAnterior: "2026-12-24T00:00:00"
 };
 var gatoHecho = false;   // la comprobación se pide una sola vez por visita
 var CARTA = null;        // la que salio del sobre; la usa el boton de compartir
@@ -2273,7 +2135,7 @@ function blip(cual){
     caja.setAttribute("aria-valuenow", String(pct));
     lv.textContent = p >= 1 ? DATOS.edad : (DATOS.edad - 1);
 
-    var queda = new Date(DATOS.fiesta) - new Date();
+    var queda = new Date(DATOS.cumple) - new Date();
     if(queda > 0){
       var d = Math.floor(queda / 86400000);
       var h = Math.floor(queda / 3600000) % 24;
@@ -2295,8 +2157,6 @@ function blip(cual){
   if(!quien) return;
   var franja = document.getElementById("para");
   if(franja) franja.textContent = "PARA " + quien.toUpperCase();
-  var campo = document.getElementById("f-nombre");
-  if(campo && !campo.value) campo.value = quien;
 })();
 
 /* ===== el sobre se rasga =====
@@ -2465,31 +2325,6 @@ function pintaSeries(sinElegir){
   escena.addEventListener("pointercancel", suelta);
 })();
 
-/* ===== girar la carta ===== */
-(function(){
-  var girar = document.getElementById("girar");
-  var cuerpo = document.body;
-  var detras = false;
-  var aMedias = null;
-  girar.addEventListener("click", function(){
-    detras = !detras;
-    blip("sel");
-    cuerpo.classList.toggle("volteada", detras);
-    girar.textContent = detras ? "VER LA CARTA" : "ASISTENCIA";
-    // La cara de delante deja de pintarse a mitad del giro, cuando la carta
-    // esta de canto y el cambio no se ve. Los 350 son la mitad de los .7s
-    // que dura la vuelta. detras se lee aqui dentro y no fuera para que dos
-    // toques seguidos dejen la clase segun como acabo, no segun como empezo.
-    clearTimeout(aMedias);
-    aMedias = setTimeout(function(){
-      cuerpo.classList.toggle("sin-frente", detras);
-    }, 350);
-    if(detras) setTimeout(function(){
-      var campo = document.getElementById("f-nombre");
-      if(campo) campo.focus({ preventScroll: true });
-    }, 660);
-  });
-})();
 
 /* ===== el gato =====
    La comprobación de "no soy un bot": aparece al pulsar enviar y, al ganarla,
@@ -2584,171 +2419,6 @@ var pedirGato = null;
   };
 })();
 
-/* ===== confirmar: queda guardada en la cuenta =====
-   Antes salia por correo y no quedaba en ningun lado, asi que se podia
-   confirmar una vez por visita y nadie sabia el total. Ahora vive en la cuenta
-   del invitado, y se puede deshacer. */
-(function(){
-  var form = document.getElementById("form");
-  var estado = document.getElementById("estado");
-  var hecho = document.getElementById("hecho");
-  var btn = document.getElementById("f-btn");
-  var fila = document.getElementById("c-nombre");
-  var quitar = document.getElementById("desconfirmar");
-  var cPlato = document.getElementById("c-plato");
-  var cPlato2 = document.getElementById("c-plato2");
-  var enviando = false;
-
-  // Que preguntas de comida tienen sentido ahora mismo.
-  function pintaPlatos(){
-    var viene = form.elements.asiste.value === "si";
-    cPlato.hidden = !viene;
-    cPlato2.hidden = !(viene && form.elements.acomp.value === "1");
-  }
-  form.elements.asiste.addEventListener("change", pintaPlatos);
-  form.elements.acomp.addEventListener("change", pintaPlatos);
-
-  // El nombre del platillo se lee de la propia lista y no de una copia: si
-  // manana cambia el precio, se cambia en un sitio y aqui sale solo.
-  function nombrePlato(clave){
-    var ops = form.elements.plato.options;
-    for(var i = 0; i < ops.length; i++) if(ops[i].value === clave) return ops[i].textContent;
-    return "";
-  }
-
-  function decir(t, clase){
-    estado.textContent = t || "";
-    estado.className = "estado" + (clase ? " " + clase : "");
-  }
-
-  // Lo llama aplicaEstado en cada carga: lo que mande es lo que diga el
-  // servidor, no lo que recuerde la pagina.
-  window.pintaRsvp = function(){
-    var r = SESION.rsvp;
-    if(!r){
-      hecho.hidden = true;
-      form.hidden = false;
-      btn.disabled = false;
-      enviando = false;
-      if(SESION.yo && !form.elements.nombre.value) form.elements.nombre.value = SESION.yo.nombre;
-      pintaPlatos();
-      return;
-    }
-    // Lo guardado manda tambien en los desplegables, para que cambiar la
-    // respuesta parta de lo que dijiste y no de los valores de fabrica.
-    form.elements.asiste.value = r.asiste ? "si" : "no";
-    form.elements.acomp.value = r.acomp ? "1" : "0";
-    form.elements.plato.value = r.plato || "";
-    form.elements.plato2.value = r.plato2 || "";
-    pintaPlatos();
-    // Quien confirmo antes de que existiera el menu no tiene platillo. A ese
-    // no se le enseña el "ya confirmaste", porque entonces no habria manera
-    // de pedirselo sin deshacer su respuesta: se le vuelve a abrir el
-    // formulario con lo que ya dijo puesto, y solo le falta elegir de comer.
-    if(r.asiste && (!r.plato || (r.acomp > 0 && !r.plato2))){
-      hecho.hidden = true;
-      form.hidden = false;
-      btn.disabled = false;
-      enviando = false;
-      decir("Ya hay menu. Elige de comer y vuelve a enviar.");
-      return;
-    }
-    form.hidden = true;
-    hecho.hidden = false;
-    decir("");
-    document.getElementById("hecho-t").textContent = r.asiste ? "YA CONFIRMASTE" : "ANOTADO";
-    document.getElementById("hecho-s").textContent = r.asiste
-      ? "Nos vemos el 23." + (r.acomp ? " Vienes con tu +1." : "")
-      : "Gracias por avisar.";
-    var pedido = [];
-    if(r.asiste && r.plato){
-      pedido.push(r.plato === "nada" ? "Pediste: sin platillo." : "Pediste: " + nombrePlato(r.plato) + ".");
-      if(r.acomp && r.plato2){
-        pedido.push(r.plato2 === "nada" ? "Tu +1, sin platillo." : "Para tu +1: " + nombrePlato(r.plato2) + ".");
-      }
-    }
-    document.getElementById("hecho-p").textContent = pedido.join(" ");
-  };
-
-  form.addEventListener("submit", function(ev){
-    ev.preventDefault();
-    if(enviando) return;
-    if(form.elements.nombre.value.trim().length < 2){
-      fila.classList.add("mal");
-      blip("error");
-      decir("Escribe tu nombre.", "mal");
-      return;
-    }
-    fila.classList.remove("mal");
-    // "Sin Platillo" es una respuesta; dejarlo en "Elige..." no lo es, y para
-    // el pedido la diferencia cuenta.
-    var viene = form.elements.asiste.value === "si";
-    cPlato.classList.toggle("mal", viene && !form.elements.plato.value);
-    if(viene && !form.elements.plato.value){
-      blip("error"); decir("Elige que vas a comer.", "mal"); return;
-    }
-    var conMas = viene && form.elements.acomp.value === "1";
-    cPlato2.classList.toggle("mal", conMas && !form.elements.plato2.value);
-    if(conMas && !form.elements.plato2.value){
-      blip("error"); decir("Elige tambien lo de tu +1.", "mal"); return;
-    }
-    decir("");
-    // El gato ya se jugo en la puerta, antes de mandar el correo: aqui dentro
-    // estas identificado y volver a pedirlo seria pedirlo dos veces.
-    envia();
-  });
-
-  async function envia(){
-    enviando = true;
-    btn.disabled = true;
-    decir("Guardando...");
-    try{
-      var r = await fetch("/api/cumple/rsvp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nombre: form.elements.nombre.value.trim(),
-          asiste: form.elements.asiste.value === "si",
-          acomp: parseInt(form.elements.acomp.value, 10) || 0,
-          plato: form.elements.plato.value,
-          plato2: form.elements.plato2.value
-        })
-      });
-      var d = await r.json();
-      if(!r.ok) return falla(d.error || "No se pudo guardar. Intenta de nuevo.");
-      blip("listo");
-      SESION.rsvp = d.rsvp;
-      if(d.nombre && SESION.yo){ SESION.yo.nombre = d.nombre; pintaBarra(); }
-      enviando = false;
-      pintaRsvp();
-    }catch(e){
-      falla("Sin conexion. Intenta de nuevo en un momento.");
-    }
-  }
-
-  function falla(texto){
-    decir(texto, "mal");
-    blip("error");
-    form.hidden = false;
-    btn.disabled = false;
-    enviando = false;
-  }
-
-  quitar.addEventListener("click", async function(){
-    blip("tic");
-    quitar.disabled = true;
-    try{
-      var r = await fetch("/api/cumple/rsvp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quitar: true })
-      });
-      if(r.ok){ SESION.rsvp = null; pintaRsvp(); }
-      else decir("No se pudo. Intenta de nuevo.", "mal");
-    }catch(e){ decir("Sin conexion.", "mal"); }
-    quitar.disabled = false;
-  });
-})();
 
 /* ===== la coleccion =====
    El set entero, con encendidas solo las que tienes y cuantas copias de cada
@@ -3333,7 +3003,7 @@ var pedirGato = null;
       // Antes el nombre y los colores vivian sueltos debajo de la carta y
       // estorbaban: ocho cuadros de color a la vista todo el rato para algo que
       // se toca una vez. Ahora la carta se da la vuelta, que es el gesto que
-      // esta pagina ya usa para el formulario de asistencia.
+      // esta pagina reserva para lo que se configura una vez y no se vuelve a tocar.
       if(p.yo){
         var dorso = mete(flip, "div", "perf-carta perf-dorso");
         mete(dorso, "p", "perf-d-tit", "EDITAR PERFIL");
@@ -4251,7 +3921,6 @@ function guardaSesion(d){
   if(d && typeof d.dentro === "boolean") SESION.dentro = d.dentro;
   if(d && "ultima" in d) SESION.ultima = d.ultima;
   if(d && "ultimaGold" in d) SESION.ultimaGold = d.ultimaGold;
-  if(d && "rsvp" in d) SESION.rsvp = d.rsvp;
 }
 
 async function pideYo(){
@@ -4505,7 +4174,6 @@ function aplicaEstado(d){
     cierraSobre();
   }
   pintaSobre();
-  if(window.pintaRsvp) pintaRsvp();
 }
 
 /* ===== trueques =====
