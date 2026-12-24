@@ -1585,9 +1585,10 @@ vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
 // 320 la carta baja a 398 de alto y el pie se salia 24px.
 {
   // .datos y .dato .v estaban aqui: eran la invitacion —razon, cuando y
-  // donde— y se fueron con la fiesta. La ilustracion no entra en la lista
-  // porque no lleva huecos propios, solo el borde.
-  const dentroDeLaCarta = [".jefe{", ".jefe-fila{", ".franja{",
+  // donde— y se fueron con la fiesta. En su hueco esta ahora .casa, con el
+  // logo, y entra en la lista porque lleva su propio relleno. La ilustracion
+  // no entra: no lleva huecos propios, solo el borde.
+  const dentroDeLaCarta = [".jefe{", ".jefe-fila{", ".franja{", ".casa{",
                            ".pie{", ".pie .fila{"];
   for (const sel of dentroDeLaCarta) {
     const i = pagina.indexOf(sel);
@@ -1598,15 +1599,44 @@ vale(!/RICK'S|Rick's/.test(pagina), "no queda el nombre viejo en ningun sitio");
       (fijos.length ? ", y no: " + fijos.join(" / ") : ""));
   }
 }
-// La ilustracion es el unico hijo flexible de la cara, desde que la
-// invitacion se fue con la fiesta. Sin ninguno, el pie —lo unico que no se
+// En el hueco que dejo la invitacion esta el logo de la casa. Lo que se
+// vigila no es que se vea bonito, es el reparto del alto: la cara es una
+// columna flexible con proporcion fija y .casa es su UNICO hijo flexible,
+// como lo era la invitacion. Sin ninguno, el pie —lo unico que no se
 // recupera— se sube a pegarse a la franja y el sobrante cuelga debajo.
-vale(/\.ventana\{[^}]*flex:1 1 auto/.test(pagina),
-  "la ilustracion crece hasta llenar la cara, que si no el pie no se queda abajo");
-vale(/\.ventana\{[^}]*min-height:0/.test(pagina),
-  "y puede encoger, que ahi dentro hay una imagen");
-vale(!/flex:1 1 auto[^}]*\}\s*\.dato /.test(pagina) && !pagina.includes('class="datos"'),
-  "y la invitacion ya no esta en la carta");
+vale(/\.casa\{[^}]*flex:1 1 auto/.test(pagina),
+  "la caja del logo es la que cede el alto, que si no el pie no se queda abajo");
+vale(/\.casa\{[^}]*min-height:0/.test(pagina),
+  "y puede encoger por debajo de su contenido");
+vale(/\.ventana\{[^}]*flex:0 0 auto/.test(pagina) && /\.ventana\{[^}]*height:41%/.test(pagina),
+  "y la ilustracion mide lo de siempre: ni crece ni encoge");
+vale(!pagina.includes('class="datos"') && !/\.dato \.v\{/.test(pagina),
+  "la invitacion ya no esta en la carta");
+
+// El logo va de mascara sobre un bloque de --hot, no de <img>, para que se
+// vuelva dorado solo en una STRICKE. Las dos lineas importan: sin la de
+// -webkit- el logo NO SE VE en el iPhone, y un hueco vacio no avisa de nada.
+// Si alguna vez se cambia a <img>, esta guarda cae y hay que mirar el dorado.
+{
+  const i = pagina.indexOf(".casa-logo{");
+  const cuerpo = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
+  vale(cuerpo.includes('-webkit-mask:url(/logo.gif)') &&
+       /[^-]mask:url\(\/logo\.gif\)/.test(cuerpo),
+    "el logo se recorta con mascara, con la linea de -webkit- y sin ella");
+  vale(/background:var\(--hot\)/.test(cuerpo),
+    "y lo que recorta es --hot, que es lo que .frente.es-gold pone en oro");
+  vale(/\.frente\.es-gold\{--hot:var\(--oro\)/.test(pagina),
+    "y una STRICKE sigue poniendo --hot en oro, que es de lo que vive");
+}
+// .marca ya era el rotulo del sobre cuando se metio la caja del logo, y las
+// dos reglas se pisaron: el rotulo se volvio flexible y la caja se encogio a
+// su contenido. Por eso se llama .casa. Si vuelve a haber una sola clase
+// para las dos cosas, esto lo canta antes de que se vea en pantalla.
+vale((pagina.match(/\.casa\{/g) || []).length === 1,
+  "la caja del logo tiene una sola regla y nadie mas la escribe");
+vale((pagina.match(/class="casa"/g) || []).length === 1 &&
+     (pagina.match(/class="casa-logo"/g) || []).length === 1,
+  "y sale una sola vez en la carta");
 
 // --- la cuenta atras, encima de los botones ---
 // Estaba debajo, en una fila que el grid le inventaba al no tener area.

@@ -360,15 +360,9 @@ p{margin:0}
    b los pone .pie .fila; aqui solo el cuerpo, que es mayor que el de la fila. */
 .pie .lv{font-size:calc(2.2 * var(--u))}
 
-/* La ilustracion es lo que crece. Antes medía un 41% fijo y el hueco que
-   sobraba se lo quedaba .datos, que llevaba la invitacion —razon, cuando y
-   donde— y era el unico hijo flexible de la cara. Al irse la invitacion con
-   la fiesta, sin esto no quedaba nada flexible: el pie se subia a pegarse a
-   la franja y el sobrante quedaba colgando debajo.
-   El min-height:0 es el mismo cinturon que llevaba .datos: un hijo flexible
-   no encoge por debajo de su contenido si no se le dice, y aqui dentro hay
-   una imagen. */
-.ventana{position:relative;flex:1 1 auto;min-height:0;border:1px solid var(--line);
+/* La ilustracion mide lo que ha medido siempre. Se probo dejarla crecer con
+   el hueco que dejo la invitacion y no: la carta se desequilibra. */
+.ventana{position:relative;flex:0 0 auto;height:41%;border:1px solid var(--line);
   background:#000;overflow:hidden}
 .ventana img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .franja{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
@@ -388,6 +382,36 @@ p{margin:0}
 .franja span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .franja span:empty{display:none}
 
+/* El hueco entre la franja y el pie. Era la invitacion —razon, cuando y
+   donde—; ahora es la marca de la casa, que es lo que una carta lleva ahi.
+   Sigue siendo el UNICO hijo flexible de la cara, y eso es lo que importa:
+   es el que cede cuando la carta se estrecha. Sin ningun hijo flexible el
+   pie se sube a pegarse a la franja y el sobrante cuelga debajo.
+   El min-height:0 es el cinturon de siempre: un hijo flexible no encoge por
+   debajo de su contenido a menos que se le diga.
+   Se llama .casa y no .marca porque .marca ya era el rotulo del sobre —ese
+   "RICKSTAR / TRADING / CARD GAME" grande— y las dos reglas se pisaron: el
+   rotulo se volvio flexible y esta caja se encogio a su contenido. Antes de
+   estrenar una clase aqui, comprobar que no este cogida. */
+.casa{flex:1 1 auto;min-height:0;display:grid;place-items:center;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  padding:calc(1.74 * var(--u)) 0}
+/* El logo de JRHM, el mismo GIF que lleva la pantalla de carga: 1308x249,
+   dos colores, el dibujo en los pixeles opacos y lo demas transparente.
+   Va de MASCARA y no de imagen a proposito. Una <img> se quedaria blanca en
+   una STRICKE, donde todo lo demas se vuelve dorado, porque --hot manda
+   sobre el color pero no sobre los pixeles de un GIF. Recortando con su
+   silueta un bloque de --hot, el logo se tiñe solo: .frente.es-gold ya pone
+   --hot en var(--oro) y no hace falta una regla aparte, igual que con el
+   sello del elemento.
+   El -webkit- no sobra: sin el no se ve NADA en el iPhone, que es con lo que
+   entra medio mundo, y un logo que no esta no avisa de que falta.
+   El 82% es a ojo: el hueco es ancho y bajo, y el logo es un rotulo de 5 a 1,
+   asi que mas estrecho se pierde en el centro y mas ancho toca los bordes. */
+.casa-logo{display:block;width:82%;aspect-ratio:1308/249;max-height:100%;
+  background:var(--hot);
+  -webkit-mask:url(/logo.gif) center/contain no-repeat;
+          mask:url(/logo.gif) center/contain no-repeat}
 
 .pie{display:grid;gap:calc(1.3 * var(--u))}
 .xp{display:flex;gap:1px;height:calc(2.2 * var(--u));padding:1px;border:1px solid var(--line);background:#000}
@@ -1591,6 +1615,12 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
             <span id="para"></span>
           </div>
 
+          <!-- El hueco que dejo la invitacion. Va enmarcado arriba y abajo
+               como lo estaba ella, para que la carta no cambie de
+               estructura al quitarsela. -->
+          <div class="casa">
+            <span class="casa-logo" role="img" aria-label="JRHM.STUDIO"></span>
+          </div>
 
           <div class="pie">
             <div class="fila"><span class="lv">NIVEL.<b id="lv">30</b></span></div>
