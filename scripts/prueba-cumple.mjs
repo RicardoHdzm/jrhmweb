@@ -1614,15 +1614,31 @@ vale(!pagina.includes('class="datos"') && !/\.dato \.v\{/.test(pagina),
   "la invitacion ya no esta en la carta");
 
 // El logo va de mascara sobre un bloque de --hot, no de <img>, para que se
-// vuelva dorado solo en una STRICKE. Las dos lineas importan: sin la de
-// -webkit- el logo NO SE VE en el iPhone, y un hueco vacio no avisa de nada.
-// Si alguna vez se cambia a <img>, esta guarda cae y hay que mirar el dorado.
+// vuelva dorado solo en una STRICKE. Si alguna vez se cambia a <img>, estas
+// guardas caen y hay que volver a mirar como se pone en oro.
+//
+// Lo de -webkit- no sobra: sin esas lineas el logo NO SE VE en el iPhone, y
+// un hueco vacio no avisa de nada.
+//
+// Y van en propiedades SUELTAS. Se subio una vez con la forma corta,
+// -webkit-mask:url(...) center/contain no-repeat, y en el iPhone salio el
+// logo gigante y cortado: Safari acepta la propiedad pero se come el tamaño
+// que va tras la barra, asi que recortaba a los 1308px del GIF. Chrome lo
+// hacia bien, que es lo que engaña, y por eso esto se comprueba aqui y no
+// mirando una pantalla.
 {
   const i = pagina.indexOf(".casa-logo{");
   const cuerpo = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
-  vale(cuerpo.includes('-webkit-mask:url(/logo.gif)') &&
-       /[^-]mask:url\(\/logo\.gif\)/.test(cuerpo),
+  vale(cuerpo.includes('-webkit-mask-image:url(/logo.gif)') &&
+       /[^-]mask-image:url\(\/logo\.gif\)/.test(cuerpo),
     "el logo se recorta con mascara, con la linea de -webkit- y sin ella");
+  vale(cuerpo.includes('-webkit-mask-size:contain') &&
+       /[^-]mask-size:contain/.test(cuerpo),
+    "y el tamaño va en su propiedad, que es la que Safari si respeta");
+  vale(!/mask:url\(/.test(cuerpo),
+    "y no en la forma corta, que en el iPhone sale el logo gigante y cortado");
+  vale(/\.casa\{[^}]*overflow:hidden/.test(pagina),
+    "y la caja recorta lo que se salga, pase lo que pase con la mascara");
   vale(/background:var\(--hot\)/.test(cuerpo),
     "y lo que recorta es --hot, que es lo que .frente.es-gold pone en oro");
   vale(/\.frente\.es-gold\{--hot:var\(--oro\)/.test(pagina),

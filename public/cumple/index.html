@@ -393,7 +393,7 @@ p{margin:0}
    "RICKSTAR / TRADING / CARD GAME" grande— y las dos reglas se pisaron: el
    rotulo se volvio flexible y esta caja se encogio a su contenido. Antes de
    estrenar una clase aqui, comprobar que no este cogida. */
-.casa{flex:1 1 auto;min-height:0;display:grid;place-items:center;
+.casa{flex:1 1 auto;min-height:0;display:grid;place-items:center;overflow:hidden;
   border-top:1px solid var(--line);border-bottom:1px solid var(--line);
   padding:calc(1.74 * var(--u)) 0}
 /* El logo de JRHM, el mismo GIF que lleva la pantalla de carga: 1308x249,
@@ -406,12 +406,19 @@ p{margin:0}
    sello del elemento.
    El -webkit- no sobra: sin el no se ve NADA en el iPhone, que es con lo que
    entra medio mundo, y un logo que no esta no avisa de que falta.
+   Y VAN EN PROPIEDADES SUELTAS, no en la forma corta. Se escribio primero
+   como -webkit-mask:url(...) center/contain no-repeat y en el iPhone salio
+   el logo gigante y cortado: Safari acepta esa propiedad pero se come el
+   tamaño que va tras la barra, asi que recortaba a los 1308px del GIF y se
+   veia un trozo del centro. Chrome lo hacia bien, que es lo que engaña.
    El 82% es a ojo: el hueco es ancho y bajo, y el logo es un rotulo de 5 a 1,
    asi que mas estrecho se pierde en el centro y mas ancho toca los bordes. */
 .casa-logo{display:block;width:82%;aspect-ratio:1308/249;max-height:100%;
   background:var(--hot);
-  -webkit-mask:url(/logo.gif) center/contain no-repeat;
-          mask:url(/logo.gif) center/contain no-repeat}
+  -webkit-mask-image:url(/logo.gif);mask-image:url(/logo.gif);
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  -webkit-mask-position:center;mask-position:center;
+  -webkit-mask-size:contain;mask-size:contain}
 
 .pie{display:grid;gap:calc(1.3 * var(--u))}
 .xp{display:flex;gap:1px;height:calc(2.2 * var(--u));padding:1px;border:1px solid var(--line);background:#000}
