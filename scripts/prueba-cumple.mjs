@@ -1085,10 +1085,28 @@ console.log("\n--- el perfil ---");
   // que lo hacia. Sin el boton, tiene que decir por donde se va.
   vale(/"ELIGELA EN EDITAR PERFIL"/.test(paginaP),
     "y quien no tiene avatar lee por donde se elige");
-  // Las dos caras comparten altura, asi que una rejilla sin tope creceria con
-  // cada carta nueva y estiraria tambien el frente.
-  vale(/\.perf-dorso \.perf-elige\{[^}]*max-height:\d+px;overflow-y:auto/.test(paginaP),
-    "la rejilla del avatar tiene tope, para no estirar el frente");
+  // Las dos caras comparten altura, asi que una rejilla sin freno creceria
+  // con cada carta nueva y estiraria tambien el frente. Comprobado con 48
+  // cartas: sin freno la tarjeta se va a 786px y se lleva el frente.
+  //
+  // Esto lo vigilaba un max-height en PIXELES, y el numero fijo fue el
+  // problema: no sabe cuanto sitio hay. Bajo de 118 a 104 al meter aqui el
+  // boton de los avisos y empezo a cortar una fila en el telefono teniendo
+  // 80px vacios debajo. Asi que ahora se exige lo contrario: que NO haya un
+  // numero fijo, y que esten las dos piezas que hacen de freno.
+  vale(!/\.perf-dorso \.perf-elige\{[^}]*max-height:\d+px/.test(paginaP),
+    "la rejilla del avatar no lleva un tope en pixeles, que no sabe cuanto sitio hay");
+  // flex-basis 0: con basis auto su contenido contaria para el alto de la
+  // tarjeta y volveria a estirar el frente. Es LA pieza que lo impide.
+  vale(/\.perf-dorso \.perf-elige\{[^}]*flex:1 1 0/.test(paginaP) &&
+       /\.perf-dorso \.perf-elige\{[^}]*min-height:0/.test(paginaP),
+    "sino que parte de cero, que es lo que le impide mandar en el alto de la tarjeta");
+  // Y max-content impide lo contrario: que se infle por encima de lo que
+  // tiene que enseñar cuando hay pocas cartas.
+  vale(/\.perf-dorso \.perf-elige\{[\s\S]{0,120}?max-height:max-content/.test(paginaP),
+    "y no crece mas que sus propias cartas");
+  vale(/\.perf-dorso \.perf-elige\{[\s\S]{0,160}?overflow-y:auto/.test(paginaP),
+    "y si aun asi no caben, se desplaza");
   // La lista la manda el servidor: escrita en la pagina, quitar un color de
   // alla dejaria aqui un boton que siempre falla.
   vale(/p\.colores && p\.colores\.length/.test(paginaP) && !/#f0bf3f',\s*'#45f3ff/.test(paginaP),

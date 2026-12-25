@@ -944,10 +944,6 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 /* A quien prefiere no ver animaciones se le cambia la cara sin voltearla. */
 @media (prefers-reduced-motion:reduce){ .perf-flip{transition:none} }
 .perf-carta{border:2px solid var(--acento);background:#0a0a0a;margin:0}
-/* El dorso es mas corto que el frente —que lleva ilustracion, cifras y
-   medallas— y el alto lo manda el mas alto de los dos. Centrado, el hueco que
-   sobra queda repartido y parece el dorso de una carta; arrimado arriba
-   parecia que faltaba algo por cargar. */
 /* Arrimado arriba y NO centrado. Centrado quedaba mejor cuando detras solo
    habia el nombre y los colores, pero ahora hay cuatro cosas: si no caben
    —un perfil sin avatar tiene el frente mas corto, y el alto lo manda el
@@ -962,10 +958,28 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 /* Lo que va debajo de un campo respira un poco mas. */
 .perf-dorso .perf-campo{margin:0 0 12px}
 .perf-dorso .perf-tonos{margin:0 0 14px}
-/* Con tope y desplazable: las dos caras comparten altura, asi que sin tope el
-   dorso creceria con cada carta nueva y estiraria tambien el frente, que se
-   quedaria con un hueco debajo de las medallas. */
-.perf-dorso .perf-elige{margin-top:0;max-height:104px;overflow-y:auto;padding-right:2px}
+/* LA TIRA COGE EL HUECO QUE SOBRA, y nunca mas que su contenido.
+
+   El tope hace falta: las dos caras comparten altura, asi que sin el la tira
+   creceria con cada carta y estiraria tambien el frente. Comprobado con 48
+   cartas: sin tope la tarjeta se va a 786px y se lleva el frente con ella.
+
+   Lo que no funcionaba era que el tope fuera un NUMERO FIJO, porque no puede
+   saber cuanto sitio hay. Empezo en 118px y bajo a 104 al meter el boton de
+   las notificaciones aqui dentro; con 11 cartas en un telefono la tira pide
+   114, asi que se quedaba 10px corta y cortaba una fila por la mitad... con
+   80px de tarjeta vacios justo debajo. En escritorio no se notaba nunca:
+   ahi caben 10 columnas y todo entra en dos filas.
+
+   flex-basis 0 es lo que impide que la tira mande en el alto: con basis auto
+   su contenido contaria para la altura de la tarjeta y volveria a estirar el
+   frente. Y max-content es lo que impide lo contrario, que se infle por
+   encima de lo que tiene que enseñar cuando hay pocas cartas.
+
+   Si alguien vuelve a meter algo en esta cara, NO hay que retocar ningun
+   numero: la tira cede el sitio sola. */
+.perf-dorso .perf-elige{margin-top:0;flex:1 1 0;min-height:0;max-height:max-content;
+  overflow-y:auto;padding-right:2px}
 /* El boton y, al lado, en que estado esta. El boton dice lo que pasa al
    pulsarlo; el estado se lee aparte, que si no se confunden. */
 /* En columna y no en fila: con el boton nombrando las notificaciones y el
