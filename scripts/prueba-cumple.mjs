@@ -1730,11 +1730,15 @@ vale((pagina.match(/class="casa"/g) || []).length === 1 &&
   // pelo, igual que los que el frente repasa por su cuenta.
   vale(/\.dorso\.es-gold\{--hot:var\(--oro\)/.test(pagina),
     "el dorso de una STRICKE es dorado");
-  vale(/\.dorso\.es-gold\{[^}]*--trama:rgba\(240,191,63/.test(pagina),
-    "y la cuadricula tambien, que es un blanco escrito a pelo");
+  // Las rayas del fondo son NEGRAS, asi que no hay nada que repasar en la
+  // STRICKE: lo que se vuelve dorado es la tinta. Con la cuadricula, que
+  // era blanca, si habia que repasarla; si alguien vuelve a poner un fondo
+  // claro, esto se lo recuerda.
+  vale(!/--trama/.test(pagina),
+    "el fondo del dorso no lleva tinta que repasar en una STRICKE");
   vale(/\.dorso\.es-gold \.dorso-est\{filter:drop-shadow\(0 0 7px rgba\(240,191,63/.test(pagina) &&
-       /\.dorso\.es-gold \.dorso-nom\{text-shadow:0 0 14px rgba\(240,191,63/.test(pagina),
-    "y los dos halos, que no siguen a la variable");
+       /\.dorso\.es-gold \.dorso-nom,\.dorso\.es-gold \.dorso-nom-g\{[\s\S]{0,60}?rgba\(240,191,63/.test(pagina),
+    "y los dos halos, que no siguen a la variable, en las dos lineas");
   vale(/detras\.classList\.toggle\("es-gold", !!gold\)/.test(pagina),
     "y se pone dorado con el frente, que es la misma carta por detras");
 
@@ -1755,21 +1759,40 @@ vale((pagina.match(/class="casa"/g) || []).length === 1 &&
   // sitio: cinco estrellas, el nombre en dos lineas y cinco estrellas.
   vale((marca.match(/href="#e5"/g) || []).length === 10,
     "el rotulo lleva las cinco estrellas arriba y las cinco abajo");
-  vale(marca.includes("RICKSTAR<br>TRADING CARD GAME"),
-    "y el nombre se parte igual que en la entrada");
+  // Las dos lineas van en elementos distintos, no partidas con un <br>,
+  // porque cada una tiene su tamaño. El corte sigue siendo el de la
+  // entrada y por la misma razon: "RICKSTAR TRADING" junto se lee como un
+  // nombre.
+  vale(marca.includes('<p class="dorso-nom-g">RICKSTAR</p>') &&
+       marca.includes('<p class="dorso-nom">TRADING CARD GAME</p>'),
+    "el nombre se corta donde en la entrada, con una linea por tamaño");
   vale(pagina.includes('<p class="entra-marca">RICKSTAR<br>TRADING CARD GAME</p>'),
-    "que es como sigue estando alla");
+    "y la entrada sigue cortandolo igual");
+  // RICKSTAR mide lo mismo de ancho que la linea de abajo. La fuente es
+  // monoespaciada, asi que eso es 17 caracteres contra 8: la cuenta va
+  // escrita como 17/8 y no como 2.125 para que las dos queden atadas si
+  // alguien toca --nom. Medido en el navegador: 2.125 clavado.
+  vale(/\.dorso-nom\{font-size:var\(--nom\)\}/.test(pagina) &&
+       /\.dorso-nom-g\{font-size:calc\(var\(--nom\) \* 17 \/ 8\)\}/.test(pagina),
+    "y RICKSTAR abarca el mismo ancho que TRADING CARD GAME, 17 letras contra 8");
   // Centrado en la carta entera: el rotulo es el unico hijo en flujo.
   vale(/\.dorso\{[^}]*place-items:center/.test(pagina),
     "el rotulo va en el centro de la carta");
-  vale(/\.dorso-cuad\{[^}]*position:absolute/.test(pagina),
-    "y ni la cuadricula ni el logo lo descentran");
-  // La cuadricula atada al ancho de la carta y no a 38px fijos: con una
-  // medida fija la misma carta saldria con cuatro casillas en el escritorio
-  // y con nueve en un telefono.
-  vale(/\.dorso-cuad\{[^}]*background-size:calc\(11 \* var\(--u\)\)/.test(pagina.replace(/\s+/g, " ")) ||
-       /background-size:calc\(11 \* var\(--u\)\) calc\(11 \* var\(--u\)\)/.test(pagina),
-    "la cuadricula mide en var(--u), asi que caen las mismas casillas en todas las pantallas");
+  vale(/\.dorso-rayas\{[^}]*position:absolute/.test(pagina) &&
+       /\.dorso-logo\{[^}]*position:absolute/.test(pagina),
+    "y ni las rayas ni el logo lo descentran: el rotulo es el unico hijo en flujo");
+  // El fondo son las rayas de tubo, que en este juego SI son material de
+  // carta: las llevan todas las ilustraciones. Antes habia la cuadricula
+  // del cuerpo de la pagina y se leia como fondo de pantalla, no como
+  // carta; por eso se cambio. Si alguien la devuelve, que sea a sabiendas.
+  vale(/\.dorso-rayas\{[\s\S]{0,160}?repeating-linear-gradient\(0deg,rgba\(0,0,0,\.42\) 0 1px,transparent 1px 3px\)/.test(pagina),
+    "el fondo del dorso son las rayas de tubo, las mismas de las ilustraciones");
+  vale(!/dorso-cuad/.test(pagina),
+    "y no queda la cuadricula, que se leia como fondo de pagina");
+  // El dorso no pinta fondo propio: hereda el degradado de .cara, que es
+  // el material del frente. Con un negro plano la carta parecia dos cosas.
+  vale(!/\.dorso\{[^}]*background:/.test(pagina),
+    "y el dorso es del mismo material que el frente, no un negro aparte");
 
   vale((pagina.match(/class="cara dorso"/g) || []).length === 1 &&
        (pagina.match(/\.dorso\{/g) || []).length === 1,
