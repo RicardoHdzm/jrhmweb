@@ -433,6 +433,66 @@ p{margin:0}
   -webkit-mask-position:center;mask-position:center;
   -webkit-mask-size:100% 100%;mask-size:100% 100%}
 
+/* ---------------- el dorso ----------------
+   La cara de atras, y es IGUAL en las 48 cartas. Eso no es pereza: un dorso
+   distinto por carta no es un dorso, es otro frente. Lo que hace que un
+   monton de cartas se lea como una baraja es justo que por detras no se
+   distingan, asi que aqui no va el numero, ni el nombre, ni las estrellas de
+   rareza: NADA que diga que carta es. Si alguna vez se pide poner algo de
+   eso aqui, lo que se esta pidiendo es un segundo frente.
+
+   Todo se dibuja con --hot, que es lo que deja el dorso dorado de una
+   STRICKE casi gratis: .dorso.es-gold redefine la variable y el marco, el
+   rotulo, las estrellas y el logo se van detras de una vez, igual que en el
+   frente.
+
+   El giro lo lleva .flip, que ya tenia preserve-3d y su transicion de cuando
+   el dorso era el formulario de la invitacion; lo unico que le faltaba era
+   una cara detras. La inclinacion de la carta vive en #tilt, que es el
+   padre, asi que las dos transformaciones no se pisan: una voltea la carta
+   sobre si misma y la otra la ladea entera. */
+.flip.girada{transform:rotateY(180deg)}
+/* A quien prefiere no ver animaciones se le cambia la cara sin voltearla,
+   igual que en el perfil. */
+@media (prefers-reduced-motion:reduce){ .flip{transition:none} }
+.dorso{transform:rotateY(180deg);padding:0;background:#070707;
+  display:grid;place-items:center;--trama:rgba(255,255,255,.12)}
+/* La cuadricula del cuerpo de la pagina, con una diferencia: alla son 38px
+   fijos y aqui va atada al ancho de la carta. Con una medida fija la misma
+   carta saldria con cuatro casillas en el escritorio y con nueve en un
+   telefono; atada, siempre caen las mismas.
+   Va en su propia capa y no en el fondo de .dorso porque .cara ya pinta un
+   degradado ahi y se lo comeria. */
+.dorso-cuad{position:absolute;inset:0;
+  background-size:calc(11 * var(--u)) calc(11 * var(--u));
+  background-image:linear-gradient(var(--trama) 1px,transparent 1px),
+                   linear-gradient(90deg,var(--trama) 1px,transparent 1px)}
+/* El rotulo del juego, el mismo de la pantalla de entrada: cinco estrellas,
+   el nombre en dos lineas y cinco estrellas. El corte tras RICKSTAR es el de
+   alla y por la misma razon, que "RICKSTAR TRADING" junto se lee como un
+   nombre. Centrado en la carta entera y sin placa detras, tambien como en la
+   entrada: el halo ya lo despega de la cuadricula. */
+.dorso-rotulo{position:relative;display:grid;gap:calc(2.6 * var(--u));justify-items:center}
+.dorso-est{height:calc(2.6 * var(--u));width:auto;display:block;fill:var(--hot);
+  filter:drop-shadow(0 0 7px rgba(255,255,255,.45))}
+.dorso-nom{font-size:calc(3.9 * var(--u));color:var(--hot);letter-spacing:.06em;
+  line-height:1.9;text-align:center;margin:0;text-shadow:0 0 14px rgba(255,255,255,.45)}
+/* El logo, anclado al pie y NO apilado bajo el rotulo: asi el rotulo se
+   queda en el centro de verdad de la carta y no colgado un poco arriba.
+   Va en SVG y no con la mascara del frente. Son nueve rectangulos solidos
+   —el GIF esta hecho de eso y nada mas— y un <rect> no sale a medias en
+   ningun navegador, que es exactamente lo que nos costo dos despliegues
+   con la mascara del frente. */
+.dorso-logo{position:absolute;left:50%;transform:translateX(-50%);
+  bottom:calc(5 * var(--u));width:27%;display:block;color:var(--hot)}
+/* La STRICKE. El marco y el texto los arrastra --hot; a mano quedan la
+   trama, que es un blanco escrito a pelo, y los dos halos, que son los
+   mismos que el frente tambien repasa por su cuenta. */
+.dorso.es-gold{--hot:var(--oro);--trama:rgba(240,191,63,.14);
+  box-shadow:0 0 0 4px #000,0 0 38px rgba(240,191,63,.24)}
+.dorso.es-gold .dorso-est{filter:drop-shadow(0 0 7px rgba(240,191,63,.5))}
+.dorso.es-gold .dorso-nom{text-shadow:0 0 14px rgba(240,191,63,.5)}
+
 .pie{display:grid;gap:calc(1.3 * var(--u))}
 .xp{display:flex;gap:1px;height:calc(2.2 * var(--u));padding:1px;border:1px solid var(--line);background:#000}
 .xp i{flex:1;background:rgba(255,255,255,.1)}
@@ -1612,7 +1672,8 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 
   <div class="cartel" id="cartel">
     <div class="tilt" id="tilt">
-      <div class="flip" id="flip">
+      <div class="flip" id="flip" role="button" tabindex="0"
+           aria-label="Ver el dorso de la carta">
 
         <!-- ---------- frente ---------- -->
         <div class="cara frente" id="frente">
@@ -1659,6 +1720,20 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
           <span class="brillo"></span>
         </div>
 
+        <!-- ---------- dorso ---------- -->
+        <!-- Igual en las 48 cartas, a proposito: el porque, en el CSS.
+             Las estrellas son las mismas del rotulo de la entrada, el
+             mismo dibujo del mismo sitio. -->
+        <div class="cara dorso" id="dorso">
+          <span class="dorso-cuad"></span>
+          <div class="dorso-rotulo">
+            <svg class="dorso-est" viewBox="0 0 59 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#e5"/><use href="#e5" x="12.5"/><use href="#e5" x="25"/><use href="#e5" x="37.5"/><use href="#e5" x="50"/></svg>
+            <p class="dorso-nom">RICKSTAR<br>TRADING CARD GAME</p>
+            <svg class="dorso-est" viewBox="0 0 59 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#e5"/><use href="#e5" x="12.5"/><use href="#e5" x="25"/><use href="#e5" x="37.5"/><use href="#e5" x="50"/></svg>
+          </div>
+          <svg class="dorso-logo" viewBox="0 0 1308 249" fill="currentColor" role="img" aria-label="JRHM.STUDIO"><rect x="1" y="124" width="124" height="124"/><rect x="149" y="1" width="124" height="247"/><rect x="296" y="1" width="125" height="247"/><rect x="444" y="1" width="124" height="124"/><rect x="592" y="1" width="124" height="247"/><rect x="740" y="124" width="124" height="124"/><rect x="887" y="1" width="125" height="247"/><rect x="1035" y="1" width="124" height="247"/><rect x="1183" y="1" width="124" height="247"/></svg>
+          <span class="brillo"></span>
+        </div>
 
       </div>
     </div>
@@ -2091,6 +2166,14 @@ function pintaCarta(a, copias, deColeccion, gold){
 
   var frente = document.getElementById("frente");
   if(frente) frente.classList.toggle("es-gold", !!gold);
+  // El dorso va dorado con el frente: es la misma carta por detras.
+  var detras = document.getElementById("dorso");
+  if(detras) detras.classList.toggle("es-gold", !!gold);
+  // Y se abre SIEMPRE de cara, aunque la anterior se dejara volteada.
+  // Esta es la unica puerta por la que se enseña una carta, asi que
+  // enderezarla aqui las cubre todas: el sobre, la coleccion, la forja
+  // y la ultima que saliste.
+  if(window.cartaALaVista) window.cartaALaVista(true);
 
   var cual = document.getElementById("cual");
   if(cual){
@@ -2221,6 +2304,9 @@ function rasga(){
 
 function cierraSobre(){
   document.body.classList.remove("abriendo", "abierto");
+  // La carta cerrada no se ve, pero sigue en la pagina: sin esto cogeria
+  // el tabulador y se podria voltear a ciegas algo que no esta delante.
+  if(window.cartaALaVista) window.cartaALaVista(false);
 }
 
 // Que serie se va a abrir. Empieza en la de siempre y solo cambia si el
@@ -2373,6 +2459,74 @@ function pintaSeries(sinElegir){
   escena.addEventListener("pointerup", suelta);
   escena.addEventListener("pointerleave", suelta);
   escena.addEventListener("pointercancel", suelta);
+})();
+
+/* ===== la carta se voltea =====
+   Tocar la carta abierta la gira y enseña el dorso; tocarla otra vez la
+   devuelve.
+
+   LO DELICADO ES DISTINGUIR UN TOQUE DE UN ARRASTRE. La carta se ladea
+   siguiendo el dedo —la inclinacion, aqui arriba—, asi que CADA gesto
+   que se haga encima acaba en un pointerup sobre ella. Si girara con
+   cualquiera, no se podria ladear la carta sin que diera media vuelta,
+   que es justo el gesto con el que la gente la mira. Por eso solo cuenta
+   si el dedo casi no se movio y no se quedo apoyado.
+
+   Se escucha pointerup y no click a proposito: en tactil un click llega
+   igual despues de arrastrar, asi que no serviria de filtro.
+
+   La carta no lleva ningun boton dentro (la forja y los mandos viven
+   fuera, en .mandos), asi que no hay nada que pueda comerse el toque.
+   Si algun dia se le mete uno, hay que pararle el pointerup aqui. */
+(function(){
+  var flip = document.getElementById("flip");
+  var frente = document.getElementById("frente");
+  var dorso = document.getElementById("dorso");
+  if(!flip || !frente || !dorso) return;
+
+  function voltea(si){
+    flip.classList.toggle("girada", si);
+    // inert: la cara que esta de espaldas no se toca, no se tabula y no
+    // la lee un lector de pantalla. backface-visibility la esconde de la
+    // vista y nada mas; sin esto se leeria la carta dos veces.
+    frente.inert = si;
+    dorso.inert = !si;
+    flip.setAttribute("aria-label", si ? "Ver el frente de la carta"
+                                       : "Ver el dorso de la carta");
+  }
+
+  // Lo que llama pintaCarta al enseñar una carta y cierraSobre al
+  // guardarla. Enderezarla es parte de ponerla delante: una carta que se
+  // abre de espaldas parece un fallo.
+  window.cartaALaVista = function(si){
+    voltea(false);
+    flip.inert = !si;
+  };
+  window.cartaALaVista(false);
+
+  var x0 = 0, y0 = 0, t0 = 0, cuenta = false;
+  flip.addEventListener("pointerdown", function(ev){
+    x0 = ev.clientX; y0 = ev.clientY; t0 = Date.now(); cuenta = true;
+  });
+  flip.addEventListener("pointerup", function(ev){
+    if(!cuenta) return;
+    cuenta = false;
+    // Diez pixeles y medio segundo. Mas estrecho y un pulso normal no
+    // gira la carta; mas ancho y un ladeo corto la gira sin querer.
+    if(Math.abs(ev.clientX - x0) > 10 || Math.abs(ev.clientY - y0) > 10) return;
+    if(Date.now() - t0 > 500) return;
+    blip("sel");
+    voltea(!flip.classList.contains("girada"));
+  });
+  flip.addEventListener("pointercancel", function(){ cuenta = false; });
+
+  // Con el teclado no hay arrastre que valga: Enter y espacio giran y ya.
+  flip.addEventListener("keydown", function(ev){
+    if(ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    blip("sel");
+    voltea(!flip.classList.contains("girada"));
+  });
 })();
 
 

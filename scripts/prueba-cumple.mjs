@@ -1671,6 +1671,115 @@ vale((pagina.match(/class="casa"/g) || []).length === 1 &&
      (pagina.match(/class="casa-logo"/g) || []).length === 1,
   "y sale una sola vez en la carta");
 
+// --- el dorso de la carta ---
+// La carta se voltea al tocarla y enseña el dorso. Lo que se vigila aqui no
+// es como queda, es lo que lo rompe sin avisar.
+{
+  const i = pagina.indexOf('<div class="cara dorso"');
+  // Se busca dorso-logo A PARTIR DEL MARCADO: la clase sale antes en el CSS,
+  // y buscando desde el principio el trozo salia vacio y las guardas pasaban
+  // solas sin mirar nada.
+  const fin = pagina.indexOf("</div>", pagina.indexOf("dorso-logo", i));
+  const marca = i >= 0 ? pagina.slice(i, fin > i ? fin : i) : "";
+  vale(marca.length > 0, "la carta tiene cara de atras");
+
+  // LO MAS IMPORTANTE DE TODO ESTO: el dorso es IGUAL en las 48 cartas.
+  // Un dorso distinto por carta no es un dorso, es un segundo frente, y lo
+  // que hace que un monton de cartas se lea como una baraja es justo que por
+  // detras no se distingan. Asi que nada de lo que identifica una carta
+  // puede acabar aqui.
+  vale(!/id="(num|quien|arte|estrellas|cual|el-sello)"/.test(marca),
+    "y no dice QUE carta es: ni numero, ni nombre, ni ilustracion, ni rareza");
+  vale(!/pintaCarta[\s\S]{0,1200}dorso-(nom|est|logo)/.test(pagina),
+    "y nadie le escribe nada al pintar una carta");
+
+  // El giro. .flip ya traia preserve-3d y su transicion de cuando el dorso
+  // era el formulario; lo que se añadio es la cara y la clase que la gira.
+  vale(/\.flip\.girada\{transform:rotateY\(180deg\)\}/.test(pagina),
+    "la carta se voltea con una clase");
+  vale(/\.dorso\{[^}]*transform:rotateY\(180deg\)/.test(pagina),
+    "y el dorso esta puesto del reves, que si no se veria en espejo");
+  vale(/\.cara\{[^}]*backface-visibility:hidden/.test(pagina),
+    "y la cara de espaldas no se transparenta");
+  vale(/prefers-reduced-motion:reduce\)\{ \.flip\{transition:none\} \}/.test(pagina),
+    "y a quien prefiere no ver animaciones se le cambia la cara sin voltearla");
+
+  // El filtro del toque. La carta se ladea siguiendo el dedo, asi que CADA
+  // gesto encima acaba en un pointerup sobre ella: sin filtro, no se podria
+  // ladear la carta sin que diera media vuelta.
+  vale(/flip\.addEventListener\("pointerup"/.test(pagina),
+    "el giro escucha pointerup");
+  vale(!/flip\.addEventListener\("click"/.test(pagina),
+    "y no click, que en tactil llega igual despues de arrastrar y no filtra nada");
+  vale(/Math\.abs\(ev\.clientX - x0\) > 10 \|\| Math\.abs\(ev\.clientY - y0\) > 10/.test(pagina),
+    "y un arrastre no la gira");
+  vale(/Date\.now\(\) - t0 > 500/.test(pagina),
+    "ni dejar el dedo apoyado");
+
+  // La cara que esta de espaldas no se toca, no se tabula y no se lee.
+  vale(/frente\.inert = si/.test(pagina) && /dorso\.inert = !si/.test(pagina),
+    "la cara de atras no coge el tabulador ni la lee un lector de pantalla");
+  // Y la carta cerrada tampoco: sigue en la pagina aunque no se vea.
+  vale(/cierraSobre\(\)\{[\s\S]{0,400}?cartaALaVista\(false\)/.test(pagina),
+    "y al cerrarla deja de cogerlo del todo");
+  vale(/pintaCarta[\s\S]{0,2000}?cartaALaVista\(true\)/.test(pagina),
+    "al abrir una carta se endereza: ninguna se abre de espaldas");
+
+  // El oro. Todo el dorso se dibuja con --hot, asi que la STRICKE sale casi
+  // sola; a mano quedan la trama y los dos halos, que son blancos escritos a
+  // pelo, igual que los que el frente repasa por su cuenta.
+  vale(/\.dorso\.es-gold\{--hot:var\(--oro\)/.test(pagina),
+    "el dorso de una STRICKE es dorado");
+  vale(/\.dorso\.es-gold\{[^}]*--trama:rgba\(240,191,63/.test(pagina),
+    "y la cuadricula tambien, que es un blanco escrito a pelo");
+  vale(/\.dorso\.es-gold \.dorso-est\{filter:drop-shadow\(0 0 7px rgba\(240,191,63/.test(pagina) &&
+       /\.dorso\.es-gold \.dorso-nom\{text-shadow:0 0 14px rgba\(240,191,63/.test(pagina),
+    "y los dos halos, que no siguen a la variable");
+  vale(/detras\.classList\.toggle\("es-gold", !!gold\)/.test(pagina),
+    "y se pone dorado con el frente, que es la misma carta por detras");
+
+  // El logo va en SVG y no con la mascara del frente. Son nueve rectangulos
+  // solidos y un <rect> no sale a medias en ningun navegador, que es
+  // exactamente lo que costo dos despliegues con la mascara.
+  // Ver [[jrhmweb-safari-solo-lo-ve-rick]]: la pantalla que hay a mano es
+  // Chromium y dio por buenas dos versiones rotas.
+  {
+    const lg = marca.slice(marca.indexOf("dorso-logo"));
+    vale((lg.match(/<rect /g) || []).length === 9,
+      "el logo del dorso son los nueve rectangulos del GIF, dibujados");
+    vale(!/mask/.test(lg), "y no una mascara, que es lo que fallo en el iPhone");
+    vale(/width:27%/.test(pagina) && /\.dorso-logo\{[^}]*position:absolute/.test(pagina),
+      "y va anclado al pie, no apilado bajo el rotulo");
+  }
+  // El rotulo es el de la pantalla de entrada, el mismo dibujo del mismo
+  // sitio: cinco estrellas, el nombre en dos lineas y cinco estrellas.
+  vale((marca.match(/href="#e5"/g) || []).length === 10,
+    "el rotulo lleva las cinco estrellas arriba y las cinco abajo");
+  vale(marca.includes("RICKSTAR<br>TRADING CARD GAME"),
+    "y el nombre se parte igual que en la entrada");
+  vale(pagina.includes('<p class="entra-marca">RICKSTAR<br>TRADING CARD GAME</p>'),
+    "que es como sigue estando alla");
+  // Centrado en la carta entera: el rotulo es el unico hijo en flujo.
+  vale(/\.dorso\{[^}]*place-items:center/.test(pagina),
+    "el rotulo va en el centro de la carta");
+  vale(/\.dorso-cuad\{[^}]*position:absolute/.test(pagina),
+    "y ni la cuadricula ni el logo lo descentran");
+  // La cuadricula atada al ancho de la carta y no a 38px fijos: con una
+  // medida fija la misma carta saldria con cuatro casillas en el escritorio
+  // y con nueve en un telefono.
+  vale(/\.dorso-cuad\{[^}]*background-size:calc\(11 \* var\(--u\)\)/.test(pagina.replace(/\s+/g, " ")) ||
+       /background-size:calc\(11 \* var\(--u\)\) calc\(11 \* var\(--u\)\)/.test(pagina),
+    "la cuadricula mide en var(--u), asi que caen las mismas casillas en todas las pantallas");
+
+  vale((pagina.match(/class="cara dorso"/g) || []).length === 1 &&
+       (pagina.match(/\.dorso\{/g) || []).length === 1,
+    "el dorso tiene una sola regla y sale una sola vez");
+  // .perf-dorso es otra clase y otro sitio: el que gira para editar el
+  // perfil. Si algun dia se cruzan, esto lo canta.
+  vale(!/\.perf-dorso[^{]*\{[^}]*place-items:center/.test(pagina),
+    "y no se ha cruzado con el dorso del perfil, que es otra cosa");
+}
+
 // --- la cuenta atras, encima de los botones ---
 // Estaba debajo, en una fila que el grid le inventaba al no tener area.
 {
@@ -2004,13 +2113,24 @@ vale(panel.includes("fPlato = fPlato === clave ? null : clave;"),
 // dentro del perfil; el tope sigue haciendo falta para los que quedan.
 vale(/\.btn\{[^}]*padding:12px clamp\(/.test(pagina),
   "y el relleno cede en pantallas estrechas, para que ninguno parta en dos lineas");
-// El boton de ASISTENCIA abria el dorso de la carta, que era el formulario.
-// Los dos se fueron con la fiesta. Se vigila que no vuelva uno sin el otro:
-// con el giro puesto y sin dorso, la carta se da la vuelta y enseña un fondo
-// vacio; con el dorso puesto y sin ruta, el formulario no guardaria nada.
+// El boton de ASISTENCIA abria el dorso de la carta, que era el formulario de
+// la invitacion, y los dos se fueron con la fiesta.
+//
+// El dorso VOLVIO el 25 dic 2026, pero como dorso de verdad: la marca del
+// juego, igual en las 48 cartas. Lo que esta guarda vigilaba sigue valiendo,
+// solo que al reves: antes era que no hubiera dorso, porque un giro sin cara
+// detras enseña un fondo vacio; ahora es que la cara que hay NO sea otra vez
+// un formulario, que es lo que no debe volver.
 vale(!/ASISTENCIA/.test(pagina), "no queda ningun rastro de la asistencia en la pagina");
-vale((pagina.match(/class="cara/g) || []).length === 1,
-  "y la carta de la escena tiene una sola cara, asi que no hay nada que girar");
+vale((pagina.match(/class="cara/g) || []).length === 2,
+  "la carta de la escena tiene dos caras, el frente y el dorso, y ni una mas");
+{
+  const i = pagina.indexOf('<div class="cara dorso"');
+  const f = pagina.indexOf("</div>", pagina.indexOf("dorso-logo", i));
+  const atras = i >= 0 && f > i ? pagina.slice(i, f) : "";
+  vale(atras.length > 0 && !/<input|<label|<form|<select|<textarea/.test(atras),
+    "y el dorso es la marca del juego, no un formulario como el de antes");
+}
 
 // --- la portada ---
 // Las cinco estrellas arriba y las cinco abajo, con el dibujo de las cartas.
