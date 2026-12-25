@@ -29,7 +29,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="RICKSTAR TCG">
-<link rel="manifest" href="/cumple/app.webmanifest">
+<link rel="manifest" href="/tcg/app.webmanifest">
 
 <!-- Open Graph: lo que se ve al pegar el enlace en WhatsApp.
      og.png lo genera scripts/og-cumple.mjs leyendo el logo de favicon.gif; la
@@ -38,9 +38,9 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="RICKSTAR TRADING CARD GAME">
 <meta property="og:description" content="Cartas coleccionables, trueques y batallas · 48 cartas en dos series">
-<meta property="og:url" content="https://jrhm.studio/cumple/">
+<meta property="og:url" content="https://jrhm.studio/tcg/">
 <meta property="og:locale" content="es_MX">
-<meta property="og:image" content="https://jrhm.studio/cumple/og.png">
+<meta property="og:image" content="https://jrhm.studio/tcg/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -48,7 +48,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RICKSTAR TRADING CARD GAME">
 <meta name="twitter:description" content="Cartas coleccionables, trueques y batallas · 48 cartas en dos series">
-<meta name="twitter:image" content="https://jrhm.studio/cumple/og.png">
+<meta name="twitter:image" content="https://jrhm.studio/tcg/og.png">
 
 <link rel="preload" href="/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
 
@@ -2197,7 +2197,7 @@ function blip(cual){
 })();
 
 /* ===== invitación con nombre =====
-   /cumple/?para=Lu pone el nombre en la carta y lo deja puesto en el
+   /tcg/?para=Lu pone el nombre en la carta y lo deja puesto en el
    formulario. El valor viene de la URL y no se confía: se recorta, se filtra a
    letras y se escribe con textContent, nunca como HTML. */
 (function(){
@@ -3937,7 +3937,7 @@ var comparteLienzo = null;
     boton.disabled = true;
     esperaPix().then(function(){
       comparteLienzo(dibuja(), "carta-de-rick.png",
-        "Me toco esta carta en la invitacion de Rick: jrhm.studio/cumple",
+        "Me toco esta carta en Rickstar TCG: jrhm.studio/tcg",
         function(){ boton.disabled = false; });
     });
   });
@@ -6454,7 +6454,7 @@ var musicaBatalla;
     // Pase lo que pase con la peticion se sale igual: si falla, quedarse con
     // los botones muertos y el cuadro abierto seria peor que recargar.
     try{ await fetch("/api/cumple/salir", { method: "POST" }); }catch(e){}
-    location.href = "/cumple/";
+    location.href = "/tcg/";
   });
 
   (async function(){
@@ -6554,8 +6554,41 @@ var musicaBatalla;
     // que ademas es lo unico que acepta Safari.
     var mirado = (async function(){
       if(!hayApi) return;
+      // Primero se barre lo que dejo la mudanza de /cumple/ a /tcg/.
+      // El service worker viejo sigue registrado en el navegador, con su
+      // alcance y con su suscripcion VIVA, y el servidor sigue teniendo esa
+      // direccion guardada. Si no se quita, quien tuviera los avisos
+      // puestos los recibiria DOS VECES: una por la suscripcion vieja y
+      // otra por la nueva.
+      // Se va con la suya, asi que el interruptor aparecera apagado y hay
+      // que volver a darle una vez. Es el precio de la mudanza y solo lo
+      // paga quien ya los tenia puestos.
+      // Si el aviso al servidor no sale —por ejemplo sin sesion— no pasa
+      // nada: la suscripcion ya esta muerta en el navegador, y una muerta
+      // se borra sola en el primer envio.
+      // Esto se puede quitar cuando ya no quede nadie con el registro
+      // viejo; mientras tanto, en una visita normal no hace nada.
       try{
-        reg = await navigator.serviceWorker.register("/cumple/sw.js", { scope: "/cumple/" });
+        var viejas = await navigator.serviceWorker.getRegistrations();
+        for(var i = 0; i < viejas.length; i++){
+          if(viejas[i].scope.indexOf("/cumple/") < 0) continue;
+          try{
+            var sv = await viejas[i].pushManager.getSubscription();
+            if(sv){
+              var ida = sv.endpoint;
+              await sv.unsubscribe();
+              await fetch("/api/cumple/avisos-fuera", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ endpoint: ida })
+              });
+            }
+          }catch(e){}
+          try{ await viejas[i].unregister(); }catch(e){}
+        }
+      }catch(e){}
+      try{
+        reg = await navigator.serviceWorker.register("/tcg/sw.js", { scope: "/tcg/" });
         suscripcion = await reg.pushManager.getSubscription();
       }catch(e){ /* sin avisos se juega igual */ }
     })();
@@ -6651,7 +6684,7 @@ var musicaBatalla;
             return;
           }
 
-          if(!reg) reg = await navigator.serviceWorker.register("/cumple/sw.js", { scope: "/cumple/" });
+          if(!reg) reg = await navigator.serviceWorker.register("/tcg/sw.js", { scope: "/tcg/" });
           await navigator.serviceWorker.ready;
 
           var rc = await fetch("/api/cumple/avisos-clave", { headers: { "Accept": "application/json" } });

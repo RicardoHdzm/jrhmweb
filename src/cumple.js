@@ -1,4 +1,4 @@
-// El juego de cartas de /cumple/.
+// El juego de cartas de /tcg/.
 //
 // Cada invitado entra con su correo (liga magica, sin contraseña), abre un
 // sobre por ranura horaria y cambia cartas con los demas. El esquema de la
@@ -551,19 +551,17 @@ async function mandaLiga(env, correo, nombre, liga) {
 // se la reenvien.
 function correoSobre(nombre, liga, kitAhora) {
   return {
-    subject: 'Tu sobre del cumple de Rick',
+    subject: 'Tu sobre de Rickstar TCG',
     text:
         `Hola ${nombre}:\n\n` +
         `Abre esta liga para entrar a tu coleccion.\n\n${liga}\n\n` +
         `Guarda este correo: la misma liga te sirve para entrar las veces que ` +
         `quieras, desde el telefono o la computadora.\n\n` +
         (kitAhora
-          ? `Por ser la semana del evento, arrancas con ${kitAhora} sobres de ` +
-            `regalo ademas del tuyo.\n\n`
+          ? `Arrancas con ${kitAhora} sobres de regalo ademas del tuyo.\n\n`
           : '') +
         `Despues cae un sobre nuevo cada cuatro horas (2, 6 y 10, mañana y ` +
-        `tarde), y el 23, dia del evento, cada hora. Las cartas se cambian con ` +
-        `los demas invitados.\n\n` +
+        `tarde). Las cartas se cambian con los demas jugadores.\n\n` +
         `Si no pediste esto, puedes ignorarlo.\n`,
       html: `
         <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:480px">
@@ -576,12 +574,12 @@ function correoSobre(nombre, liga, kitAhora) {
              sirve para entrar las veces que quieras, desde el telefono o la
              computadora.</p>
           ${kitAhora
-            ? `<p style="font-size:14px"><b>Por ser la semana del evento, arrancas con
-                 ${kitAhora} sobres de regalo</b> ademas del tuyo.</p>`
+            ? `<p style="font-size:14px"><b>Arrancas con ${kitAhora} sobres de
+                 regalo</b> ademas del tuyo.</p>`
             : ''}
           <p style="font-size:14px">Despues cae un sobre nuevo cada cuatro horas
-             (2, 6 y 10, mañana y tarde), y el 23, dia del evento, cada hora. Las
-             cartas se cambian con los demas invitados.</p>
+             (2, 6 y 10, mañana y tarde). Las cartas se cambian con los demas
+             jugadores.</p>
           <p style="color:#999;font-size:13px">Si no pediste esto, puedes ignorarlo.</p>
         </div>
       `,
@@ -644,7 +642,7 @@ async function entrar(request, env) {
     .run();
 
   const origen = new URL(request.url).origin;
-  const liga = `${origen}/cumple/?e=${jeton}`;
+  const liga = `${origen}/tcg/?e=${jeton}`;
   if (!(await mandaLiga(env, correo, nombre, liga))) {
     // Si el correo no salio, esta liga no existe para nadie: se borra. Si se
     // quedara, el freno de los quince minutos le diria al siguiente intento
@@ -1887,7 +1885,7 @@ async function creaTrueque(request, env, ctx) {
     t: 'Te proponen un intercambio',
     c: usuario.nombre + ' quiere ' + nombraCarta(pide, gold),
     g: 'tru',
-    u: '/cumple/'
+    u: '/tcg/'
   });
 
   return json({ id: r.id, hecho: true });
@@ -2995,7 +2993,7 @@ async function adminLiga(request, env) {
     .bind(huella, u.correo, u.nombre, ahora, ahora + DURA_LIGA)
     .run();
 
-  const liga = `${new URL(request.url).origin}/cumple/?e=${jeton}`;
+  const liga = `${new URL(request.url).origin}/tcg/?e=${jeton}`;
   if (!(await mandaLiga(env, u.correo, u.nombre, liga))) {
     await env.CUMPLE_DB.prepare('DELETE FROM ligas WHERE huella = ?').bind(huella).run();
     return mal('Resend no lo acepto.', 502);
@@ -3032,7 +3030,7 @@ async function adminSobres(request, env, ctx) {
     t: n === 1 ? 'Te regalaron un sobre' : 'Te regalaron ' + n + ' sobres',
     c: n === 1 ? 'Ya puedes abrirlo.' : 'Ya puedes abrirlos.',
     g: 'sob',
-    u: '/cumple/'
+    u: '/tcg/'
   });
 
   return json({ regalados: n });
@@ -3274,7 +3272,7 @@ export async function porLaHora(env, ahora = Date.now()) {
       t: 'Tienes un sobre',
       c: 'Ya puedes abrirlo.',
       g: 'sob',
-      u: '/cumple/'
+      u: '/tcg/'
     });
     avisados++;
   }

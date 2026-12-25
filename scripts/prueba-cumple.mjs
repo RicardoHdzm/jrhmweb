@@ -1,4 +1,4 @@
-// Prueba del juego de cartas de /cumple/ contra el Worker corriendo en local.
+// Prueba del juego de cartas de /tcg/ contra el Worker corriendo en local.
 //
 // Por qué existe: el juego tiene reglas que no se ven mirando la pantalla —
 // que una ranura horaria no se pueda gastar dos veces, que nadie acepte un
@@ -809,7 +809,7 @@ console.log("\n--- el perfil ---");
   // que no es que falten: es que todavia no les toca.
   const catP = JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8"));
   const esqP = readFileSync(join(RAIZ, "schema.sql"), "utf8");
-  const paginaP = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+  const paginaP = readFileSync(join(RAIZ, "public/tcg/index.html"), "utf8");
 
   for (const t of TABLAS) sql(`DELETE FROM ${t}`);
   const unoP = await entra("perfa@ejemplo.test", "Perfila", 0);
@@ -1101,7 +1101,7 @@ console.log("\n--- el perfil ---");
 console.log("\n--- los amigos ---");
 {
   // Por lo mismo que arriba: pagina/esq se declaran mas abajo en el archivo.
-  const paginaA = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+  const paginaA = readFileSync(join(RAIZ, "public/tcg/index.html"), "utf8");
   const esqA = readFileSync(join(RAIZ, "schema.sql"), "utf8");
 
   for (const t of TABLAS) sql("DELETE FROM " + t);
@@ -1434,7 +1434,7 @@ vale(muyLargos.length === 0,
 
 
 
-const pagina = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+const pagina = readFileSync(join(RAIZ, "public/tcg/index.html"), "utf8");
 vale(/modoGold \? g\.strickes : g\.cartas/.test(pagina) && /ya la tiene/.test(pagina) &&
   /le falta/.test(pagina),
   "al elegir que ofrecer, la invitacion mira lo que el otro ya tiene");
@@ -2165,7 +2165,7 @@ vale(desfasadas.length === 0,
 // con "max-age=31536000, immutable", asi que quien ya tenga theme.mp3 no lo
 // vuelve a pedir en un año. Cambiar los bytes sin cambiar la marca no le llega
 // a nadie que haya entrado una sola vez.
-const htmlCumple = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+const htmlCumple = readFileSync(join(RAIZ, "public/tcg/index.html"), "utf8");
 const pistas = [...htmlCumple.matchAll(/src="(audio\/[^"?]+\.mp3)(\?v=[0-9a-f]{8})?"/g)];
 vale(pistas.length === 2, "las dos pistas de musica estan declaradas (hay " + pistas.length + ")");
 const pistasSinMarca = pistas.filter((m) => !m[2]);
@@ -2288,7 +2288,7 @@ const correoLiga = await new Promise((listo) => {
     sacaFn("mandaLiga") + "\nreturn { mandaLiga };"
   )(async (_u, o) => { listo(JSON.parse(o.body)); return { ok: true }; });
   armado.mandaLiga({ RESEND_API_KEY: "x", FROM_EMAIL: "a@b" }, "x@y.test", "Rick",
-    "https://jrhm.studio/cumple/?e=TOKENDEPRUEBA");
+    "https://jrhm.studio/tcg/?e=TOKENDEPRUEBA");
 });
 const correoTodo = correoLiga.text + correoLiga.html;
 vale(!/media hora|vence/i.test(correoTodo), "el correo no promete que la liga venza");
@@ -3020,11 +3020,11 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     {
       vale(pagina.includes('<link rel="apple-touch-icon" href="/icono-180.png">'),
         "declara el icono de la pantalla de inicio");
-      vale(pagina.includes('<link rel="manifest" href="/cumple/app.webmanifest">'),
+      vale(pagina.includes('<link rel="manifest" href="/tcg/app.webmanifest">'),
         "y el manifest");
 
       let man = null;
-      try { man = JSON.parse(readFileSync(join(RAIZ, "public/cumple/app.webmanifest"), "utf8")); } catch {}
+      try { man = JSON.parse(readFileSync(join(RAIZ, "public/tcg/app.webmanifest"), "utf8")); } catch {}
       vale(man !== null, "el manifest es JSON valido");
 
       // Que los ficheros esten de verdad y sean PNG: un icono declarado y que
@@ -3067,8 +3067,84 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
           "el nombre bajo el icono es el mismo en iOS y en el manifest (" +
             (m ? m[1] : "falta") + ")");
       }
-      vale(man !== null && man.scope === "/cumple/" && man.start_url === "/cumple/",
-        "y se queda dentro de /cumple/");
+      vale(man !== null && man.scope === "/tcg/" && man.start_url === "/tcg/",
+        "y se queda dentro de /tcg/");
+    }
+
+    // --- la mudanza de /cumple/ a /tcg/ ---
+    // El juego vivio en /cumple/ hasta el 24 de diciembre de 2026. Lo que se
+    // vigila aqui no es que la carpeta se llame distinto, es que NADIE se
+    // quede fuera por el cambio: las ligas que ya salieron por correo y los
+    // iconos que la gente se puso en la pantalla de inicio apuntan a la
+    // direccion vieja y son lo unico que tienen para entrar.
+    {
+      // En la pagina no puede quedar ninguna direccion vieja. Se descuenta
+      // /api/cumple/, que NO se mudo, y el comentario del barrido, que habla
+      // de la mudanza precisamente.
+      const sueltas = (pagina.match(/\/cumple\//g) || []).length
+        - (pagina.match(/\/api\/cumple\//g) || []).length
+        - (pagina.match(/mudanza de \/cumple\/ a \/tcg\//g) || []).length
+        - (pagina.match(/indexOf\("\/cumple\/"\)/g) || []).length;
+      vale(sueltas === 0, "en la pagina no queda ninguna direccion de /cumple/" +
+        (sueltas ? ", y quedan " + sueltas : ""));
+
+      // Se lee aqui y no se usa la de mas abajo: aquella vive dentro de
+      // otro bloque y todavia no existe a esta altura.
+      const obrero = readFileSync(join(RAIZ, "src/worker.js"), "utf8").split("\r\n").join("\n");
+
+      // El worker tiene que redirigir, y tiene que conservar lo que venga
+      // detras. Si se perdiera la consulta, alguien que abra su liga del
+      // correo —que es /cumple/?e=TOKEN— llegaria a /tcg/ sin token y se
+      // quedaria fuera con la unica llave que tiene.
+      vale(/pathname === '\/cumple' \|\| pathname\.startsWith\('\/cumple\/'\)/.test(obrero),
+        "el worker reconoce la direccion vieja, con barra y sin ella");
+      vale(obrero.includes("destino.pathname = '/tcg' + pathname.slice('/cumple'.length)"),
+        "y la traduce conservando lo que venga detras");
+      vale(/new URL\(request\.url\)[\s\S]{0,200}?Response\.redirect\(destino\.toString\(\), 301\)/.test(obrero),
+        "con la consulta intacta, que es la que lleva el ?e= de la liga");
+
+      // La API se queda donde estaba, y eso es deliberado: moverla es lo
+      // unico que podria tirar a alguien con una pestaña vieja abierta.
+      vale(obrero.includes("pathname.startsWith('/api/cumple/')"),
+        "y la API no se mudo");
+
+      // La cache del navegador va por ruta. Sin mover estas dos reglas, las
+      // ilustraciones y el audio se quedan sin regla y vuelven a pedirse en
+      // cada visita.
+      let cabeceras = "";
+      try { cabeceras = readFileSync(join(RAIZ, "public/_headers"), "utf8"); } catch {}
+      vale(cabeceras.includes("/tcg/img/*") && cabeceras.includes("/tcg/audio/*"),
+        "las ilustraciones y el audio siguen teniendo su regla de cache");
+      vale(!cabeceras.includes("/cumple/"),
+        "y no quedan reglas apuntando a la carpeta vieja");
+
+      // El service worker viejo sigue registrado en el navegador de quien ya
+      // entro, con su suscripcion viva. Sin barrerlo, quien tuviera los
+      // avisos puestos los recibiria DOS VECES. Y tiene que barrerse ANTES
+      // de registrar el nuevo, que si no se cruzan.
+      const barrido = pagina.indexOf("navigator.serviceWorker.getRegistrations()");
+      const alta = pagina.indexOf('navigator.serviceWorker.register("/tcg/sw.js"');
+      vale(barrido > 0 && alta > 0 && barrido < alta,
+        "se barre el service worker viejo antes de registrar el nuevo");
+      vale(/getRegistrations\(\)[\s\S]{0,600}?avisos-fuera/.test(pagina),
+        "y se le avisa al servidor para que no siga mandando a la vieja");
+
+      // El correo que lleva la liga hablaba de la fiesta del 23 en presente,
+      // y se sigue mandando hoy a quien pida entrar. Se mira SOLO el cuerpo
+      // de correoSobre: por el archivo hay comentarios que nombran el evento
+      // para explicar de donde salen el kit y las ranuras, y esos son
+      // historia correcta, no texto que lea nadie.
+      {
+        const i = fuente.indexOf("function correoSobre(");
+        const f = fuente.indexOf("async function entrar(", i);
+        const correo = i >= 0 && f > i ? fuente.slice(i, f) : "";
+        vale(correo.length > 0 && !/semana del evento|dia del evento/.test(correo),
+          "el correo de la liga ya no habla de la fiesta");
+        vale(!/cumple de Rick/.test(correo),
+          "ni su asunto");
+        vale(/cada cuatro horas/.test(correo),
+          "y sigue diciendo cada cuanto cae un sobre");
+      }
     }
     {
       vale(pagina.includes('id="refresca"'), "hay un boton para forzar la actualizacion");
@@ -3473,7 +3549,7 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   // Las dos pistas existen de verdad. Si el fichero no esta, el cambio de
   // pista deja la batalla en silencio y no se entera nadie hasta la fiesta.
   ["audio/theme.mp3", "audio/battle.mp3"].forEach((f) => {
-    vale(readdirSync(join(RAIZ, "public/cumple/audio")).includes(f.split("/")[1]),
+    vale(readdirSync(join(RAIZ, "public/tcg/audio")).includes(f.split("/")[1]),
       "existe " + f);
   });
   vale(/<audio id="audio-bat"[^>]*src="audio\/battle\.mp3\?v=[0-9a-f]{8}"[^>]*loop><\/audio>/.test(pagina),
@@ -3915,14 +3991,14 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
 
 console.log("\n--- los avisos al telefono ---");
 {
-  const paginaAv = readFileSync(join(RAIZ, "public/cumple/index.html"), "utf8");
+  const paginaAv = readFileSync(join(RAIZ, "public/tcg/index.html"), "utf8");
   const esqAv = readFileSync(join(RAIZ, "schema.sql"), "utf8");
   const fuenteAv = readFileSync(join(RAIZ, "src/cumple.js"), "utf8").split("\r\n").join("\n");
   const push = readFileSync(join(RAIZ, "src/push.js"), "utf8").split("\r\n").join("\n");
   const obrero = readFileSync(join(RAIZ, "src/worker.js"), "utf8").split("\r\n").join("\n");
   const ajustes = readFileSync(join(RAIZ, "wrangler.jsonc"), "utf8");
   let sw = "";
-  try { sw = readFileSync(join(RAIZ, "public/cumple/sw.js"), "utf8"); } catch {}
+  try { sw = readFileSync(join(RAIZ, "public/tcg/sw.js"), "utf8"); } catch {}
 
   // --- el aviso del sobre que se enciende solo ---
   //

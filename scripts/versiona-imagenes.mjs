@@ -40,7 +40,7 @@ export function sinMarca(img) {
 
 export function marcaEsperada(img) {
   const ruta = sinMarca(img);
-  return ruta + "?v=" + marcaDe(readFileSync(join(RAIZ, "public/cumple", ruta)));
+  return ruta + "?v=" + marcaDe(readFileSync(join(RAIZ, "public/tcg", ruta)));
 }
 
 export function versiona() {
@@ -66,7 +66,7 @@ export function versiona() {
 // "max-age=31536000, immutable", asi que un navegador que ya tenga theme.mp3
 // no lo vuelve a pedir NUNCA en un año. Sin marca, cambiar los bytes no le
 // llega a nadie que ya haya entrado una vez.
-export const PAGINA = join(RAIZ, "public/cumple/index.html");
+export const PAGINA = join(RAIZ, "public/tcg/index.html");
 
 export function versionaAudio() {
   const crudo = readFileSync(PAGINA, "utf8");

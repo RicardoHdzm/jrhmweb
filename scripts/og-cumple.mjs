@@ -58,5 +58,5 @@ const png = Buffer.concat([
   trozo("IDAT", zlib.deflateSync(filas, { level: 9 })),
   trozo("IEND", Buffer.alloc(0)),
 ]);
-fs.writeFileSync("public/cumple/og.png", png);
-console.log("public/cumple/og.png  " + W + "x" + H + "  " + (png.length / 1024).toFixed(1) + " KB");
+fs.writeFileSync("public/tcg/og.png", png);
+console.log("public/tcg/og.png  " + W + "x" + H + "  " + (png.length / 1024).toFixed(1) + " KB");

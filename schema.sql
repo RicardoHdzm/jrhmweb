@@ -1,4 +1,4 @@
--- Base del juego de cartas de /cumple/ (Cloudflare D1).
+-- Base del juego de cartas de /tcg/ (Cloudflare D1).
 --
 -- Se aplica con:
 --   npx wrangler d1 execute cumple --remote --file=schema.sql

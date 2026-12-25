@@ -260,7 +260,28 @@ export default {
       return handleContact(request, env);
     }
 
-    // El juego de cartas de la invitacion (ver src/cumple.js).
+    // El juego vivia en /cumple/ y se mudo a /tcg/ el 24 de diciembre de
+    // 2026. No se puede cortar por lo sano: las ligas de acceso que ya
+    // salieron por correo apuntan ahi, y tambien los iconos que la gente se
+    // puso en la pantalla de inicio. Asi que la direccion vieja redirige.
+    //
+    // Se conserva TODO lo que venga detras: la ruta, para que /cumple/sw.js
+    // o una ilustracion caigan donde toca, y la consulta, que es la que
+    // lleva ?e= (la liga de acceso) y ?para= (el nombre en la carta).
+    // Perder la consulta dejaria a alguien fuera con su propia liga.
+    //
+    // Mismo dominio, asi que la cookie de sesion (Path=/) viaja igual y
+    // nadie pierde la suya por la mudanza.
+    if (pathname === '/cumple' || pathname.startsWith('/cumple/')) {
+      const destino = new URL(request.url);
+      destino.pathname = '/tcg' + pathname.slice('/cumple'.length);
+      return Response.redirect(destino.toString(), 301);
+    }
+
+    // La API del juego NO se mudo. Se queda en /api/cumple/ a proposito:
+    // no se ve, y moverla es lo unico de todo esto que podria tirar a
+    // alguien en mitad de una partida si se le queda una pestaña vieja
+    // abierta llamando a la direccion de antes (ver src/cumple.js).
     if (pathname.startsWith('/api/cumple/')) {
       return atiendeCumple(request, env, pathname.slice('/api/cumple/'.length), ctx);
     }

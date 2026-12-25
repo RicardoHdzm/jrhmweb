@@ -28,14 +28,14 @@ self.addEventListener('push', (ev) => {
     // encontraria la pantalla llena de "te propusieron un intercambio".
     tag: d.g || 'rickstar',
     renotify: true,
-    data: { ir: d.u || '/cumple/' }
+    data: { ir: d.u || '/tcg/' }
   };
   ev.waitUntil(self.registration.showNotification(titulo, opciones));
 });
 
 self.addEventListener('notificationclick', (ev) => {
   ev.notification.close();
-  const destino = (ev.notification.data && ev.notification.data.ir) || '/cumple/';
+  const destino = (ev.notification.data && ev.notification.data.ir) || '/tcg/';
 
   // Si el juego ya esta abierto en alguna parte, se trae esa ventana al frente
   // en vez de abrir otra. Abrir una segunda deja a la persona con dos copias
@@ -43,9 +43,9 @@ self.addEventListener('notificationclick', (ev) => {
   ev.waitUntil((async () => {
     const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of abiertas) {
-      if (c.url.indexOf('/cumple/') >= 0) {
+      if (c.url.indexOf('/tcg/') >= 0) {
         await c.focus();
-        if (c.navigate && destino !== '/cumple/') { try { await c.navigate(destino); } catch (e) {} }
+        if (c.navigate && destino !== '/tcg/') { try { await c.navigate(destino); } catch (e) {} }
         return;
       }
     }
