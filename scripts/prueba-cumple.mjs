@@ -85,7 +85,8 @@ async function entra(correo, nombre, retraso) {
 
 // amigos va antes que usuarios: apunta a usuarios con ON DELETE CASCADE, y
 // borrar primero al dueño dejaria el orden a merced de la clave ajena.
-const TABLAS = ["amigos", "trueques", "cartas", "sobres", "sesiones", "ligas", "usuarios"];
+const TABLAS = ["loteria_dentro", "loteria_salas", "loteria_tablas", "amigos", "trueques",
+  "cartas", "sobres", "sesiones", "ligas", "usuarios"];
 
 // El calculo de sobres del worker, recortado y traido aqui. Se recorta en vez
 // de importar porque src/cumple.js es un modulo de Worker y traerlo entero
@@ -2706,8 +2707,11 @@ vale(pagina.includes('id="col-tab-gold"') && pagina.includes('data-pane="pane-go
     "y la serie pesa ANTES que la rareza, que es lo que saca la Expansion del medio");
   vale(/if\(!\(lista\[i\]\.serie in SERIEN\)\) SERIEN\[lista\[i\]\.serie\] = Object\.keys\(SERIEN\)\.length;/.test(pagina),
     "el orden de las series sale de como vienen las cartas, sin una segunda lista");
-  vale((pagina.match(/\.sort\(porSerieYRareza\)/g) || []).length === 2,
-    "y lo usan las dos rejillas: las cartas y las STRICKES");
+  // Tres: las dos rejillas de la coleccion y el elegidor de la loteria, que
+  // tiene que ofrecer las cartas en el MISMO orden en que las acabas de ver
+  // en tu coleccion; si ordenara por su cuenta, armar la tabla seria buscar.
+  vale((pagina.match(/\.sort\(porSerieYRareza\)/g) || []).length === 3,
+    "y lo usan las tres rejillas: las cartas, las STRICKES y el elegidor de la loteria");
   vale((pagina.match(/x\.rareza - y\.rareza/g) || []).length === 1,
     "la rareza se compara en un solo sitio, asi que nadie vuelve a ordenar por su cuenta");
 }
@@ -3038,13 +3042,13 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // click sobre la capa.
   vale(!/capa\.addEventListener\("click"/.test(pagina),
     "ninguna ventana se cierra tocando fuera");
-  // Seis: reglas, compartir, intercambiar, elegir carta, duelo y perfil. Eran
-  // siete hasta que la coleccion se metio dentro del perfil y dejo de tener
-  // ventana propia. El numero cambia cuando se añade o se quita un panel, y esa
+  // Ocho: reglas, compartir, intercambiar, elegir carta, duelo, perfil, amigos
+  // y la loteria. La coleccion tuvo ventana propia hasta que se metio dentro
+  // del perfil. El numero cambia cuando se añade o se quita un panel, y esa
   // es la gracia: obliga a mirar si el nuevo tambien se cerraba tocando fuera,
   // que es el accidente que esto vino a cortar.
   const avisos = (pagina.match(/Tocar fuera no cierra: solo el boton/g) || []).length;
-  vale(avisos === 7, "y las siete lo dicen donde estaba el cierre (" + avisos + ")");
+  vale(avisos === 8, "y las ocho lo dicen donde estaba el cierre (" + avisos + ")");
   // Escape si sigue valiendo: no se pulsa sin querer, y en el telefono ni
   // existe, que es donde estaba el problema.
   // DOS de burbuja, no cuatro. Uno se fue con la ventana de la coleccion, que
@@ -4412,6 +4416,276 @@ console.log("\n--- los avisos al telefono ---");
     "y una suscripcion muerta se borra sola");
   vale(/sub: quienSoy/.test(push) && !/mailto:/.test(push),
     "y en los avisos no viaja ningun correo");
+}
+
+
+console.log("\n--- la loteria ---");
+{
+  const paginaL = readFileSync(join(RAIZ, "public/tcg/index.html"), "utf8");
+  const esqL = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+  const fuenteL = readFileSync(join(RAIZ, "src/cumple.js"), "utf8").split("\r\n").join("\n");
+
+  // --- el esquema ---
+  for (const t of ["loteria_tablas", "loteria_salas", "loteria_dentro"]) {
+    vale(new RegExp("CREATE TABLE IF NOT EXISTS " + t + " \\(").test(esqL), "existe la tabla " + t);
+  }
+  // El codigo es la llave de la sala: dos salas vivas con el mismo mandarian a
+  // dos personas a partidas distintas.
+  vale(/codigo  TEXT    NOT NULL UNIQUE/.test(esqL), "el codigo de sala es unico");
+  // La tabla se COPIA al entrar. Sin la copia, un trueque hecho fuera deja un
+  // agujero en una partida en marcha.
+  vale(/CREATE TABLE IF NOT EXISTS loteria_dentro \([\s\S]{0,400}?tabla   TEXT    NOT NULL/.test(esqL),
+    "y la tabla de cada quien se copia dentro de la sala, no se consulta");
+  vale(/PRIMARY KEY \(sala, usuario\)/.test(esqL), "y nadie puede estar dos veces en la misma sala");
+
+  // LA COMA DE usuarios. Esto no es de la loteria, pero se descubrio armandola
+  // y el fallo era mudo: faltaba la coma despues de "avatar TEXT", asi que
+  // SQLite leia "avatar" con tipo "TEXT color TEXT" y la columna color NO
+  // EXISTIA en una base creada de cero. Produccion no se entero porque el
+  // CREATE TABLE IF NOT EXISTS no se ejecuta nunca con la tabla ya hecha, pero
+  // el esquema habia dejado de poder reconstruir la base, que es para lo que
+  // esta. Se comprueba contando columnas de verdad, no buscando la coma.
+  {
+    const cuerpo = esqL.match(/CREATE TABLE IF NOT EXISTS usuarios \(([\s\S]*?)\n\);/)[1]
+      .split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    const columnas = cuerpo.split(",").map((c) => c.trim().split(/\s+/)[0]).filter(Boolean);
+    vale(columnas.includes("avatar") && columnas.includes("color"),
+      "avatar y color son dos columnas de usuarios, no una pegada a la otra");
+  }
+
+  // --- LA BARAJA, QUE ESTA DOS VECES ---
+  //
+  // Es la guarda mas importante de esta seccion. La misma funcion vive en
+  // src/cumple.js y en la pagina, y tiene que dar EXACTAMENTE lo mismo: si se
+  // separan, el servidor y los telefonos dejan de coincidir en quien gano y el
+  // fallo no da error en ninguna parte, simplemente cada uno enseña un ganador
+  // distinto. Se recorta contando llaves y no con un patron, que un patron se
+  // para en la primera llave suelta y corta la funcion a medias.
+  function sacaBaraja(t) {
+    const i = t.indexOf("function barajaDe(semilla, nums) {");
+    if (i < 0) return null;
+    let n = 0;
+    for (let j = t.indexOf("{", i); j < t.length; j++) {
+      if (t[j] === "{") n++;
+      else if (t[j] === "}") { n--; if (n === 0) return t.slice(i, j + 1); }
+    }
+    return null;
+  }
+  const barajaSrv = sacaBaraja(fuenteL);
+  const barajaPag = sacaBaraja(paginaL);
+  const mismaLetra = (t) => (t || "").replace(/\r/g, "").split("\n").map((l) => l.trim()).join("\n");
+  vale(!!barajaSrv && !!barajaPag, "barajaDe esta en el servidor y en la pagina");
+  vale(mismaLetra(barajaSrv) === mismaLetra(barajaPag),
+    "y las DOS COPIAS son la misma letra por letra, que si no cada uno canta otra baraja");
+  // Math.random daria una baraja distinta en cada telefono.
+  vale(/Math\.imul/.test(barajaSrv) && !/Math\.random/.test(barajaSrv),
+    "y no usa Math.random, que no se puede repetir en otro aparato");
+
+  // Que de verdad baraja: permutacion, no sorteo con reemplazo.
+  {
+    const hacer = new Function("return " + barajaSrv)();
+    const nums = Array.from({ length: 48 }, (_, i) => String(i + 1).padStart(3, "0"));
+    const a = hacer("semilla-de-prueba", nums);
+    const b = hacer("semilla-de-prueba", nums);
+    const c = hacer("otra-semilla", nums);
+    vale(a.length === 48 && new Set(a).size === 48, "la baraja sale entera y sin repetidas");
+    vale(JSON.stringify(a) === JSON.stringify(b), "la misma semilla da la misma baraja");
+    vale(JSON.stringify(a) !== JSON.stringify(c), "y otra semilla da otra");
+    vale(JSON.stringify(a) !== JSON.stringify(nums), "y no devuelve el monton tal cual");
+  }
+
+  // El desempate tiene que ser el MISMO en los dos lados, y no depender de que
+  // peticion llega antes: si dependiera, dos telefonos escribirian ganadores
+  // distintos para la misma partida.
+  vale(/ultima === mejor\.cuando && d\.usuario < mejor\.usuario/.test(fuenteL),
+    "el servidor desempata por el id mas bajo");
+  vale(/ultimo === mejor\.cuando && g\.id < mejor\.id/.test(paginaL),
+    "y la pagina desempata igual");
+
+  // --- lo que hace que esto no cueste lecturas ---
+  //
+  // La sala guarda semilla y hora, NO el cante. Si alguien mete una columna de
+  // "carta cantada" vuelven las ocho lecturas cada dos segundos.
+  vale(!/loteria_salas[\s\S]{0,600}?cantada|loteria_salas[\s\S]{0,600}?carta   TEXT/.test(esqL),
+    "la sala no guarda que carta ha salido: guarda la semilla y la hora");
+  // Y durante la partida la pagina NO sondea: solo corre un reloj local.
+  vale(/tic = setInterval\(function\(\)\{ if\(actualiza\) actualiza\(\); \}, 250\)/.test(paginaL),
+    "durante la partida solo corre un reloj local, que no pregunta nada");
+  vale(/reloj = setInterval\(function\(\)\{ refresca\(false\); \}, 3000\)/.test(paginaL),
+    "y solo se sondea en la antesala, cada tres segundos");
+
+  // para() NO puede cancelar la peticion del final. Lo hacia, y como pinta()
+  // llama a ritmo() -> para() justo DESPUES de que pintaPartida la programara,
+  // la mataba y la bandera impedia reprogramarla: la partida se quedaba en el
+  // tablero para siempre, sin ganador. Pasaba siempre que se repintaba despues
+  // del cante que la gana, que es justo lo que hace el reintento.
+  {
+    const cuerpoPara = paginaL.match(/function para\(\)\{([\s\S]*?)\n  \}/);
+    vale(!!cuerpoPara && !/unaMas/.test(cuerpoPara[1]),
+      "para() no cancela la peticion del final, que la mataba antes de salir");
+  }
+  vale(/if\(unaMas\)\{ clearTimeout\(unaMas\); unaMas = null; \}\s*\n\s*pedidoFinal = false;/.test(paginaL),
+    "y esa peticion solo la tira quien cierra el panel");
+
+  // --- que el que pierde se entere ---
+  //
+  // La resuelve EL PRIMERO que pregunta, y en cuanto pasa a 'hecha' dejaria de
+  // ser "su sala" para los demas: el que gana veia que gano y los otros siete
+  // la pantalla vacia.
+  vale(/s\.estado = 'hecha' AND s\.movida > \?/.test(fuenteL),
+    "una sala recien acabada sigue siendo tuya un rato, para ver quien gano");
+  vale(/const LOTERIA_RESULTADO = /.test(fuenteL), "y hay un plazo escrito para eso");
+  vale(/sala\.estado === 'hecha'\) gana = sala\.gana/.test(fuenteL),
+    "y si ya la resolvio otro, se cuenta lo que quedo guardado");
+  // Y VOLVER no se lo pide al servidor: la sala tiene que seguir ahi para los
+  // demas, asi que pedir salir no la quitaba de tu pantalla y el boton no
+  // hacia nada.
+  vale(/finVisto = sala\.codigo;/.test(paginaL),
+    "VOLVER aparta la sala acabada en el navegador, no en el servidor");
+
+  // caducaSala NO puede matar una sala por haber cantado la baraja entera: la
+  // baraja dura dos minutos y el momento en que el telefono pregunta quien
+  // gano es justo cuando se le acaba. Con la sala muriendo a los 125s, un
+  // telefono que preguntaba cinco segundos tarde se la encontraba caducada y
+  // la partida se quedaba sin ganador.
+  {
+    const cuerpoCad = fuenteL.match(/async function caducaSala\(db, sala, ahora\) \{([\s\S]*?)\n\}/);
+    vale(!!cuerpoCad && !/48/.test(cuerpoCad[1]),
+      "una sala en juego no muere por haber cantado toda la baraja, solo por abandono");
+  }
+
+  // --- las reglas ---
+  vale(/const LOTERIA_HUECOS = 12;/.test(fuenteL), "la tabla son 12 cartas");
+  vale(/const LOTERIA_MIN = 2;/.test(fuenteL) && /const LOTERIA_MAX = 8;/.test(fuenteL),
+    "y la sala es de 2 a 8");
+  // El alfabeto del codigo no puede llevar I, O, 0 ni 1: se dicta en voz alta.
+  vale(/const LOTERIA_ABC = '[A-Z2-9]+';/.test(fuenteL) &&
+    !/const LOTERIA_ABC = '[^']*[IO01]/.test(fuenteL),
+    "el codigo no usa I, O, 0 ni 1, que se confunden al dictarlo");
+  // Y la tabla se comprueba contra lo que TIENES cada vez, no solo al guardarla.
+  vale(/async function tablaDe\(db, usuario, ahora\)[\s\S]{0,700}?coleccionDe\(db, usuario\)/.test(fuenteL),
+    "la tabla se revalida contra tu coleccion, que una carta se puede intercambiar");
+  vale(/async function tablaDe[\s\S]{0,900}?if \(!abiertas\.has\(n\)\) return null;/.test(fuenteL),
+    "y ninguna carta puede ser de una serie que no ha abierto");
+  // Empezar dos veces es un telefono lento, no un error.
+  vale(/if \(sala\.estado === 'jugando' && sala\.arranca\) return json\(\{ ok: true, arranca: sala\.arranca \}\);/.test(fuenteL),
+    "tocar EMPEZAR dos veces contesta la misma hora, no un error");
+
+  // --- lo que no se puede filtrar ---
+  // En la antesala no viaja ni la semilla ni la tabla de nadie: con la semilla
+  // se sabria la baraja entera antes de empezar.
+  vale(/const jugando = \(sala\.estado === 'jugando' \|\| sala\.estado === 'hecha'\) && sala\.arranca;/.test(fuenteL),
+    "la semilla y las tablas solo viajan con la partida ya arrancada");
+  vale(/tabla: jugando \? leeLista\(f\.tabla\) : null,/.test(fuenteL),
+    "y la tabla de los demas no se manda en la antesala");
+  // Invitar es solo a amigos confirmados, y con el mismo 404 que para alguien
+  // que no existe: no se confirma quien es amigo de quien.
+  vale(/if \(!amigo \|\| amigo\.estado !== 'si'\) return mal\('No encontramos a esa persona\.', 404\);/.test(fuenteL),
+    "solo se invita a amigos confirmados, y con el mismo 404 que para un desconocido");
+  // Un codigo que no existe, uno caducado y uno ya empezado dan lo mismo: si no,
+  // se podrian averiguar codigos a base de probar.
+  vale((fuenteL.match(/Ese codigo no es de ninguna sala\./g) || []).length >= 2,
+    "un codigo malo y una sala cerrada contestan lo mismo");
+  // Los nombres los escribe cada quien.
+  vale(!/innerHTML\s*=\s*[^;]*g\.nombre/.test(paginaL) && /n\.textContent = g\.nombre/.test(paginaL),
+    "los nombres de la sala se escriben con textContent");
+  // El aviso usa los nombres de campo CORTOS que lee el service worker. Con
+  // titulo/cuerpo/url el aviso llega en blanco y no da error en ninguna parte.
+  vale(/t: 'Te invitan a una loteria',[\s\S]{0,200}?g: 'lot',/.test(fuenteL),
+    "el aviso de invitacion usa t/c/g/u, que es lo que lee el service worker");
+
+  // --- las rutas ---
+  for (const r of ["loteria", "loteria-tabla", "loteria-sala", "loteria-entrar",
+                   "loteria-fuera", "loteria-empezar", "loteria-invita"]) {
+    vale(new RegExp("ruta === '" + r + "'").test(fuenteL), "hay ruta para " + r);
+  }
+
+  // --- la pared de los que todavia no llegan a doce ---
+  //
+  // Medido en produccion: 14 de los 68 jugadores tienen menos de doce cartas
+  // distintas. Si el lobby les ofreciera ARMAR MI TABLA, entrarian, pondrian
+  // las cinco que tienen y GUARDAR se quedaria apagado sin decir por que. Es
+  // la primera pantalla de uno de cada cinco, asi que se dice de frente.
+  vale(/var bastan = tengo >= HUECOS;/.test(paginaL) &&
+    /armar\.disabled = !lista && !bastan;/.test(paginaL),
+    "con menos de doce cartas distintas el lobby no ofrece armar la tabla");
+  vale(/"Te faltan " \+ \(HUECOS - tengo\) \+ " cartas distintas"/.test(paginaL),
+    "y lo dice con el numero, no con un boton que no lleva a ningun sitio");
+  // Y cuenta SOLO las que se pueden cantar: una de una serie sin abrir no
+  // sirve para la tabla, asi que tampoco cuenta para llegar a doce.
+  vale(/return Object\.keys\(mis\)\.filter\(function\(n\)\{ return mis\[n\] > 0 && PORNUM\[n\]; \}\)\.length;/.test(paginaL),
+    "contando solo las de series abiertas, que es la misma regla del servidor");
+
+  // =================== y ahora de verdad, contra el servidor ===================
+  const uno = await entra("loteria1@local.test", "Loteria Uno", 0);
+  const dos = await entra("loteria2@local.test", "Loteria Dos", 0);
+  const ids = sql("SELECT id, correo FROM usuarios WHERE correo LIKE 'loteria%@local.test' ORDER BY correo");
+  const id1 = ids[0].id, id2 = ids[1].id;
+  // Se les dan cartas a mano: juntar doce distintas abriendo sobres seria
+  // media suite de sorteos y lo que se prueba aqui no es el sorteo.
+  const num = (i) => String(i).padStart(3, "0");
+  for (let i = 1; i <= 14; i++) {
+    sql(`INSERT INTO cartas (usuario, num, origen, gold, obtenida) VALUES (${id1}, '${num(i)}', 'sobre', 0, ${Date.now()})`);
+  }
+  for (let i = 5; i <= 18; i++) {
+    sql(`INSERT INTO cartas (usuario, num, origen, gold, obtenida) VALUES (${id2}, '${num(i)}', 'sobre', 0, ${Date.now()})`);
+  }
+
+  const doce1 = Array.from({ length: 12 }, (_, i) => num(i + 1));
+  const doce2 = Array.from({ length: 12 }, (_, i) => num(i + 5));
+
+  vale((await uno("loteria-sala", {})).status !== 200, "sin tabla armada no se abre sala");
+  vale((await uno("loteria-tabla", { cartas: doce1.slice(0, 11) })).status !== 200, "once cartas no son una tabla");
+  vale((await uno("loteria-tabla", { cartas: [doce1[0], ...doce1.slice(0, 11)] })).status !== 200, "ni una repetida");
+  vale((await uno("loteria-tabla", { cartas: [...doce1.slice(0, 11), "020"] })).status !== 200, "ni una que no tengas");
+  vale((await uno("loteria-tabla", { cartas: [...doce1.slice(0, 11), "999"] })).status !== 200, "ni una que no existe");
+  vale((await uno("loteria-tabla", { cartas: doce1 })).status === 200, "doce que si tienes, si");
+  vale((await dos("loteria-tabla", { cartas: doce2 })).status === 200, "y la del otro tambien");
+
+  const abierta = await uno("loteria-sala", {});
+  vale(abierta.status === 200 && /^[A-Z0-9]{4}$/.test(abierta.datos.codigo || ""), "se abre la sala y sale un codigo de cuatro");
+  const codigo = abierta.datos.codigo;
+  vale((await uno("loteria-sala", {})).status === 409, "y no se pueden tener dos salas a la vez");
+  vale((await dos("loteria-entrar", { codigo: "ZZZZ" })).status !== 200, "un codigo inventado no entra");
+  vale((await dos("loteria-entrar", { codigo })).status === 200, "y con el bueno si");
+  vale((await dos("loteria-empezar", {})).status !== 200, "solo el host empieza");
+  const arranco = await uno("loteria-empezar", {});
+  vale(arranco.status === 200, "el host empieza");
+  const otraVez = await uno("loteria-empezar", {});
+  vale(otraVez.status === 200 && otraVez.datos.arranca === arranco.datos.arranca,
+    "y tocarlo otra vez da la MISMA hora de salida, no una nueva");
+
+  const enJuego = await uno("loteria");
+  const sala = enJuego.datos.sala;
+  vale(!!sala.semilla && Array.isArray(sala.monton) && sala.monton.length > 0,
+    "con la partida en marcha viajan la semilla y el monton");
+  vale(sala.gente.every((g) => Array.isArray(g.tabla) && g.tabla.length === 12),
+    "y la tabla de los dos, que es lo que deja resolverla en el telefono");
+  vale((await uno("loteria-tabla", { cartas: doce1 })).status !== 200,
+    "y con la partida empezada ya no se cambia la tabla");
+
+  // Se adelanta el reloj de la sala hasta pasado el cante que la gana y se
+  // comprueba que los DOS ven el mismo ganador, pregunte quien pregunte
+  // primero. Es el caso que fallaba: el segundo veia la pantalla vacia.
+  {
+    const hacer = new Function("return " + barajaSrv)();
+    const b = hacer(sala.semilla, sala.monton);
+    const donde = new Map(); b.forEach((n, i) => donde.set(n, i));
+    const cu = sala.gente
+      .map((g) => ({ id: g.id, c: Math.max(...g.tabla.map((x) => donde.get(x))) }))
+      .sort((x, y) => x.c - y.c || x.id - y.id);
+    const atras = Date.now() - (cu[0].c + 1) * sala.cante - 2000;
+    sql(`UPDATE loteria_salas SET arranca = ${atras}, movida = ${Date.now()} WHERE codigo = '${codigo}'`);
+    const vistaDos = await dos("loteria");
+    const vistaUno = await uno("loteria");
+    vale(vistaDos.datos.gana === cu[0].id, "el que pregunta primero ve el ganador que toca");
+    vale(vistaUno.datos.gana === cu[0].id, "y el otro ve EXACTAMENTE el mismo, no una pantalla vacia");
+    vale(vistaUno.datos.sala && vistaUno.datos.sala.estado === "hecha",
+      "y la sala queda marcada como acabada");
+  }
+
+  vale((await uno("loteria-sala", {})).status === 200, "y despues de una partida se puede abrir otra");
+  await uno("loteria-fuera", {});
 }
 
 console.log("\n" + (fallos === 0 ? "TODO BIEN" : fallos + " FALLAS"));

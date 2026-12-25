@@ -1550,6 +1550,93 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .capa-btns{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
 .capa-btns .btn{text-decoration:none;display:inline-block}
 
+/* ===== LA LOTERIA =====
+   Tres de ancho por cuatro de alto, y ese 3/4 NO es decorativo: es la razon
+   de que quepa en un telefono en vertical con la carta cantada encima y la
+   tira de jugadores debajo, sin que haya que desplazar nada a media partida.
+   Medido a 375 de ancho, que es donde se miden las rejillas de este sitio. */
+.lot-tabla{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+
+/* Un hueco. Es <button> en el editor y <div> jugando, asi que el aspecto no
+   puede depender de la etiqueta: todo cuelga de la clase. */
+.lot-h{position:relative;aspect-ratio:16/9;border:1px solid var(--line);
+  background:#0d0d0d;padding:0;overflow:hidden;display:block;width:100%}
+.lot-h img{display:block;width:100%;height:100%;object-fit:cover}
+/* El hueco vacio del editor. El numero de dentro dice que puesto es, para que
+   se entienda que la tabla tiene un orden y no es un monton. */
+.lot-h.vacia{display:grid;place-items:center;border-style:dashed}
+.lot-h-n{font-family:var(--pix);font-size:8px;color:var(--dim2)}
+
+/* TAPADA. En una loteria de verdad se pone un frijol encima, asi que se TAPA,
+   no se ilumina: la ilustracion sigue viendose debajo para saber cual era.
+   Es un lavado verde y no un simbolo porque los palotes y las cruces no estan
+   en el unicode-range de la fuente y saldrian como un cuadro vacio. */
+.lot-h.tapada{border-color:var(--bien)}
+.lot-h.tapada::after{content:"";position:absolute;inset:0;
+  background:rgba(110,231,160,.34);
+  box-shadow:inset 0 0 0 2px var(--bien)}
+/* Y el frijol: un cuadro lleno en la esquina, dibujado con CSS y sin letra. */
+.lot-h.tapada::before{content:"";position:absolute;right:4px;bottom:4px;z-index:2;
+  width:7px;height:7px;background:var(--bien);
+  box-shadow:0 0 6px rgba(110,231,160,.8)}
+
+/* LA CARTA CANTADA. Grande y sola: es lo unico que se mira cuando sale. */
+.lot-cante{display:grid;gap:6px;justify-items:center;margin:4px 0 10px}
+.lot-cante-v{width:100%;max-width:230px;aspect-ratio:16/9;border:2px solid var(--hot);
+  background:#0d0d0d;overflow:hidden;box-shadow:0 0 26px rgba(255,255,255,.14)}
+.lot-cante-v img{display:block;width:100%;height:100%;object-fit:cover}
+.lot-cante-n{font-family:var(--pix);font-size:9px;color:var(--hot);text-align:center;
+  line-height:1.5;margin:0}
+.lot-cante-c{font-family:var(--pix);font-size:6px;color:var(--dim);margin:0}
+/* Antes de la primera carta y entre carta y carta no hay nada que enseñar.
+   Se deja el hueco ocupado para que la tabla no de un salto cada 2.5s. */
+.lot-cante-v.es-nada{border-color:var(--line);box-shadow:none}
+
+/* EL CODIGO de la sala. Es lo que el host dicta en voz alta o pega en un
+   mensaje, asi que va grande y con las letras separadas. */
+.lot-cod{font-family:var(--pix);font-size:26px;letter-spacing:.18em;color:var(--hot);
+  text-align:center;margin:6px 0 2px;text-shadow:0 0 16px rgba(255,255,255,.4)}
+.lot-cod-t{font-family:var(--pix);font-size:6px;color:var(--dim);text-align:center;margin:0 0 10px}
+
+/* LA TIRA DE JUGADORES. Cuantas le faltan a cada quien, que es la unica
+   tension que tiene una loteria con la tabla marcandose sola. */
+.lot-gente{display:grid;gap:4px;margin:10px 0 0}
+.lot-g{display:grid;grid-template-columns:auto 1fr auto;gap:7px;align-items:center;
+  border:1px solid var(--line);padding:5px 7px}
+.lot-g.es-yo{border-color:var(--hot)}
+.lot-g.es-gana{border-color:var(--bien);background:rgba(110,231,160,.1)}
+.lot-g-av{width:26px;height:15px;border:1px solid var(--line);background:#0d0d0d;
+  overflow:hidden;flex:none}
+.lot-g-av img{display:block;width:100%;height:100%;object-fit:cover}
+.lot-g-n{font-family:var(--pix);font-size:7px;color:var(--ink);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.lot-g-f{font-family:var(--pix);font-size:7px;color:var(--dim)}
+.lot-g.es-gana .lot-g-f{color:var(--bien)}
+
+/* El editor: la coleccion debajo de la tabla, para ir poniendo. */
+.lot-elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));
+  gap:5px;margin-top:8px;max-height:max-content}
+.lot-cuenta{font-family:var(--pix);font-size:7px;color:var(--dim);text-align:center;margin:8px 0 0}
+.lot-cuenta.es-lista{color:var(--bien)}
+
+/* La caja de meter el codigo. */
+.lot-entra{display:grid;grid-template-columns:1fr auto;gap:7px;margin-top:10px}
+.lot-entra-in{font-family:var(--pix);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  background:#0d0d0d;border:1px solid var(--line);color:var(--hot);padding:8px;
+  text-align:center;min-width:0}
+.lot-entra-in:focus{outline:none;border-color:var(--hot)}
+
+.lot-sec{font-family:var(--pix);font-size:7px;color:var(--dim);margin:14px 0 4px;
+  border-bottom:1px solid var(--line);padding-bottom:5px}
+.lot-nota{font-family:var(--pix);font-size:6px;line-height:2;color:var(--dim2);margin:8px 0 0}
+.lot-b{display:grid;gap:7px;margin-top:10px}
+.lot-b.es-dos{grid-template-columns:1fr 1fr}
+
+/* EL CARTEL DEL FINAL. */
+.lot-fin{font-family:var(--pix);font-size:13px;line-height:1.7;text-align:center;
+  color:var(--hot);margin:6px 0 2px}
+.lot-fin.es-tuya{color:var(--bien);text-shadow:0 0 16px rgba(110,231,160,.5)}
+
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s!important;animation-iteration-count:1!important;
     transition-duration:.001s!important}
@@ -1831,6 +1918,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
                 <button class="btn" id="ver-ami" type="button">AMIGOS</button>
       <button class="btn" id="ver-tru" type="button">INTERCAMBIOS</button>
       <button class="btn" id="ver-due" type="button">MODO BATALLA</button>
+      <button class="btn" id="ver-lot" type="button">LOTERIA</button>
       <button class="btn" id="ver-reglas" type="button">REGLAS</button>
       <!-- Los avisos al telefono estaban aqui. Se fueron al dorso del perfil,
            con el nombre, el color y el avatar: es otra cosa que se configura
@@ -1999,6 +2087,38 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     </div>
   </div>
 </div>
+
+<!-- LA LOTERIA. Una ventana con cinco caras: el lobby con tu tabla, el editor
+     de la tabla, la antesala con el codigo, la partida y el final. Las pinta
+     todas el mismo modulo en #lot-cuerpo segun lo que diga el servidor, igual
+     que la batalla: una ventana por cara serian cinco sitios donde el estado
+     se puede desincronizar. -->
+<div class="col" id="lot" hidden>
+  <div class="col-in" role="dialog" aria-label="Loteria">
+    <div class="col-cab">
+      <p class="col-tit">LOTERIA</p>
+      <p class="col-num" id="lot-num"></p>
+      <button class="btn" id="lot-cerrar" type="button">CERRAR</button>
+    </div>
+    <div id="lot-cuerpo"></div>
+    <p class="estado" id="lot-estado" role="status"></p>
+  </div>
+</div>
+
+<!-- Si se va el host, la sala se acaba para los ocho. Eso no se deshace y no
+     lo adivina nadie desde un boton que pone SALIRSE, asi que se pregunta y el
+     texto lo rellena el manejador diciendo a cuanta gente deja tirada. -->
+<div class="col pregunta" id="lot-seguro" hidden>
+  <div class="col-in caja" role="dialog" aria-modal="true" aria-labelledby="lot-seg-tit">
+    <p class="col-tit" id="lot-seg-tit"></p>
+    <p class="pregunta-txt" id="lot-seg-txt"></p>
+    <div class="pregunta-bot">
+      <button class="btn" id="lot-no" type="button">VOLVER</button>
+      <button class="btn lleno" id="lot-si" type="button">SI</button>
+    </div>
+  </div>
+</div>
+
 
 
 <!-- Forjar no se deshace, asi que se pregunta. El texto lo rellena el
@@ -6454,6 +6574,808 @@ var pideEsta = null;
     if(ev.key !== "Escape") return;
     if(capa.hidden) return;
     if(dSeg && !dSeg.hidden){ cierraPregunta(); return; }
+    cierraPanel();
+  });
+})();
+
+// ---------------------------------------------------------------------------
+// LA LOTERIA
+//
+// De 2 a 8 en una sala, tabla de 12 sacada de tu coleccion, y gana quien la
+// llena antes.
+//
+// LO IMPORTANTE DE ESTE MODULO es cuando NO pregunta. En la antesala sondea
+// cada tres segundos, que ahi esperas a que entre gente y a que el host
+// arranque. En cuanto la partida empieza DEJA DE PREGUNTAR DEL TODO: con la
+// semilla, el monton y las tablas de todos, este telefono calcula la baraja
+// entera y sabe resolver la partida el solo. Solo vuelve a preguntar UNA vez,
+// en el momento exacto en que alguien llena, para que quede escrito en el
+// servidor quien gano.
+//
+// Sondear la partida como hace la batalla serian ocho telefonos preguntando
+// cada dos segundos durante dos minutos: unas setecientas peticiones por
+// partida, como seis batallas, con la base al 78% de su tope de lecturas.
+(function(){
+  var boton = document.getElementById("ver-lot");
+  var capa = document.getElementById("lot");
+  if(!boton || !capa) return;
+  var cuerpo = document.getElementById("lot-cuerpo");
+  var estado = document.getElementById("lot-estado");
+  var cuenta = document.getElementById("lot-num");
+  var cerrar = document.getElementById("lot-cerrar");
+  var lSeg = document.getElementById("lot-seguro");
+  var lSegTit = document.getElementById("lot-seg-tit");
+  var lSegTxt = document.getElementById("lot-seg-txt");
+  var lSegNo = document.getElementById("lot-no");
+  var lSegSi = document.getElementById("lot-si");
+
+  var HUECOS = 12;
+  var mios = null;
+  // El reloj del servidor menos el de este telefono. Hace falta de verdad: la
+  // carta que toca sale de la hora, y un telefono diez segundos adelantado
+  // cantaria otra. El contador del sobre no lo necesita porque alli el
+  // servidor confirma al final; aqui no hay nada que confirme.
+  var desfase = 0;
+  var reloj = null;     // el sondeo de la antesala
+  var tic = null;       // el reloj de la partida: local, no pregunta nada
+  var unaMas = null;    // el unico sondeo programado, el del final
+  var pedidoFinal = false;
+  // El codigo de la ultima sala acabada que YA VISTE. Vive en el navegador y
+  // no en la base por una razon: la sala acabada tiene que seguir existiendo
+  // cinco minutos para que los otros siete vean quien gano, asi que no se
+  // puede borrar cuando el primero le da a VOLVER. Lo unico que hay que
+  // recordar es quien ya la vio, y eso es cosa de cada pantalla.
+  var finVisto = "";
+  var editando = false;
+  var borrador = [];
+  var haciendo = false;
+  var ultima = "";
+  var pendiente = null;
+  var amigos = [];
+  var actualiza = null; // el que repinta la partida sin reconstruirla
+  var sonoFin = false;
+  // Lo escrito en la caja del codigo vive aqui y no en el input: la antesala
+  // repinta el cuerpo entero cada tres segundos y se lo llevaria por delante
+  // a media palabra, igual que le pasaba al buscador de la batalla.
+  var codigoEscrito = "";
+
+  // QUIEN ERES. Vive en SESION.yo y no suelto en SESION, y puede no estar
+  // todavia si la pagina aun no ha preguntado: por eso va con guarda y en una
+  // funcion, que se usa en cinco sitios.
+  function miId(){ return (SESION.yo && SESION.yo.id) || 0; }
+
+  function ahoraSrv(){ return Date.now() + desfase; }
+  function dilo(t){ if(estado) estado.textContent = t || ""; }
+
+  // ---- LA BARAJA ----
+  // COPIA EXACTA de la de src/cumple.js, letra por letra. Si las dos se
+  // separan, el servidor y los telefonos dejan de coincidir en quien gano. La
+  // suite compara las dos copias y falla si difieren: no se toca una sin la
+  // otra. Esta duplicada y no compartida porque el servidor y la pagina son
+  // dos ficheros que no se importan entre si.
+  function barajaDe(semilla, nums) {
+    let x = 0;
+    for (let i = 0; i < semilla.length; i++) x = (Math.imul(x, 31) + semilla.charCodeAt(i)) | 0;
+    if (x === 0) x = 1;
+    const b = nums.slice();
+    for (let i = b.length - 1; i > 0; i--) {
+      x ^= x << 13; x |= 0;
+      x ^= x >>> 17;
+      x ^= x << 5; x |= 0;
+      const j = (x >>> 0) % (i + 1);
+      const t = b[i]; b[i] = b[j]; b[j] = t;
+    }
+    return b;
+  }
+
+  // Quien llena antes y en que cante. Mismo desempate que el servidor id mas
+  // bajo para que los ocho telefonos y el servidor digan lo mismo.
+  function quienGana(sala){
+    var b = barajaDe(sala.semilla, sala.monton);
+    var donde = {};
+    b.forEach(function(n, i){ donde[n] = i; });
+    var mejor = null;
+    (sala.gente || []).forEach(function(g){
+      var t = g.tabla || [];
+      if(t.length !== HUECOS) return;
+      var ultimo = -1, entera = true;
+      t.forEach(function(n){
+        var p = donde[n];
+        if(p === undefined){ entera = false; return; }
+        if(p > ultimo) ultimo = p;
+      });
+      if(!entera) return;
+      if(!mejor || ultimo < mejor.cuando || (ultimo === mejor.cuando && g.id < mejor.id)){
+        mejor = { id: g.id, cuando: ultimo };
+      }
+    });
+    return mejor;
+  }
+
+  // En que cante va la partida. -1 es que todavia no ha salido ninguna.
+  function canteAhora(sala){
+    var va = ahoraSrv() - sala.arranca;
+    if(va < 0) return -1;
+    return Math.floor(va / sala.cante);
+  }
+
+  async function manda(ruta, datos){
+    if(haciendo) return null;
+    haciendo = true;
+    try {
+      var r = await fetch("/api/cumple/" + ruta, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(datos || {})
+      });
+      var d = await r.json();
+      if(!r.ok){ dilo(d.error || "No se pudo."); return null; }
+      dilo("");
+      return d;
+    } catch(e){
+      dilo("No se pudo. Revisa la conexion.");
+      return null;
+    } finally {
+      haciendo = false;
+    }
+  }
+
+  async function trae(){
+    try {
+      var r = await fetch("/api/cumple/loteria", { headers: { accept: "application/json" } });
+      if(!r.ok) return null;
+      return await r.json();
+    } catch(e){ return null; }
+  }
+
+  // ---- piezas ----
+
+  function bot(texto, fn, lleno){
+    var b = document.createElement("button");
+    b.className = "btn" + (lleno ? " lleno" : "");
+    b.type = "button";
+    b.textContent = texto;
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  function titulo(t){
+    var p = document.createElement("p");
+    p.className = "lot-sec";
+    p.textContent = t;
+    return p;
+  }
+
+  function nota(t){
+    var p = document.createElement("p");
+    p.className = "lot-nota";
+    p.textContent = t;
+    return p;
+  }
+
+  // Un hueco de la tabla. 'tapada' solo se usa jugando.
+  function hueco(num, puesto, tapada, alPulsar){
+    var caja = document.createElement(alPulsar ? "button" : "div");
+    if(alPulsar){ caja.type = "button"; caja.addEventListener("click", alPulsar); }
+    var a = num ? PORNUM[num] : null;
+    caja.className = "lot-h" + (a ? "" : " vacia") + (tapada ? " tapada" : "");
+    if(a){
+      var img = document.createElement("img");
+      img.src = a.img;
+      img.alt = a.alt;
+      img.loading = "lazy";
+      caja.appendChild(img);
+      caja.setAttribute("aria-label", a.nombre + (tapada ? ", tapada" : ""));
+    } else {
+      var n = document.createElement("span");
+      n.className = "lot-h-n";
+      n.textContent = String(puesto + 1);
+      caja.appendChild(n);
+      caja.setAttribute("aria-label", "Hueco " + (puesto + 1) + ", vacio");
+    }
+    return caja;
+  }
+
+  function rejillaTabla(tabla, tapadas, alPulsar){
+    var r = document.createElement("div");
+    r.className = "lot-tabla";
+    for(var i = 0; i < HUECOS; i++){
+      (function(i){
+        r.appendChild(hueco(tabla[i], i, tapadas && tapadas[tabla[i]], alPulsar ? function(){ alPulsar(i); } : null));
+      })(i);
+    }
+    return r;
+  }
+
+  // ---- el lobby ----
+
+  // Cuantas cartas distintas tienes que puedan ir en la tabla. Se filtra por
+  // PORNUM y no se cuenta la coleccion entera a secas: una carta de una serie
+  // que todavia no ha abierto no se puede cantar, asi que tampoco cuenta para
+  // llegar a doce. Es la misma regla que aplica el servidor al guardar.
+  function cuantasTengo(){
+    var mis = SESION.coleccion || {};
+    return Object.keys(mis).filter(function(n){ return mis[n] > 0 && PORNUM[n]; }).length;
+  }
+
+  function pintaLobby(d){
+    var tabla = d.tabla || [];
+    var lista = tabla.length === HUECOS;
+    // Con menos de doce distintas no hay tabla posible, y hay que decirlo AQUI.
+    // Antes se ofrecia ARMAR MI TABLA igual: entrabas, ponias las cinco que
+    // tienes y GUARDAR se quedaba apagado sin explicar por que. Son 14 de los
+    // 68 jugadores, asi que no es un caso raro: es la primera pantalla de uno
+    // de cada cinco.
+    var tengo = cuantasTengo();
+    var bastan = tengo >= HUECOS;
+
+    cuerpo.appendChild(titulo("TU TABLA"));
+    cuerpo.appendChild(rejillaTabla(tabla, null, null));
+
+    var c = document.createElement("p");
+    c.className = "lot-cuenta" + (lista ? " es-lista" : "");
+    c.textContent = lista ? "Lista para jugar"
+      : bastan ? tabla.length + " de " + HUECOS + " puestas"
+      : "Te faltan " + (HUECOS - tengo) + " cartas distintas";
+    cuerpo.appendChild(c);
+
+    var b1 = document.createElement("div");
+    b1.className = "lot-b";
+    var armar = bot(lista ? "CAMBIAR MI TABLA" : "ARMAR MI TABLA", function(){
+      blip("sel");
+      borrador = tabla.slice();
+      editando = true;
+      pinta();
+    });
+    armar.disabled = !lista && !bastan;
+    b1.appendChild(armar);
+    if(lista) b1.appendChild(bot("ABRIR UNA SALA", async function(){
+      blip("sel");
+      var r = await manda("loteria-sala", {});
+      if(r) refresca(true);
+    }, true));
+    cuerpo.appendChild(b1);
+
+    if(lista){
+      cuerpo.appendChild(titulo("O ENTRA CON UN CODIGO"));
+      var caja = document.createElement("div");
+      caja.className = "lot-entra";
+      var inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "lot-entra-in";
+      inp.placeholder = "ABCD";
+      inp.maxLength = 4;
+      inp.autocapitalize = "characters";
+      inp.setAttribute("aria-label", "Codigo de la sala");
+      inp.value = codigoEscrito;
+      inp.addEventListener("input", function(){
+        inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+        codigoEscrito = inp.value;
+      });
+      var ir = bot("ENTRAR", async function(){
+        if(inp.value.length !== 4){ dilo("El codigo son cuatro letras."); return; }
+        blip("sel");
+        var r = await manda("loteria-entrar", { codigo: inp.value });
+        if(r){ codigoEscrito = ""; refresca(true); }
+      });
+      inp.addEventListener("keydown", function(ev){ if(ev.key === "Enter") ir.click(); });
+      caja.appendChild(inp);
+      caja.appendChild(ir);
+      cuerpo.appendChild(caja);
+    }
+
+    cuerpo.appendChild(nota(lista
+      ? "La tabla sale de tus cartas. Si cambias una por ahi, vuelve a armarla."
+      : bastan
+        ? "La tabla son " + HUECOS + " cartas de las que ya tienes. Abre sobres para elegir entre mas."
+        : "La tabla son " + HUECOS + " cartas distintas y tienes " + tengo + ". Abre sobres o intercambia para juntar las que faltan."));
+  }
+
+  // ---- el editor ----
+
+  function pintaEditor(){
+    cuerpo.appendChild(titulo("TOCA UN HUECO PARA QUITARLO"));
+    cuerpo.appendChild(rejillaTabla(borrador, null, function(i){
+      if(!borrador[i]) return;
+      blip("tic");
+      borrador.splice(i, 1);
+      pinta();
+    }));
+
+    var c = document.createElement("p");
+    c.className = "lot-cuenta" + (borrador.length === HUECOS ? " es-lista" : "");
+    c.textContent = borrador.length + " de " + HUECOS;
+    cuerpo.appendChild(c);
+
+    var b = document.createElement("div");
+    b.className = "lot-b es-dos";
+    b.appendChild(bot("VOLVER", function(){
+      blip("tic");
+      editando = false;
+      pinta();
+    }));
+    var g = bot("GUARDAR", async function(){
+      blip("sel");
+      var r = await manda("loteria-tabla", { cartas: borrador });
+      if(r){ editando = false; refresca(true); }
+    }, true);
+    g.disabled = borrador.length !== HUECOS;
+    b.appendChild(g);
+    cuerpo.appendChild(b);
+
+    cuerpo.appendChild(titulo("TUS CARTAS"));
+    var puestas = {};
+    borrador.forEach(function(n){ puestas[n] = true; });
+    var rej = document.createElement("div");
+    rej.className = "lot-elige";
+    var mis = SESION.coleccion || {};
+    var nums = Object.keys(mis).filter(function(n){ return mis[n] > 0 && PORNUM[n]; });
+    if(!nums.length){
+      cuerpo.appendChild(nota("Todavia no tienes cartas. Abre un sobre."));
+      return;
+    }
+    nums.map(function(n){ return PORNUM[n]; })
+      .sort(porSerieYRareza)
+      .forEach(function(a){
+        var el = document.createElement("button");
+        el.type = "button";
+        el.className = "lot-h" + (puestas[a.num] ? " tapada" : "");
+        var img = document.createElement("img");
+        img.src = a.img;
+        img.alt = a.alt;
+        img.loading = "lazy";
+        el.appendChild(img);
+        el.setAttribute("aria-label", a.nombre + (puestas[a.num] ? ", ya puesta" : ""));
+        el.addEventListener("click", function(){
+          if(puestas[a.num]){
+            // Ya esta puesta: tocarla la quita. Buscarla arriba en una tabla de
+            // doce para sacarla era el paso tonto.
+            blip("tic");
+            borrador = borrador.filter(function(n){ return n !== a.num; });
+            pinta();
+            return;
+          }
+          if(borrador.length >= HUECOS){ dilo("Ya tienes las " + HUECOS + ". Quita una antes."); return; }
+          blip("sel");
+          borrador.push(a.num);
+          pinta();
+        });
+        rej.appendChild(el);
+      });
+    cuerpo.appendChild(rej);
+    cuerpo.appendChild(nota("Elegir no cambia tus posibilidades: con doce huecos, todas las tablas son igual de probables. Pon las que te gusten."));
+  }
+
+  // ---- la antesala ----
+
+  function tiraGente(sala, gana){
+    var t = document.createElement("div");
+    t.className = "lot-gente";
+    (sala.gente || []).forEach(function(g){
+      var f = document.createElement("div");
+      f.className = "lot-g" + (g.id === miId() ? " es-yo" : "") + (gana === g.id ? " es-gana" : "");
+      var av = document.createElement("div");
+      av.className = "lot-g-av";
+      if(g.avatar && PORNUM[g.avatar]){
+        var im = document.createElement("img");
+        im.src = PORNUM[g.avatar].img;
+        im.alt = "";
+        av.appendChild(im);
+      }
+      f.appendChild(av);
+      var n = document.createElement("p");
+      n.className = "lot-g-n";
+      // textContent y no innerHTML: el nombre lo escribe cada quien.
+      n.textContent = g.nombre + (g.id === sala.host ? " (host)" : "");
+      f.appendChild(n);
+      var fa = document.createElement("p");
+      fa.className = "lot-g-f";
+      fa.dataset.para = g.id;
+      f.appendChild(fa);
+      t.appendChild(f);
+    });
+    return t;
+  }
+
+  function pintaAntesala(d){
+    var sala = d.sala;
+    var soyHost = sala.host === miId();
+
+    var cod = document.createElement("p");
+    cod.className = "lot-cod";
+    cod.textContent = sala.codigo;
+    cuerpo.appendChild(cod);
+    var ct = document.createElement("p");
+    ct.className = "lot-cod-t";
+    ct.textContent = soyHost ? "PASALES ESTE CODIGO" : "ESTAS DENTRO";
+    cuerpo.appendChild(ct);
+
+    cuerpo.appendChild(titulo("DENTRO " + (sala.gente || []).length + " DE " + sala.tope));
+    var tira = tiraGente(sala, null);
+    [].forEach.call(tira.querySelectorAll(".lot-g-f"), function(e){ e.textContent = "listo"; });
+    cuerpo.appendChild(tira);
+
+    var b = document.createElement("div");
+    b.className = "lot-b";
+    if(soyHost){
+      var e = bot("EMPEZAR", async function(){
+        blip("sel");
+        var r = await manda("loteria-empezar", {});
+        if(r) refresca(true);
+      }, true);
+      e.disabled = (sala.gente || []).length < sala.minimo;
+      b.appendChild(e);
+      if(navigator.share || navigator.clipboard){
+        b.appendChild(bot("COPIAR EL CODIGO", async function(){
+          blip("tic");
+          try {
+            if(navigator.clipboard) await navigator.clipboard.writeText(sala.codigo);
+            dilo("Copiado: " + sala.codigo);
+          } catch(err){ dilo("Codigo: " + sala.codigo); }
+        }));
+      }
+    }
+    b.appendChild(bot(soyHost ? "CERRAR LA SALA" : "SALIRME", function(){
+      // Se cuentan LOS OTROS, no los que hay dentro: lo que importa al cerrar
+      // es a cuanta gente dejas tirada, y tu no cuentas. Ademas, contando a
+      // todos la frase salia "se acaba para los 1 que estan dentro" cuando
+      // todavia no habia entrado nadie.
+      var otros = Math.max((sala.gente || []).length - 1, 0);
+      pregunta(
+        soyHost ? "CERRAR LA SALA" : "SALIRME",
+        soyHost
+          ? (otros === 0 ? "Todavia no ha entrado nadie mas."
+             : otros === 1 ? "Se acaba tambien para la otra persona que esta dentro."
+             : "Se acaba tambien para las otras " + otros + " personas que estan dentro.")
+          : "Puedes volver a entrar con el mismo codigo si sigue abierta.",
+        async function(){
+          var r = await manda("loteria-fuera", {});
+          if(r) refresca(true);
+        }
+      );
+    }));
+    cuerpo.appendChild(b);
+
+    if(soyHost){
+      cuerpo.appendChild(titulo("INVITAR A UN AMIGO"));
+      if(!amigos.length){
+        cuerpo.appendChild(nota("No tienes amigos agregados todavia, o ninguno tiene los avisos encendidos. Pasales el codigo y ya."));
+      } else {
+        var dentro = {};
+        (sala.gente || []).forEach(function(g){ dentro[g.id] = true; });
+        var rej = document.createElement("div");
+        rej.className = "lot-gente";
+        amigos.forEach(function(a){
+          var f = document.createElement("div");
+          f.className = "lot-g";
+          var hue = document.createElement("div");
+          hue.className = "lot-g-av";
+          f.appendChild(hue);
+          var n = document.createElement("p");
+          n.className = "lot-g-n";
+          n.textContent = a.nombre;
+          f.appendChild(n);
+          if(dentro[a.id]){
+            var ya = document.createElement("p");
+            ya.className = "lot-g-f";
+            ya.textContent = "dentro";
+            f.appendChild(ya);
+          } else {
+            f.appendChild(bot("INVITAR", async function(){
+              blip("sel");
+              var r = await manda("loteria-invita", { id: a.id });
+              if(r) dilo("Invitado " + a.nombre + ".");
+            }));
+          }
+          rej.appendChild(f);
+        });
+        cuerpo.appendChild(rej);
+        cuerpo.appendChild(nota("El aviso solo le llega a quien los tenga encendidos en EDITAR PERFIL. Si no, pasale el codigo."));
+      }
+    }
+
+    cuerpo.appendChild(nota("Hacen falta " + sala.minimo + " para empezar y caben " + sala.tope + "."));
+  }
+
+  // ---- la partida ----
+  //
+  // Se construye UNA VEZ y luego solo se actualiza lo que cambia. Reconstruirla
+  // cada 2.5 segundos haria parpadear las doce ilustraciones enteras.
+  function pintaPartida(d){
+    pedidoFinal = false;
+    var sala = d.sala;
+    var baraja = barajaDe(sala.semilla, sala.monton);
+    var fin = quienGana(sala);
+    var miTabla = [];
+    (sala.gente || []).forEach(function(g){ if(g.id === miId()) miTabla = g.tabla || []; });
+
+    var cante = document.createElement("div");
+    cante.className = "lot-cante";
+    var vent = document.createElement("div");
+    vent.className = "lot-cante-v es-nada";
+    var cimg = document.createElement("img");
+    cimg.alt = "";
+    cimg.hidden = true;
+    vent.appendChild(cimg);
+    var nom = document.createElement("p");
+    nom.className = "lot-cante-n";
+    var num = document.createElement("p");
+    num.className = "lot-cante-c";
+    cante.appendChild(vent);
+    cante.appendChild(nom);
+    cante.appendChild(num);
+    cuerpo.appendChild(cante);
+
+    var rej = rejillaTabla(miTabla, {}, null);
+    cuerpo.appendChild(rej);
+    var tira = tiraGente(sala, null);
+    cuerpo.appendChild(tira);
+
+    // Donde cae cada carta, para no recorrer la baraja en cada tic.
+    var donde = {};
+    baraja.forEach(function(n, i){ donde[n] = i; });
+
+    var ultimoCante = -2;
+    actualiza = function(){
+      var k = canteAhora(sala);
+      if(k === ultimoCante) return;
+      ultimoCante = k;
+
+      if(k < 0){
+        var faltan = Math.ceil((sala.arranca - ahoraSrv()) / 1000);
+        nom.textContent = "EMPIEZA EN " + Math.max(faltan, 0);
+        num.textContent = "";
+        return;
+      }
+      var tope = Math.min(k, baraja.length - 1);
+      var actual = baraja[tope];
+      var a = PORNUM[actual];
+      if(a){
+        cimg.src = a.img;
+        cimg.alt = a.alt;
+        cimg.hidden = false;
+        vent.classList.remove("es-nada");
+        nom.textContent = a.nombre;
+        num.textContent = "CARTA " + (tope + 1) + " DE " + baraja.length;
+      }
+
+      // Las tapadas: todas las de tu tabla que ya hayan salido.
+      [].forEach.call(rej.children, function(h, i){
+        var n = miTabla[i];
+        var ya = n && donde[n] !== undefined && donde[n] <= tope;
+        h.classList.toggle("tapada", !!ya);
+      });
+
+      // Cuantas le faltan a cada quien. Es la unica tension que queda con la
+      // tabla marcandose sola, asi que se enseña.
+      [].forEach.call(tira.querySelectorAll(".lot-g-f"), function(e){
+        var g = null;
+        (sala.gente || []).forEach(function(x){ if(String(x.id) === e.dataset.para) g = x; });
+        if(!g) return;
+        var faltan = (g.tabla || []).filter(function(n){
+          return donde[n] === undefined || donde[n] > tope;
+        }).length;
+        e.textContent = faltan === 0 ? "LLENA" : "faltan " + faltan;
+      });
+
+      // Y el final. Se pregunta UNA sola vez, justo cuando toca: es la unica
+      // peticion de toda la partida.
+      // UNA sola vez. Mirar si habia un setTimeout pendiente NO bastaba: el
+      // timeout se pone a null justo antes de preguntar, y el reloj de 250ms
+      // se colaba en ese hueco y programaba otra. Salian dos peticiones en
+      // vez de una; medido en el navegador.
+      //
+      // La bandera se pone a false al construir la partida, no aqui, para que
+      // una respuesta que todavia diga 'jugando' porque al servidor le
+      // faltaban milisegundos para resolver vuelva a intentarlo.
+      if(fin && tope >= fin.cuando && !pedidoFinal){
+        pedidoFinal = true;
+        unaMas = setTimeout(function(){ unaMas = null; refresca(true); }, 700);
+      }
+    };
+    actualiza();
+  }
+
+  // ---- el final ----
+
+  function pintaFinal(d){
+    var sala = d.sala;
+    var gana = d.gana;
+    var mia = gana === miId();
+    var quien = "";
+    (sala.gente || []).forEach(function(g){ if(g.id === gana) quien = g.nombre; });
+
+    var t = document.createElement("p");
+    t.className = "lot-fin" + (mia ? " es-tuya" : "");
+    t.textContent = mia ? "LOTERIA" : (quien ? "GANO " + quien : "SE ACABO");
+    cuerpo.appendChild(t);
+    cuerpo.appendChild(nota(mia ? "Llenaste la tabla primero." : "Nadie llego antes que " + (quien || "nadie") + "."));
+
+    if(sala.semilla){
+      var baraja = barajaDe(sala.semilla, sala.monton);
+      var donde = {};
+      baraja.forEach(function(n, i){ donde[n] = i; });
+      var miTabla = [];
+      (sala.gente || []).forEach(function(g){ if(g.id === miId()) miTabla = g.tabla || []; });
+      var tapadas = {};
+      var fin = quienGana(sala);
+      var hasta = fin ? fin.cuando : baraja.length - 1;
+      miTabla.forEach(function(n){ if(donde[n] !== undefined && donde[n] <= hasta) tapadas[n] = true; });
+      cuerpo.appendChild(titulo("COMO QUEDO TU TABLA"));
+      cuerpo.appendChild(rejillaTabla(miTabla, tapadas, null));
+      // La tira, con lo que le faltaba a cada quien al acabarse. Sin esto las
+      // filas salian MUDAS: el hueco del estado existia y se quedaba en
+      // blanco, porque quien lo rellena es el reloj de la partida y en el
+      // final ya no corre. Un hueco vacio se lee como que algo no cargo.
+      var tiraFin = tiraGente(sala, gana);
+      [].forEach.call(tiraFin.querySelectorAll(".lot-g-f"), function(e){
+        var g = null;
+        (sala.gente || []).forEach(function(x){ if(String(x.id) === e.dataset.para) g = x; });
+        if(!g) return;
+        if(g.id === gana){ e.textContent = "GANA"; return; }
+        var faltaban = (g.tabla || []).filter(function(n){
+          return donde[n] === undefined || donde[n] > hasta;
+        }).length;
+        // Cero no es un error: dos tablas pueden llenarse en el MISMO cante.
+        // Ahi gana el id mas bajo, y al otro hay que decirle que empato, no
+        // que le faltaba alguna.
+        e.textContent = faltaban === 0 ? "tambien llena" : "le faltaban " + faltaban;
+      });
+      cuerpo.appendChild(tiraFin);
+    }
+
+    var b = document.createElement("div");
+    b.className = "lot-b";
+    b.appendChild(bot("VOLVER", function(){
+      blip("tic");
+      // Se aparta AQUI y no en el servidor. Pedirle que te saque no servia de
+      // nada: la sala acabada sigue siendo tuya cinco minutos y volvia en el
+      // siguiente refresco, asi que VOLVER no hacia NADA y te dejaba encerrado
+      // en la pantalla final sin poder empezar otra. Medido en el navegador.
+      finVisto = sala.codigo;
+      pinta();
+    }, true));
+    cuerpo.appendChild(b);
+
+    if(mia && !sonoFin){ sonoFin = true; blip("listo"); }
+  }
+
+  // ---- el que decide que cara se pinta ----
+
+  function pinta(){
+    if(!mios) return;
+    actualiza = null;
+    cuerpo.textContent = "";
+    var sala = mios.sala;
+
+    if(sala && sala.estado === "hecha" && sala.codigo !== finVisto){
+      cuenta.textContent = "";
+      pintaFinal(mios);
+    } else if(sala && sala.estado === "jugando" && sala.semilla){
+      cuenta.textContent = "EN JUEGO";
+      pintaPartida(mios);
+    } else if(sala && sala.estado === "abierta"){
+      cuenta.textContent = sala.codigo;
+      pintaAntesala(mios);
+    } else if(editando){
+      cuenta.textContent = borrador.length + "/" + HUECOS;
+      pintaEditor();
+    } else {
+      cuenta.textContent = "";
+      pintaLobby(mios);
+    }
+    ritmo();
+  }
+
+  // LOS RITMOS. Antesala: cada tres segundos. Partida: NO se pregunta, se
+  // calcula; solo corre un reloj local que repinta la carta cantada. Lobby y
+  // final: nada, que no hay nada que pueda cambiar sin que lo toques tu.
+  function ritmo(){
+    para();
+    var sala = mios && mios.sala;
+    if(sala && sala.estado === "abierta"){
+      reloj = setInterval(function(){ refresca(false); }, 3000);
+    } else if(sala && sala.estado === "jugando" && sala.semilla){
+      tic = setInterval(function(){ if(actualiza) actualiza(); }, 250);
+    }
+  }
+
+  // Para los relojes QUE SE REPITEN, y solo esos.
+  //
+  // unaMas NO se toca aqui a proposito, y esto costo una partida colgada:
+  // pinta() llama a ritmo() al final, ritmo() llama a para(), y para() borraba
+  // la peticion del final que pintaPartida acababa de programar dos lineas
+  // antes. Como pedidoFinal ya estaba puesta, no se volvia a programar nunca y
+  // la partida se quedaba en el tablero para siempre, sin ganador.
+  //
+  // Pasa siempre que se repinta la partida DESPUES del cante que la gana, que
+  // es justo lo que hace el reintento cuando al servidor le faltaban
+  // milisegundos para resolver. La peticion del final la cancela solo quien
+  // cierra el panel.
+  function para(){
+    if(reloj){ clearInterval(reloj); reloj = null; }
+    if(tic){ clearInterval(tic); tic = null; }
+  }
+
+  async function refresca(fuerza){
+    var d = await trae();
+    if(!d) return;
+    // El desfase se mide en cada respuesta: el reloj del telefono puede
+    // moverse, y la carta que toca depende de la hora.
+    if(typeof d.ahora === "number") desfase = d.ahora - Date.now();
+    var f = JSON.stringify(d);
+    // Repintar cuando nada ha cambiado le arrancaria la carta de debajo del
+    // dedo a quien esta armando la tabla.
+    if(!fuerza && f === ultima) return;
+    ultima = f;
+    mios = d;
+    if(d.sala) editando = false;
+    pinta();
+  }
+
+  // ---- la caja de "estas seguro" ----
+
+  function pregunta(tit, txt, fn){
+    pendiente = fn;
+    lSegTit.textContent = tit;
+    lSegTxt.textContent = txt;
+    lSeg.hidden = false;
+    blip("tic");
+  }
+  function cierraPregunta(){
+    pendiente = null;
+    lSeg.hidden = true;
+  }
+  lSegNo.addEventListener("click", function(){ blip("tic"); cierraPregunta(); });
+  lSegSi.addEventListener("click", async function(){
+    var fn = pendiente;
+    cierraPregunta();
+    blip("sel");
+    if(fn) await fn();
+  });
+
+  // ---- abrir y cerrar ----
+
+  async function traeAmigos(){
+    try {
+      var r = await fetch("/api/cumple/amigos", { headers: { accept: "application/json" } });
+      if(!r.ok) return;
+      var d = await r.json();
+      amigos = (d.amigos || []).filter(function(a){ return a.estado === "si" || !a.estado; });
+    } catch(e){}
+  }
+
+  boton.addEventListener("click", async function(){
+    blip("sel");
+    capa.hidden = false;
+    cuerpo.textContent = "";
+    dilo("");
+    sonoFin = false;
+    // Los amigos se piden UNA VEZ al abrir, nunca en el sondeo: una amistad
+    // nueva aparece al volver a abrir y eso es tiempo de sobra.
+    traeAmigos();
+    await refresca(true);
+  });
+
+  function cierraPanel(){
+    capa.hidden = true;
+    para();
+    // La peticion del final si se tira al cerrar: es el unico sitio donde
+    // sobra de verdad, porque ya no hay pantalla que actualizar.
+    if(unaMas){ clearTimeout(unaMas); unaMas = null; }
+    pedidoFinal = false;
+    editando = false;
+    borrador = [];
+    codigoEscrito = "";
+    ultima = "";
+    dilo("");
+  }
+  cerrar.addEventListener("click", function(){ blip("tic"); cierraPanel(); });
+  // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
+  addEventListener("keydown", function(ev){
+    if(ev.key !== "Escape") return;
+    if(capa.hidden) return;
+    if(lSeg && !lSeg.hidden){ cierraPregunta(); return; }
     cierraPanel();
   });
 })();

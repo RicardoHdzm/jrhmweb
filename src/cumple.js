@@ -2884,6 +2884,534 @@ async function tablaDuelos(request, env) {
   });
 }
 
+// ========================= LA LOTERIA =========================
+//
+// Como funciona, en una frase: LA SALA NO GUARDA QUE CARTA HA SALIDO. Guarda
+// una semilla y la hora de arranque, y con esas dos cada telefono calcula la
+// baraja entera por su cuenta.
+//
+// Por eso durante la partida no se le pregunta NADA al servidor. Ocho
+// telefonos con la misma semilla cantan lo mismo, en el mismo orden y en el
+// mismo segundo. La alternativa, guardar el cante, serian ocho lecturas cada
+// dos segundos durante dos minutos: unas setecientas peticiones por partida,
+// como seis batallas, en una base que ya va al 78% de su tope de lecturas.
+//
+// Y por eso al arrancar se manda la tabla de TODOS, no solo la tuya: con las
+// doce cartas de cada quien y la semilla, tu telefono sabe resolver la partida
+// entera sin volver a preguntar. Las tablas no son secretas el perfil ya dice
+// que cartas tiene cada quien y asi la partida se juega sin tocar la base.
+
+// Tres de ancho por cuatro de alto.
+const LOTERIA_HUECOS = 12;
+
+// De 2 a 8. El minimo no es capricho: una loteria de uno no es nada, y la
+// partida se resuelve comparando tablas.
+const LOTERIA_MIN = 2;
+const LOTERIA_MAX = 8;
+
+// Cada cuanto sale una carta. Con 48 en la baraja, cantarlas todas son dos
+// minutos justos; con ocho tablas alguien suele llenar hacia la mitad.
+const LOTERIA_CANTE = 2500;
+
+// Una sala que nadie toca en media hora se da por muerta, igual que un duelo.
+// No hay tarea de fondo que las barra: se limpian cuando alguien las mira.
+const LOTERIA_CADUCA = 30 * 60 * 1000;
+
+// Y cuanto rato sigue a la vista el resultado despues de acabar. Esto hace
+// falta por algo que no es evidente: la sala la resuelve EL PRIMERO que
+// pregunta, y en cuanto pasa a 'hecha' dejaria de ser "su sala" para todos
+// los demas. Sin esta ventana, el que gana ve que gano y los otros siete ven
+// la pantalla vacia, como si la partida no hubiera existido. En una loteria
+// decirle al que pierde quien gano no es un extra: es el final.
+const LOTERIA_RESULTADO = 5 * 60 * 1000;
+
+// El alfabeto del codigo. Sin I, O, 0 ni 1: el codigo se dicta en voz alta y
+// se teclea en un telefono, y esas cuatro se confunden entre si. Quedan 32
+// letras y cuatro posiciones, que son un millon de codigos.
+const LOTERIA_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+// 32 divide a 256 exacto, asi que el resto no favorece a ninguna letra. Con
+// otro tamano de alfabeto habria que descartar los bytes de arriba.
+function codigoSala() {
+  const b = new Uint8Array(4);
+  crypto.getRandomValues(b);
+  let s = '';
+  for (let i = 0; i < 4; i++) s += LOTERIA_ABC[b[i] % LOTERIA_ABC.length];
+  return s;
+}
+
+function semillaNueva() {
+  const b = new Uint8Array(8);
+  crypto.getRandomValues(b);
+  return [...b].map((n) => n.toString(16).padStart(2, '0')).join('');
+}
+
+// LA BARAJA. Esta funcion esta DOS VECES: aqui y en public/tcg/index.html, y
+// tiene que dar exactamente lo mismo en las dos. Si se separan, el servidor y
+// los telefonos dejan de coincidir en quien gano. La suite compara las dos
+// copias letra a letra y falla si difieren: no la toques en un sitio y no en
+// el otro.
+//
+// Math.random no vale: cada telefono daria otra baraja. Hace falta que la
+// misma semilla de la misma secuencia en todas partes, y eso lo da un
+// xorshift32 con Math.imul y los "| 0", que fijan la aritmetica a 32 bits
+// exactos en cualquier navegador.
+function barajaDe(semilla, nums) {
+  let x = 0;
+  for (let i = 0; i < semilla.length; i++) x = (Math.imul(x, 31) + semilla.charCodeAt(i)) | 0;
+  if (x === 0) x = 1;
+  const b = nums.slice();
+  for (let i = b.length - 1; i > 0; i--) {
+    x ^= x << 13; x |= 0;
+    x ^= x >>> 17;
+    x ^= x << 5; x |= 0;
+    const j = (x >>> 0) % (i + 1);
+    const t = b[i]; b[i] = b[j]; b[j] = t;
+  }
+  return b;
+}
+
+// QUIEN GANA. No se fia de lo que diga ningun navegador: recalcula la baraja
+// desde la semilla, mira las doce cartas de cada tabla y se queda con quien la
+// completa antes. Es determinista, asi que con la misma sala siempre sale el
+// mismo y no hay carrera entre las ocho peticiones.
+function resuelveSala(semilla, monton, dentro) {
+  const baraja = barajaDe(semilla, monton);
+  const donde = new Map();
+  baraja.forEach((n, i) => donde.set(n, i));
+  let mejor = null;
+  for (const d of dentro) {
+    const tabla = leeLista(d.tabla);
+    if (tabla.length !== LOTERIA_HUECOS) continue;
+    let ultima = -1;
+    let entera = true;
+    for (const n of tabla) {
+      const p = donde.get(n);
+      // Una carta que no esta en el monton no sale nunca. No deberia pasar
+      // al entrar se comprueba, pero si pasara, esa tabla no se llena jamas
+      // y hay que dejarla fuera, no darla por ganadora con once.
+      if (p === undefined) { entera = false; break; }
+      if (p > ultima) ultima = p;
+    }
+    if (!entera) continue;
+    // El desempate es por id mas bajo. Es arbitrario y da igual cual sea; lo
+    // que importa es que sea SIEMPRE EL MISMO. Si dependiera de que peticion
+    // llega antes, dos telefonos podrian escribir ganadores distintos.
+    if (mejor === null || ultima < mejor.cuando ||
+        (ultima === mejor.cuando && d.usuario < mejor.usuario)) {
+      mejor = { usuario: d.usuario, cuando: ultima };
+    }
+  }
+  return mejor;
+}
+
+// Los numeros del monton abierto, en el orden del catalogo. El orden importa:
+// es la entrada de la baraja, y si cambiara cambiaria el resultado.
+function montonLoteria(ahora) {
+  return montonAbierto(ahora).cartas.map((c) => c.num);
+}
+
+// LA TABLA DE ESTA PERSONA, comprobada contra su coleccion AHORA MISMO. Es la
+// revalidacion que hace falta porque la tabla sale de lo que tienes y puedes
+// intercambiar tu unica copia de una carta que tienes puesta: lo que se guardo
+// hace una semana puede tener un agujero hoy. Devuelve null si no sirve.
+async function tablaDe(db, usuario, ahora) {
+  const fila = await db
+    .prepare('SELECT cartas FROM loteria_tablas WHERE usuario = ?')
+    .bind(usuario)
+    .first();
+  if (!fila) return null;
+  const tabla = leeLista(fila.cartas);
+  if (tabla.length !== LOTERIA_HUECOS) return null;
+  if (new Set(tabla).size !== LOTERIA_HUECOS) return null;
+  const mia = await coleccionDe(db, usuario);
+  const abiertas = new Set(montonLoteria(ahora));
+  for (const n of tabla) {
+    if (!mia[n]) return null;
+    if (!abiertas.has(n)) return null;
+  }
+  return tabla;
+}
+
+// En que sala anda. Una a la vez: estar en dos seria ver dos barajas con el
+// mismo telefono.
+//
+// Incluye la que ACABA DE TERMINAR, durante LOTERIA_RESULTADO, para que todos
+// vean quien gano y no solo el primero que pregunto. Una sala 'hecha' no
+// estorba: las comprobaciones de "ya estas en una sala" miran solo 'abierta'
+// y 'jugando', asi que se puede abrir otra enseguida.
+async function salaDe(db, usuario, ahora) {
+  return db
+    .prepare(
+      'SELECT s.* FROM loteria_salas s JOIN loteria_dentro d ON d.sala = s.id ' +
+      "WHERE d.usuario = ? AND (s.estado IN ('abierta', 'jugando') " +
+      "  OR (s.estado = 'hecha' AND s.movida > ?)) " +
+      'ORDER BY s.id DESC LIMIT 1'
+    )
+    .bind(usuario, ahora - LOTERIA_RESULTADO)
+    .first();
+}
+
+// Una sala parada mucho rato se da por muerta en cuanto alguien la mira, igual
+// que un duelo.
+//
+// OJO A LO QUE NO HACE: no mata la sala por haber cantado ya la baraja entera.
+// Lo hacia, y estaba mal. La baraja son dos minutos justos y el momento en que
+// el telefono pregunta quien gano es precisamente cuando se le acaba: con la
+// sala muriendo a los 125s, un telefono que pregunta cinco segundos tarde
+// pantalla apagada un momento, mala cobertura se encontraba la sala caducada
+// y la partida se quedaba SIN GANADOR. Y encima caducar va antes que resolver,
+// asi que no habia segunda oportunidad.
+//
+// Una sala en juego vive hasta que alguien la resuelve (pasa a 'hecha') o hasta
+// que se cumple la media hora sin que nadie la toque. Esa regla ya cubre de
+// sobra el caso de que todo el mundo cierre el telefono a media partida.
+async function caducaSala(db, sala, ahora) {
+  if (!sala) return sala;
+  if (sala.estado !== 'abierta' && sala.estado !== 'jugando') return sala;
+  if (ahora - sala.movida < LOTERIA_CADUCA) return sala;
+  await db
+    .prepare("UPDATE loteria_salas SET estado = 'caducada' WHERE id = ? AND estado = ?")
+    .bind(sala.id, sala.estado)
+    .run();
+  return { ...sala, estado: 'caducada' };
+}
+
+// Lo que ve la pagina de una sala. Mientras es antesala no manda ni semilla ni
+// tablas: no hay nada que calcular todavia, y asi nadie ve la baraja antes de
+// que el host arranque.
+async function pintaSala(db, sala, ahora) {
+  const { results } = await db
+    .prepare(
+      'SELECT d.usuario, d.tabla, u.nombre, u.avatar FROM loteria_dentro d ' +
+      'JOIN usuarios u ON u.id = d.usuario WHERE d.sala = ? ORDER BY d.entrado'
+    )
+    .bind(sala.id)
+    .all();
+
+  // El tablero viaja tambien con la partida ya acabada: al final lo que se
+  // mira es justo eso, la baraja entera y la tabla de cada quien.
+  const jugando = (sala.estado === 'jugando' || sala.estado === 'hecha') && sala.arranca;
+  const salida = {
+    codigo: sala.codigo,
+    host: sala.host,
+    estado: sala.estado,
+    cante: LOTERIA_CANTE,
+    huecos: LOTERIA_HUECOS,
+    tope: LOTERIA_MAX,
+    minimo: LOTERIA_MIN,
+    gente: results.map((f) => ({
+      id: f.usuario,
+      nombre: f.nombre,
+      avatar: f.avatar || null,
+      // La tabla de los demas solo viaja con la partida ya arrancada, que es
+      // cuando hace falta para resolverla en el telefono.
+      tabla: jugando ? leeLista(f.tabla) : null,
+    })),
+  };
+
+  if (jugando) {
+    salida.semilla = sala.semilla;
+    salida.arranca = sala.arranca;
+    salida.monton = montonLoteria(sala.arranca);
+  }
+  return salida;
+}
+
+// EL ESTADO. Es lo unico que la pagina pregunta, y en la antesala es una fila
+// por su clave mas los que estan dentro: la consulta mas barata que hay.
+//
+// Aqui tambien se cierra la partida. No hay endpoint de "canto loteria"
+// aparte: cuando ya ha pasado el momento en que alguien la llena, el servidor
+// lo resuelve el solo recalculando la baraja. Lo que diga el navegador no
+// hace falta para nada.
+async function loteria(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+
+  const guardada = await db
+    .prepare('SELECT cartas FROM loteria_tablas WHERE usuario = ?')
+    .bind(usuario.id)
+    .first();
+
+  let sala = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
+  let vista = null;
+  let gana = null;
+
+  if (sala) {
+    vista = await pintaSala(db, sala, ahora);
+    // Si otro ya la resolvio, lo que gano esta guardado: se cuenta y ya.
+    if (sala.estado === 'hecha') gana = sala.gana;
+
+    if (sala.estado === 'jugando' && sala.arranca) {
+      const monton = montonLoteria(sala.arranca);
+      const dentro = vista.gente.map((g) => ({
+        usuario: g.id,
+        tabla: JSON.stringify(g.tabla || []),
+      }));
+      const fin = resuelveSala(sala.semilla, monton, dentro);
+      // Se cierra cuando YA PASO el cante que la llena, no antes: si se
+      // escribiera al arrancar, el resultado existiria desde el primer
+      // segundo y una pestana curiosa lo veria antes que la mesa.
+      if (fin && ahora >= sala.arranca + (fin.cuando + 1) * LOTERIA_CANTE) {
+        if (sala.gana === null || sala.gana === undefined) {
+          await db
+            .prepare("UPDATE loteria_salas SET estado = 'hecha', gana = ?, movida = ? WHERE id = ? AND gana IS NULL")
+            .bind(fin.usuario, ahora, sala.id)
+            .run();
+        }
+        gana = fin.usuario;
+        vista.estado = 'hecha';
+      }
+    }
+  }
+
+  return json({
+    tabla: guardada ? leeLista(guardada.cartas) : [],
+    huecos: LOTERIA_HUECOS,
+    sala: vista,
+    gana,
+    ahora,
+  });
+}
+
+// GUARDAR TU TABLA. Doce cartas de tu coleccion, sin repetir, y en el orden en
+// que se ven. Se comprueba aqui y no solo en la pagina: la pagina la pone
+// cada quien.
+async function guardaTabla(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const cuerpo = await pideCuerpo(request);
+  if (!cuerpo || !Array.isArray(cuerpo.cartas)) return mal('Peticion invalida.');
+
+  const pedida = cuerpo.cartas.map((n) => String(n));
+  if (pedida.length !== LOTERIA_HUECOS) {
+    return mal('La tabla son ' + LOTERIA_HUECOS + ' cartas.');
+  }
+  if (new Set(pedida).size !== LOTERIA_HUECOS) return mal('No puedes repetir carta en la tabla.');
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const mia = await coleccionDe(db, usuario.id);
+  const abiertas = new Set(montonLoteria(ahora));
+  for (const n of pedida) {
+    if (!abiertas.has(n)) return mal('Esa carta no existe.');
+    if (!mia[n]) return mal('Solo puedes poner cartas que tengas.');
+  }
+
+  // Con la partida en marcha no se cambia la tabla: la que juega es la copia
+  // que se hizo al entrar, asi que cambiarla aqui no haria nada y confundiria.
+  const sala = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
+  if (sala && sala.estado === 'jugando') return mal('No puedes cambiar la tabla con la partida empezada.');
+
+  await db
+    .prepare(
+      'INSERT INTO loteria_tablas (usuario, cartas, guardada) VALUES (?, ?, ?) ' +
+      'ON CONFLICT(usuario) DO UPDATE SET cartas = excluded.cartas, guardada = excluded.guardada'
+    )
+    .bind(usuario.id, JSON.stringify(pedida), ahora)
+    .run();
+
+  return json({ ok: true, tabla: pedida });
+}
+
+// CREAR SALA. El host entra en ella de una vez: una sala sin su host dentro no
+// tendria a quien ensenarle el codigo.
+async function creaSala(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+
+  const tabla = await tablaDe(db, usuario.id, ahora);
+  if (!tabla) {
+    return mal('Arma tu tabla de ' + LOTERIA_HUECOS + ' cartas antes de abrir una sala.');
+  }
+
+  // Una a la vez. Si la que tenia esta muerta, caducaSala ya la cerro arriba y
+  // esta comprobacion la deja pasar.
+  const ya = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
+  if (ya && (ya.estado === 'abierta' || ya.estado === 'jugando')) {
+    return mal('Ya estas en una sala.', 409);
+  }
+
+  // El UNIQUE del codigo es quien decide de verdad. Se intenta varias veces
+  // por si dos salas sacan el mismo codigo en el mismo segundo.
+  for (let intento = 0; intento < 6; intento++) {
+    const codigo = codigoSala();
+    try {
+      const fila = await db
+        .prepare(
+          'INSERT INTO loteria_salas (codigo, host, estado, semilla, creada, movida) ' +
+          "VALUES (?, ?, 'abierta', ?, ?, ?) RETURNING id"
+        )
+        .bind(codigo, usuario.id, semillaNueva(), ahora, ahora)
+        .first();
+      await db
+        .prepare('INSERT INTO loteria_dentro (sala, usuario, tabla, entrado) VALUES (?, ?, ?, ?)')
+        .bind(fila.id, usuario.id, JSON.stringify(tabla), ahora)
+        .run();
+      return json({ ok: true, codigo });
+    } catch {
+      // Codigo repetido: se prueba otro.
+    }
+  }
+  return mal('No se pudo abrir la sala. Intenta otra vez.', 503);
+}
+
+// ENTRAR CON EL CODIGO.
+async function entraSala(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const cuerpo = await pideCuerpo(request);
+  const codigo = String((cuerpo && cuerpo.codigo) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (codigo.length !== 4) return mal('Ese codigo no es de ninguna sala.');
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+
+  const tabla = await tablaDe(db, usuario.id, ahora);
+  if (!tabla) {
+    return mal('Arma tu tabla de ' + LOTERIA_HUECOS + ' cartas antes de entrar.');
+  }
+
+  const ya = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
+  if (ya && (ya.estado === 'abierta' || ya.estado === 'jugando')) {
+    if (ya.codigo === codigo) return json({ ok: true, codigo });
+    return mal('Ya estas en otra sala.', 409);
+  }
+
+  let sala = await db.prepare('SELECT * FROM loteria_salas WHERE codigo = ?').bind(codigo).first();
+  sala = await caducaSala(db, sala, ahora);
+  // Mismo mensaje para "no existe" que para "ya caduco" o "ya empezo": no hay
+  // por que dejar que nadie averigue codigos a base de probar.
+  if (!sala || sala.estado !== 'abierta') return mal('Ese codigo no es de ninguna sala.');
+
+  const cuantos = await db
+    .prepare('SELECT COUNT(*) AS n FROM loteria_dentro WHERE sala = ?')
+    .bind(sala.id)
+    .first();
+  if (cuantos.n >= LOTERIA_MAX) return mal('Esa sala esta llena.', 409);
+
+  try {
+    await db
+      .prepare('INSERT INTO loteria_dentro (sala, usuario, tabla, entrado) VALUES (?, ?, ?, ?)')
+      .bind(sala.id, usuario.id, JSON.stringify(tabla), ahora)
+      .run();
+  } catch {
+    return mal('Ya estabas en esa sala.', 409);
+  }
+  await db.prepare('UPDATE loteria_salas SET movida = ? WHERE id = ?').bind(ahora, sala.id).run();
+
+  return json({ ok: true, codigo });
+}
+
+// SALIRSE. Si se va el host se acaba la sala: sin el no hay quien la arranque.
+async function dejaSala(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const sala = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
+  if (!sala || (sala.estado !== 'abierta' && sala.estado !== 'jugando')) {
+    return json({ ok: true });
+  }
+
+  if (sala.host === usuario.id) {
+    await db
+      .prepare("UPDATE loteria_salas SET estado = 'caducada', movida = ? WHERE id = ?")
+      .bind(ahora, sala.id)
+      .run();
+    return json({ ok: true, cerrada: true });
+  }
+
+  await db
+    .prepare('DELETE FROM loteria_dentro WHERE sala = ? AND usuario = ?')
+    .bind(sala.id, usuario.id)
+    .run();
+  await db.prepare('UPDATE loteria_salas SET movida = ? WHERE id = ?').bind(ahora, sala.id).run();
+  return json({ ok: true });
+}
+
+// ARRANCAR. Solo el host, y solo una vez: el "AND arranca IS NULL" es lo que
+// impide que dos toques seguidos muevan la hora de salida y descoloquen a
+// quien ya esta contando.
+async function empiezaSala(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const sala = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
+  if (!sala) return mal('No hay sala que empezar.');
+  if (sala.host !== usuario.id) return mal('Solo quien abrio la sala puede empezarla.');
+
+  // Tocar EMPEZAR dos veces no es un error: es un telefono lento. Se contesta
+  // la misma hora de salida que la primera vez, que es justo lo que el host
+  // necesita ver. Antes contestaba "no hay sala que empezar", que se lee como
+  // si la sala hubiera desaparecido.
+  if (sala.estado === 'jugando' && sala.arranca) return json({ ok: true, arranca: sala.arranca });
+  if (sala.estado !== 'abierta') return mal('Esa sala ya se acabo.');
+
+  const cuantos = await db
+    .prepare('SELECT COUNT(*) AS n FROM loteria_dentro WHERE sala = ?')
+    .bind(sala.id)
+    .first();
+  if (cuantos.n < LOTERIA_MIN) return mal('Hacen falta al menos ' + LOTERIA_MIN + ' para empezar.');
+
+  // Unos segundos de margen para que a los ocho les de tiempo de preguntar y
+  // arrancar la cuenta a la vez. Sin esto, el que pregunta tarde se encuentra
+  // la primera carta ya cantada.
+  const arranca = ahora + 4000;
+  const hecho = await db
+    .prepare("UPDATE loteria_salas SET estado = 'jugando', arranca = ?, movida = ? WHERE id = ? AND estado = 'abierta' AND arranca IS NULL")
+    .bind(arranca, ahora, sala.id)
+    .run();
+  if (!hecho.meta.changes) return mal('Esa sala ya habia empezado.', 409);
+
+  return json({ ok: true, arranca });
+}
+
+// INVITAR A UN AMIGO. Le llega el codigo al telefono. Solo a amigos
+// confirmados, para que la sala no sea una manera de escribirle a cualquiera.
+async function invitaSala(request, env, ctx) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const cuerpo = await pideCuerpo(request);
+  const aQuien = parseInt(cuerpo && cuerpo.id, 10);
+  if (!Number.isInteger(aQuien) || aQuien === usuario.id) return mal('Elige a quien invitas.');
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const sala = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
+  if (!sala || sala.estado !== 'abierta') return mal('No tienes ninguna sala abierta.');
+
+  const amigo = await entreDos(db, usuario.id, aQuien);
+  // Mismo 404 que para alguien que no existe: no se confirma quien esta
+  // apuntado ni quien es amigo de quien.
+  if (!amigo || amigo.estado !== 'si') return mal('No encontramos a esa persona.', 404);
+
+  // Los nombres de los campos son los cortos que lee el service worker: t es
+  // el titulo, c el cuerpo, g la etiqueta que hace que un aviso nuevo
+  // SUSTITUYA al anterior en vez de apilarse, y u a donde lleva el toque.
+  await avisa(env, ctx, aQuien, {
+    t: 'Te invitan a una loteria',
+    c: usuario.nombre + ' abrio una sala. Codigo: ' + sala.codigo,
+    g: 'lot',
+    u: '/tcg/'
+  });
+
+  return json({ ok: true });
+}
+
 // Los correos se guardan siempre en minusculas (entrar() los pasa por
 // toLowerCase), asi que el hash es el de la forma en minusculas.
 const ADMIN_HUELLA = '54edb4dcfa8180c1d06a75a1db6e2c8a290f4a5d7ff6e34a87f76b7d16eb9ef6';
@@ -3317,6 +3845,16 @@ export async function atiende(request, env, ruta, ctx) {
   if (ruta === 'duelo-responder' && post) return respondeDuelo(request, env, ctx);
   if (ruta === 'duelo-pone' && post) return poneDuelo(request, env, ctx);
   if (ruta === 'duelo-tabla' && get) return tablaDuelos(request, env);
+
+  // La loteria. El GET es lo unico que se pregunta, y durante la partida no
+  // se pregunta ni eso: el telefono calcula la baraja con la semilla.
+  if (ruta === 'loteria' && get) return loteria(request, env);
+  if (ruta === 'loteria-tabla' && post) return guardaTabla(request, env);
+  if (ruta === 'loteria-sala' && post) return creaSala(request, env);
+  if (ruta === 'loteria-entrar' && post) return entraSala(request, env);
+  if (ruta === 'loteria-fuera' && post) return dejaSala(request, env);
+  if (ruta === 'loteria-empezar' && post) return empiezaSala(request, env);
+  if (ruta === 'loteria-invita' && post) return invitaSala(request, env, ctx);
 
   // El panel. Cada uno comprueba el admin por su cuenta.
   if (ruta === 'admin/gente'  && get)  return adminGente(request, env);

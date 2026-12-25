@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   -- El numero de la carta que usa de avatar ("031"), no su direccion: la
   -- direccion lleva ?v=... y cambia al reoptimizar la ilustracion. NULL es sin
   -- avatar. Se comprueba que la carta sea suya antes de guardarla.
-  avatar  TEXT
+  avatar  TEXT,
   -- El color del perfil, uno de la lista del worker. NULL es el dorado de
   -- siempre: no se le escribe a nadie al migrar.
   color   TEXT
@@ -239,3 +239,70 @@ CREATE TABLE IF NOT EXISTS avisos (
 
 -- Siempre se pregunta "los aparatos de esta persona", nunca al reves.
 CREATE INDEX IF NOT EXISTS avisos_usuario ON avisos (usuario);
+
+-- LA LOTERIA. Tres tablas, y cada una esta aqui por un motivo distinto.
+
+-- 1) LA TABLA DE CADA QUIEN: las 12 cartas que eligio de SU coleccion. Una
+-- sola por persona y vive fuera de las salas, porque se arma en el lobby y se
+-- reusa en todas las partidas. Se guarda el ORDEN, que es el que se ve: la
+-- tabla es 3 de ancho por 4 de alto y la carta 0 va arriba a la izquierda.
+--
+-- Son 12 y no 16 por una medida, no por gusto: la mediana son 26 cartas
+-- distintas por persona, asi que con 16 huecos eliges 16 de 26 y eso es
+-- rellenar, no escoger. Y 12 deja jugar exactamente a la misma gente que 16,
+-- porque entre 11 y 15 cartas distintas no hay nadie.
+CREATE TABLE IF NOT EXISTS loteria_tablas (
+  usuario  INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  cartas   TEXT    NOT NULL,
+  guardada INTEGER NOT NULL
+);
+
+-- 2) LA SALA. Lo que importa de esta tabla es lo que NO guarda: no guarda que
+-- carta ha salido. Guarda la SEMILLA y la hora de arranque, y con esas dos
+-- cada telefono calcula la baraja entera por su cuenta. Por eso durante la
+-- partida no hay que preguntarle nada al servidor: ocho telefonos con la
+-- misma semilla y el mismo reloj cantan lo mismo, en el mismo orden y en el
+-- mismo segundo.
+--
+-- Guardar el cante costaria una escritura por carta y ocho lecturas cada dos
+-- segundos durante toda la partida, que es justo lo que ya era el mayor gasto
+-- de la base entera (ver el reparto 2s/5s de la batalla).
+CREATE TABLE IF NOT EXISTS loteria_salas (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  -- El codigo que el host pasa por WhatsApp. Es la llave de la sala, asi que
+  -- es unico para siempre y no se reaprovecha: dos salas con el mismo codigo
+  -- mandarian a dos personas a partidas distintas.
+  codigo  TEXT    NOT NULL UNIQUE,
+  host    INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  estado  TEXT    NOT NULL,   -- 'abierta' | 'jugando' | 'hecha' | 'caducada'
+  semilla TEXT    NOT NULL,
+  -- Cuando empieza a cantar. NULL hasta que el host arranca: mientras es NULL
+  -- la sala es una antesala y la gente entra y sale.
+  arranca INTEGER,
+  -- Quien gano. Se escribe UNA sola vez y lo resuelve el servidor entero,
+  -- recalculando la baraja: lo que diga el navegador no es prueba de nada.
+  gana    INTEGER,
+  creada  INTEGER NOT NULL,
+  movida  INTEGER NOT NULL
+);
+-- El UNIQUE de codigo ya deja su propio indice, asi que buscar por codigo no
+-- necesita otro. Este es para la otra pregunta: que sala tiene abierta este
+-- host, que es la que impide que alguien abra salas sin parar.
+CREATE INDEX IF NOT EXISTS loteria_salas_host ON loteria_salas (host, estado);
+
+-- 3) QUIEN ESTA DENTRO, CON SU TABLA COPIADA. La copia no es duplicar por
+-- duplicar: tu tabla sale de tu coleccion, y puedes intercambiar tu unica
+-- copia de una carta que tienes puesta en ella. Sin copiarla, una partida en
+-- marcha se quedaria con un hueco a media mano por un trueque que paso fuera.
+-- Al entrar se comprueba contra la coleccion y se congela ahi.
+CREATE TABLE IF NOT EXISTS loteria_dentro (
+  sala    INTEGER NOT NULL REFERENCES loteria_salas(id) ON DELETE CASCADE,
+  usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  tabla   TEXT    NOT NULL,
+  entrado INTEGER NOT NULL,
+  PRIMARY KEY (sala, usuario)
+);
+-- Para la otra direccion: en que sala anda esta persona. Hace falta para que
+-- no este en dos a la vez y para encontrarla al volver a abrir la pagina.
+CREATE INDEX IF NOT EXISTS loteria_dentro_usuario ON loteria_dentro (usuario);
+
