@@ -941,8 +941,33 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
   transition:transform .6s cubic-bezier(.4,0,.2,1)}
 .perf-flip > *{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .perf-flip.girada{transform:rotateY(180deg)}
-/* A quien prefiere no ver animaciones se le cambia la cara sin voltearla. */
-@media (prefers-reduced-motion:reduce){ .perf-flip{transition:none} }
+/* backface-visibility NO BASTA. Safari pinta igualmente la cara que esta de
+   espaldas cuando dentro hay algo que abre su propio contexto: aqui es
+   .perf-sobre, que va absoluto y con z-index, y lo que asomaba era el nombre
+   y la fecha DEL REVES, encima de las ilustraciones para elegir avatar. En
+   Chromium no pasa, asi que esto no se ve desde el panel; se reprodujo
+   poniendo backface-visibility:visible a mano.
+
+   Por eso la cara que no toca se apaga ademas con visibility, que no se
+   salta ningun navegador. Se eligio visibility y no display ni opacity por
+   una razon concreta: visibility NO quita el hueco, asi que las dos caras
+   siguen compartiendo altura y el frente sigue mandando en el alto de la
+   tarjeta. Con display:none el dorso se quedaria sin el sitio que necesita.
+
+   El retardo es la mitad del giro: apagarla antes se veria como que la cara
+   desaparece a medio camino en vez de darse la vuelta.
+
+   Si algun dia se mete otra cosa absoluta en una de las caras, esto ya la
+   cubre: apaga la cara entera, no la pieza que asoma. */
+.perf-flip > *{transition:visibility 0s .3s}
+.perf-flip.girada > .perf-carta:not(.perf-dorso){visibility:hidden}
+.perf-flip:not(.girada) > .perf-dorso{visibility:hidden}
+/* A quien prefiere no ver animaciones se le cambia la cara sin voltearla,
+   y sin esperar media vuelta que ya no existe. */
+@media (prefers-reduced-motion:reduce){
+  .perf-flip{transition:none}
+  .perf-flip > *{transition:none}
+}
 .perf-carta{border:2px solid var(--acento);background:#0a0a0a;margin:0}
 /* Arrimado arriba y NO centrado. Centrado quedaba mejor cuando detras solo
    habia el nombre y los colores, pero ahora hay cuatro cosas: si no caben

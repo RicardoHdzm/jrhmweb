@@ -1050,6 +1050,24 @@ console.log("\n--- el perfil ---");
   // y no hay que medir nada, que este perfil cambia de alto con las medallas.
   vale(/\.perf-flip > \*\{grid-area:1\/1;backface-visibility:hidden/.test(paginaP),
     "las dos caras se apilan, asi que el alto sale solo");
+  // Y backface-visibility NO BASTA: Safari pinta igual la cara de espaldas
+  // cuando dentro hay algo con su propio contexto —.perf-sobre, absoluto y
+  // con z-index— y asomaban el nombre y la fecha del reves sobre las
+  // ilustraciones de elegir avatar. Se reprodujo poniendo a mano
+  // backface-visibility:visible, que es lo que Safari hace por su cuenta.
+  vale(/\.perf-flip\.girada > \.perf-carta:not\(\.perf-dorso\)\{visibility:hidden\}/.test(paginaP) &&
+       /\.perf-flip:not\(\.girada\) > \.perf-dorso\{visibility:hidden\}/.test(paginaP),
+    "la cara que esta de espaldas se apaga, que girarla no basta en Safari");
+  // visibility y no display: visibility deja el hueco, asi que las dos caras
+  // siguen compartiendo altura y el frente sigue mandando. Con display:none
+  // el dorso se quedaria sin el sitio que necesita.
+  vale(!/\.perf-flip[^{]*\{display:none/.test(paginaP),
+    "apagandola sin quitarle el hueco, para no romper la altura compartida");
+  // El retardo es la mitad del giro (.6s): apagarla antes se veria como que
+  // la cara desaparece a medio camino en vez de darse la vuelta.
+  vale(/\.perf-flip > \*\{transition:visibility 0s \.3s\}/.test(paginaP) &&
+       /\.perf-flip\{[^}]*transition:transform \.6s/.test(paginaP),
+    "y el cambio cae a mitad de giro, no antes");
   vale(/var bn = mete\(acc, "button", "perf-edita", "EDITAR PERFIL"\)/.test(paginaP) &&
     !/"CAMBIAR NOMBRE"/.test(paginaP),
     "el boton es EDITAR PERFIL, no CAMBIAR NOMBRE");
