@@ -795,7 +795,7 @@ const huerfanas = [...clasesPanel].filter((c) => !new RegExp("\\." + c + "[^a-z0
 vale(huerfanas.length === 0,
   `toda clase del panel tiene su regla${huerfanas.length ? ": " + huerfanas.join(", ") : ""}`);
 
-// Y que las llaves del <style> cierren, como en la invitacion.
+// Y que las llaves del <style> cierren, como en la pagina del juego.
 let hondoPanel = 0, pisoPanel = 0;
 for (const ch of estiloPanel) { if (ch === "{") hondoPanel++; else if (ch === "}") { hondoPanel--; if (hondoPanel < pisoPanel) pisoPanel = hondoPanel; } }
 vale(hondoPanel === 0 && pisoPanel === 0, `las llaves del panel cuadran (acaba en ${hondoPanel}, baja hasta ${pisoPanel})`);
@@ -1437,7 +1437,7 @@ vale(muyLargos.length === 0,
 const pagina = readFileSync(join(RAIZ, "public/tcg/index.html"), "utf8");
 vale(/modoGold \? g\.strickes : g\.cartas/.test(pagina) && /ya la tiene/.test(pagina) &&
   /le falta/.test(pagina),
-  "al elegir que ofrecer, la invitacion mira lo que el otro ya tiene");
+  "al elegir que ofrecer, el juego mira lo que el otro ya tiene");
 vale(!/g\.tiene\b/.test(pagina), "y no espera recibir la coleccion entera");
 
 // El borde del historial: verde si el trueque se hizo, rojo si no. Se mira que
@@ -1831,7 +1831,7 @@ vale(pagina.includes('class="reflejo"') && pagina.includes("@keyframes reflejo{"
 // clase y la siguiente volvia a caer, asi que ahora hay una regla global. Lo
 // que se vigila es que siga ahi, en las dos paginas, y que nadie vuelva a
 // encender el display de algo escondido.
-for (const [donde, texto] of [["la invitacion", pagina], ["el panel", panel]]) {
+for (const [donde, texto] of [["el juego", pagina], ["el panel", panel]]) {
   vale(texto.includes("[hidden]{display:none !important}"),
     "en " + donde + ", el hidden se apaga de una vez para toda la pagina");
   // Sin los comentarios: dentro de uno hay un [hidden] de ejemplo, y el
