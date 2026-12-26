@@ -2420,6 +2420,18 @@ function blip(cual){
     // Ruido corto y descendente: el papel del sobre al romperse.
     for(var i = 0; i < 14; i++) tono(1800 - i * 95 + Math.random() * 260, t + i * .012, .035, .18);
   }
+  // Los cuatro de la loteria. El cante va bajo y flojo a proposito: suenan
+  // cuarenta y ocho seguidos, uno cada dos segundos y medio, y al volumen
+  // de los botones cansarian antes de la mitad. Los otros tres van por
+  // encima, que son los que de verdad te estan diciendo algo.
+  else if(cual === "canta") tono(440, t, .045, .22);
+  else if(cual === "tapa"){ tono(880, t, .05, .42); tono(1319, t + .05, .09, .42); }
+  else if(cual === "cerca"){
+    // A una de llenar. Repite la nota para que no se confunda con tapar.
+    tono(1047, t, .06, .4); tono(1245, t + .07, .06, .4); tono(1047, t + .14, .13, .4);
+  }
+  // Perder no es un error, asi que no suena como uno: baja despacio.
+  else if(cual === "pierde") [784, 659, 523, 392].forEach(function(f, i){ tono(f, t + i * .1, .15, .33); });
 }
 
 /* ===== barra de XP y cuenta atrás ===== */
@@ -7103,6 +7115,9 @@ var pideEsta = null;
   // cada 2.5 segundos haria parpadear las doce ilustraciones enteras.
   function pintaPartida(d){
     pedidoFinal = false;
+    // Por si juegas otra sin cerrar el panel: el final de la primera lo
+    // dejo puesto y la segunda acabaria muda.
+    sonoFin = false;
     var sala = d.sala;
     var baraja = barajaDe(sala.semilla, sala.monton);
     var fin = quienGana(sala);
@@ -7135,19 +7150,44 @@ var pideEsta = null;
     var donde = {};
     baraja.forEach(function(n, i){ donde[n] = i; });
 
-    var ultimoCante = -2;
+    var ultimoTope = -2;
+    var ultimaCuenta = -1;
+    var ultimoFaltan = -1;
+    // La PRIMERA pasada pinta lo que ya hay; no es un cante nuevo, asi que
+    // no suena. Sin esto, abrir el panel con la partida a medias sonaba
+    // como si acabara de salir una carta, y el final sonaba TRES veces: el
+    // tablero se repinta al preguntar por el resultado y otra vez al
+    // reintentar, y cada repintado arranca con el contador a cero y volvia
+    // a cantar la misma carta. Medido en el navegador: tapa, tapa, tapa y
+    // encima el acorde de ganar.
+    var muda = true;
     actualiza = function(){
       var k = canteAhora(sala);
-      if(k === ultimoCante) return;
-      ultimoCante = k;
 
       if(k < 0){
-        var faltan = Math.ceil((sala.arranca - ahoraSrv()) / 1000);
-        nom.textContent = "EMPIEZA EN " + Math.max(faltan, 0);
-        num.textContent = "";
+        // La cuenta atras se repinta por SEGUNDOS, no por cante. Iba detras
+        // del corte de abajo, y k vale -1 los cuatro segundos enteros: el
+        // numero se quedaba clavado en el primero que se pinto y la cuenta
+        // atras no contaba nada. Se ve en cuanto el host le da a empezar.
+        var faltan = Math.max(Math.ceil((sala.arranca - ahoraSrv()) / 1000), 0);
+        if(faltan !== ultimaCuenta){
+          ultimaCuenta = faltan;
+          nom.textContent = "EMPIEZA EN " + faltan;
+          num.textContent = "";
+          if(faltan > 0 && !muda) blip("tic");
+        }
+        muda = false;
         return;
       }
+      // EL TABLERO SE PARA EN EL CANTE QUE GANA. Seguia cantando cartas
+      // mientras esperaba el resultado, y eso le mentia al que llenaba un
+      // cante mas tarde: se le tapaba la doceava, sonaba como suya, y medio
+      // segundo despues el final le decia que le faltaba una. La partida se
+      // acaba donde se acaba. Visto en el navegador.
       var tope = Math.min(k, baraja.length - 1);
+      if(fin) tope = Math.min(tope, fin.cuando);
+      if(tope === ultimoTope) return;
+      ultimoTope = tope;
       var actual = baraja[tope];
       var a = PORNUM[actual];
       if(a){
@@ -7158,6 +7198,26 @@ var pideEsta = null;
         nom.textContent = a.nombre;
         num.textContent = "CARTA " + (tope + 1) + " DE " + baraja.length;
       }
+
+      // EL SONIDO DE LA PARTIDA. Se canta una carta cada dos segundos y
+      // medio y era muda entera: lo unico que sonaba en toda la loteria
+      // eran los botones y el acorde de ganar. La tabla se tapa sola, asi
+      // que sin sonido no hay nada que te diga que acaba de salir una tuya
+      // si no estas mirando los doce huecos a la vez.
+      var miaEsta = miTabla.indexOf(actual) >= 0;
+      var miFaltan = miTabla.filter(function(n){
+        return donde[n] === undefined || donde[n] > tope;
+      }).length;
+      // Quedarte a una suena en LUGAR de tapar, no despues: solo bajas a
+      // una tapando la onceava, asi que las dos cosas caen siempre en el
+      // mismo cante y sonarian una encima de la otra.
+      if(!muda){
+        if(miFaltan === 1 && ultimoFaltan !== 1) blip("cerca");
+        else if(miaEsta) blip("tapa");
+        else blip("canta");
+      }
+      ultimoFaltan = miFaltan;
+      muda = false;
 
       // Las tapadas: todas las de tu tabla que ya hayan salido.
       [].forEach.call(rej.children, function(h, i){
@@ -7276,7 +7336,9 @@ var pideEsta = null;
     }, true));
     cuerpo.appendChild(b);
 
-    if(mia && !sonoFin){ sonoFin = true; blip("listo"); }
+    // Perder era mudo. El final se quedaba en silencio justo cuando mas
+    // falta hace saber que ya se acabo.
+    if(!sonoFin){ sonoFin = true; blip(mia ? "listo" : "pierde"); }
   }
 
   // ---- el que decide que cara se pinta ----

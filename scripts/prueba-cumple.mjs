@@ -3807,10 +3807,21 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   // Antes de pedir /yo, que eso es otra ida y vuelta a la red.
   vale(/blip\(r\.ok && d\.estado === "hecho" \? "listo" : "error"\);\s*aplicaEstado\(await pideYo\(\)\);/.test(pagina),
     "y suena con el clic, no despues de otra vuelta a la red");
-  // blip solo conoce seis nombres; cualquier otro no suena y no avisa de nada.
-  vale(["tic", "sel", "moneda", "listo", "error", "rasgar"].every(
-    (n) => pagina.includes('cual === "' + n + '"')),
+  // blip solo conoce estos nombres; cualquier otro no suena y no avisa de
+  // nada, que es la peor forma de fallar: se queda callado y parece bien.
+  const SONIDOS = ["tic", "sel", "moneda", "listo", "error", "rasgar",
+    "canta", "tapa", "cerca", "pierde"];
+  vale(SONIDOS.every((n) => pagina.includes('cual === "' + n + '"')),
     "los sonidos que se usan son de los que blip conoce");
+  // Y al reves, que es lo que de verdad protege: NINGUNA llamada pide un
+  // nombre que blip no tenga. Mirar solo que los nombres existan no pilla
+  // un blip("bien") escrito de mas en cualquier otra parte de la pagina.
+  {
+    const pedidos = [...pagina.matchAll(/blip\("([a-z]+)"\)/g)].map((m) => m[1]);
+    const raros = [...new Set(pedidos)].filter((n) => !SONIDOS.includes(n));
+    vale(raros.length === 0,
+      "y no se llama a ninguno que blip no conozca (" + (raros.join(", ") || "ninguno") + ")");
+  }
 
   // ---- el sobre ganado se ve sin recargar ----
   // Ganar el tercer duelo te da un sobre. Antes no habia ni rastro: el
@@ -4615,6 +4626,55 @@ console.log("\n--- la loteria ---");
   }
   vale(/if\(unaMas\)\{ clearTimeout\(unaMas\); unaMas = null; \}\s*\n\s*pedidoFinal = false;/.test(paginaL),
     "y esa peticion solo la tira quien cierra el panel");
+
+  // --- EL SONIDO DE LA PARTIDA ---
+  //
+  // La partida era muda: se canta una carta cada dos segundos y medio y lo
+  // unico que sonaba en toda la loteria eran los botones. Y como la tabla se
+  // tapa sola, sin sonido no habia nada que te dijera que acaba de salir una
+  // tuya si no estabas mirando los doce huecos a la vez.
+  vale(/blip\("canta"\)/.test(paginaL), "cada carta cantada suena");
+  vale(/else if\(miaEsta\) blip\("tapa"\);/.test(paginaL),
+    "y una que es TUYA suena distinto, que es lo que se viene a oir");
+  vale(/if\(miFaltan === 1 && ultimoFaltan !== 1\) blip\("cerca"\);/.test(paginaL),
+    "y quedarte a una tiene su propio aviso");
+  // En LUGAR de tapar, no despues: solo bajas a una tapando la onceava, asi
+  // que los dos caen siempre en el mismo cante y sonarian uno encima del otro.
+  vale(/blip\("cerca"\);\s+else if\(miaEsta\)/.test(paginaL),
+    "y suena en lugar del de tapar, no encima");
+  vale(/blip\(mia \? "listo" : "pierde"\)/.test(paginaL),
+    "y el final suena ganes o no, que perder era mudo");
+
+  // La PRIMERA pasada no suena: pinta lo que ya hay. Sin esto el final sonaba
+  // TRES veces -el tablero se repinta al pedir el resultado y otra vez al
+  // reintentar, y cada repintado empezaba el contador de cero y volvia a
+  // cantar la misma carta-, y abrir el panel a media partida sonaba como si
+  // acabara de salir una. Medido en el navegador: tapa, tapa, tapa y el acorde.
+  vale(/var muda = true;/.test(paginaL) && /if\(!muda\)\{/.test(paginaL),
+    "la primera pasada pinta pero no suena");
+  vale(/if\(faltan > 0 && !muda\) blip\("tic"\);/.test(paginaL),
+    "y la cuenta atras tampoco");
+
+  // EL TABLERO SE PARA DONDE SE ACABA LA PARTIDA. Seguia cantando mientras
+  // esperaba el resultado, y al que llenaba un cante mas tarde se le tapaba
+  // la doceava y sonaba como suya; medio segundo despues el final le decia
+  // que le faltaba una. El tablero contradecia al resultado.
+  vale(/if\(fin\) tope = Math\.min\(tope, fin\.cuando\);/.test(paginaL),
+    "el tablero no canta ni una carta despues de la que gana");
+  // Y por eso el corte es por TOPE y no por cante: con el tope clavado en el
+  // final, el cante sigue subiendo y repintaria -y volveria a sonar- cada
+  // dos segundos y medio hasta que llegase la respuesta.
+  vale(/if\(tope === ultimoTope\) return;/.test(paginaL) && !/ultimoCante/.test(paginaL),
+    "y el corte mira el tope, no el cante, que si no repetiria carta");
+
+  // La cuenta atras se repinta por SEGUNDOS. Iba detras del corte de arriba,
+  // y k vale -1 los cuatro segundos enteros: el numero se quedaba clavado en
+  // el primero que se pinto. Se veia en cuanto el host le daba a empezar.
+  vale(/if\(faltan !== ultimaCuenta\)\{/.test(paginaL),
+    "la cuenta atras se repinta cada segundo, no cada cante");
+  vale(paginaL.indexOf("if(faltan !== ultimaCuenta){") <
+       paginaL.indexOf("if(tope === ultimoTope) return;"),
+    "y va ANTES del corte por cante, que es lo que la tenia congelada");
 
   // --- que el que pierde se entere ---
   //
