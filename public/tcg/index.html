@@ -2504,6 +2504,35 @@ function cierraSobre(){
 // jugador elige otra; si la que tenia elegida deja de estar (no deberia pasar,
 // pero las series las manda el servidor), se vuelve a la primera.
 var serieElegida = "base";
+// Y si ya habia abierto antes, se empieza en la que abrio la ultima vez. Eso
+// se guarda en el aparato y no en la base: es una preferencia de pantalla, no
+// un dato del juego, y la base va al 78% de su tope de lecturas al dia —
+// recordar esto no vale ni una consulta mas. El precio es que se recuerda por
+// telefono, no por cuenta.
+//
+// La llave lleva el id dentro para que dos cuentas en el mismo telefono no se
+// pisen lo que eligio cada una. Sin id no se guarda nada: antes de entrar no
+// hay de quien.
+function llaveSerie(){
+  var id = (SESION.yo && SESION.yo.id) || 0;
+  return id ? "rickstar.serie." + id : "";
+}
+// localStorage REVIENTA en el Safari de incognito, no devuelve nulo; y en la
+// app de iOS puede estar lleno. Aqui no hay nada que avisar: si no se puede
+// recordar, se empieza en la de siempre y el juego va igual.
+function serieGuardada(){
+  var k = llaveSerie();
+  if(!k) return "";
+  try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; }
+}
+function guardaSerie(id){
+  var k = llaveSerie();
+  if(!k) return;
+  try{ localStorage.setItem(k, id); }catch(e){}
+}
+// Si ya se miro lo guardado en esta visita. Una sola vez: despues manda lo que
+// el jugador toque, que si no cada repintado le desharia el cambio.
+var serieLeida = false;
 
 // 'sinElegir' es que ahora mismo no hay nada que elegir, por cualquiera de las
 // dos razones: el sobre que toca no es de ninguna serie —los de regalo y los de
@@ -2532,6 +2561,17 @@ function pintaSeries(sinElegir){
     serieElegida = lista.length ? lista[0].id : "base";
     return;
   }
+  // Aqui, y no al cargar la pagina: hasta que el servidor no contesta no se
+  // sabe quien eres, y la llave lleva tu id.
+  if(!serieLeida){
+    serieLeida = true;
+    var rec = serieGuardada();
+    if(rec) serieElegida = rec;
+  }
+  // Lo guardado no se cree: la lista de series la manda el servidor, asi que
+  // una serie que ya no esta —o un valor puesto a mano en el almacen del
+  // navegador— se cae aqui y se vuelve a la primera. Y aunque se colara, el
+  // servidor no reparte de una serie cerrada (serieAbierta en /sobre).
   if(!lista.some(function(s){ return s.id === serieElegida; })) serieElegida = lista[0].id;
   caja.hidden = false;
   caja.innerHTML = "";
@@ -2549,6 +2589,7 @@ function pintaSeries(sinElegir){
     b.addEventListener("click", function(){
       if(serieElegida === s.id) return;
       serieElegida = s.id;
+      guardaSerie(s.id);
       blip("sel");
       pintaSobre();
     });

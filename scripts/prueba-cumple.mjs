@@ -3023,6 +3023,46 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(pagina.includes('nom.textContent = "Todas las series"'),
     "la cara del sobre no miente: dice que van todas, no una");
 
+  // --- y se acuerda de cual abriste la ultima vez ---
+  // Rick: "que la aplicacion recuerde de cual fue el ultimo tipo de sobre que
+  // abriste, para que el siguiente en abrir este seleccionado por default".
+  // Empezaba en la base SIEMPRE, asi que quien solo abria Expansion tenia que
+  // tocar el boton cada cuatro horas, y el dia que se le olvidara abria de la
+  // serie que no queria y eso no se deshace.
+  vale(/serieElegida = s\.id;\s*guardaSerie\(s\.id\);/.test(pagina),
+    "al elegir serie se guarda la elegida");
+  vale(pagina.includes("var serieLeida = false;") &&
+    /if\(!serieLeida\)\{\s*serieLeida = true;/.test(pagina),
+    "y lo guardado se lee una sola vez, que si no cada repintado desharia el cambio");
+  // El orden importa: sembrar DESPUES de la comprobacion dejaria elegida una
+  // serie que ya no esta en la lista, y el sobre saldria con el color de una
+  // serie que el servidor no va a repartir.
+  vale(pagina.indexOf("if(!serieLeida){") > -1 &&
+    pagina.indexOf("if(!serieLeida){") <
+      pagina.indexOf("if(!lista.some(function(s){ return s.id === serieElegida; }))"),
+    "se siembra antes de comprobar que esa serie sigue abierta, no despues");
+  // Lo que hay en el almacen del navegador se escribe a mano en dos clics, asi
+  // que la unica red de verdad es el servidor: sin esto, un valor puesto a mano
+  // abriria sobres de una serie que todavia no ha salido.
+  vale(fuente.includes("if (!serieAbierta(serie, ahora)) return mal("),
+    "y el servidor no reparte de una serie cerrada, venga el nombre de donde venga");
+  // localStorage no devuelve nulo cuando no se puede usar: REVIENTA. En el
+  // Safari de incognito peta al leer y al escribir, y aqui eso tiraria el
+  // repintado entero del sobre. Cada uso va dentro de su try.
+  const almacen = (pagina.match(/localStorage\./g) || []).length;
+  const almacenGuardado = (pagina.match(/try\{ (?:return )?localStorage\./g) || []).length;
+  vale(almacen > 0 && almacen === almacenGuardado,
+    "y cada uso del almacen del navegador va dentro de un try (" +
+    almacenGuardado + " de " + almacen + ")");
+  // La llave lleva el id dentro. Sin eso, dos cuentas en el mismo telefono se
+  // pisarian la eleccion; y sin id —antes de entrar— no se guarda nada.
+  vale(pagina.includes('return id ? "rickstar.serie." + id : "";') &&
+    /function llaveSerie\(\)\{\s*var id = \(SESION\.yo && SESION\.yo\.id\) \|\| 0;/.test(pagina),
+    "la llave del recuerdo lleva el id, para que no se mezclen dos cuentas");
+  vale(/function serieGuardada\(\)\{\s*var k = llaveSerie\(\);\s*if\(!k\) return "";/.test(pagina) &&
+    /function guardaSerie\(id\)\{\s*var k = llaveSerie\(\);\s*if\(!k\) return;/.test(pagina),
+    "y sin id no se guarda ni se lee nada");
+
   // El monton pegado no puede ser un atajo a las de cinco estrellas: si alguien
   // mueve una rareza y lo vuelve mas barato que un sobre normal, salta aqui.
   const pesoTodo = cat.reduce((a, c) => a + pesoDe(c), 0);
