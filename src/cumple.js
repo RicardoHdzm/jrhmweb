@@ -2898,8 +2898,8 @@ async function tablaDuelos(request, env) {
 //
 // Y por eso al arrancar se manda la tabla de TODOS, no solo la tuya: con las
 // doce cartas de cada quien y la semilla, tu telefono sabe resolver la partida
-// entera sin volver a preguntar. Las tablas no son secretas el perfil ya dice
-// que cartas tiene cada quien y asi la partida se juega sin tocar la base.
+// entera sin volver a preguntar. Las tablas no son secretas —el perfil ya dice
+// que cartas tiene cada quien— y asi la partida se juega sin tocar la base.
 
 // Tres de ancho por cuatro de alto.
 const LOTERIA_HUECOS = 12;
@@ -2979,7 +2979,8 @@ function resuelveSala(semilla, monton, dentro) {
   const baraja = barajaDe(semilla, monton);
   const donde = new Map();
   baraja.forEach((n, i) => donde.set(n, i));
-  let mejor = null;
+  let cuando = -1;
+  let ganan = [];
   for (const d of dentro) {
     const tabla = leeLista(d.tabla);
     if (tabla.length !== LOTERIA_HUECOS) continue;
@@ -2988,21 +2989,33 @@ function resuelveSala(semilla, monton, dentro) {
     for (const n of tabla) {
       const p = donde.get(n);
       // Una carta que no esta en el monton no sale nunca. No deberia pasar
-      // al entrar se comprueba, pero si pasara, esa tabla no se llena jamas
+      // —al entrar se comprueba—, pero si pasara, esa tabla no se llena jamas
       // y hay que dejarla fuera, no darla por ganadora con once.
       if (p === undefined) { entera = false; break; }
       if (p > ultima) ultima = p;
     }
     if (!entera) continue;
-    // El desempate es por id mas bajo. Es arbitrario y da igual cual sea; lo
-    // que importa es que sea SIEMPRE EL MISMO. Si dependiera de que peticion
-    // llega antes, dos telefonos podrian escribir ganadores distintos.
-    if (mejor === null || ultima < mejor.cuando ||
-        (ultima === mejor.cuando && d.usuario < mejor.usuario)) {
-      mejor = { usuario: d.usuario, cuando: ultima };
+    // LLENAR EN EL MISMO CANTE ES EMPATAR, Y EL EMPATE LO GANAN LOS DOS.
+    // Esto lo desempataba el id mas bajo, que es la cuenta mas antigua del
+    // sitio: quien se registro primero ganaba TODOS los empates y nadie
+    // podia verlo desde fuera. Y no es raro: en la primera partida de
+    // verdad las dos tablas se llenaron con la ULTIMA carta del monton, la
+    // misma para las dos. Lo que decide es el cante, que es igual para todos
+    // y no depende de quien eres ni de que peticion llega antes.
+    if (ganan.length === 0 || ultima < cuando) {
+      cuando = ultima;
+      ganan = [d.usuario];
+    } else if (ultima === cuando) {
+      ganan.push(d.usuario);
     }
   }
-  return mejor;
+  if (ganan.length === 0) return null;
+  // Ordenados para que ganan[0] sea siempre el mismo llegue la peticion de
+  // quien llegue: ese es el que se escribe en la columna gana y cierra la
+  // sala. Guardar la lista entera habria pedido un ALTER TABLE, que aqui no
+  // se puede; por eso quienes llenaron se vuelve a sacar de la baraja.
+  ganan.sort((a, b) => a - b);
+  return { ganan, cuando };
 }
 
 // Los numeros del monton abierto, en el orden del catalogo. El orden importa:
@@ -3059,7 +3072,7 @@ async function salaDe(db, usuario, ahora) {
 // Lo hacia, y estaba mal. La baraja son dos minutos justos y el momento en que
 // el telefono pregunta quien gano es precisamente cuando se le acaba: con la
 // sala muriendo a los 125s, un telefono que pregunta cinco segundos tarde
-// pantalla apagada un momento, mala cobertura se encontraba la sala caducada
+// —pantalla apagada un momento, mala cobertura— se encontraba la sala caducada
 // y la partida se quedaba SIN GANADOR. Y encima caducar va antes que resolver,
 // asi que no habia segunda oportunidad.
 //
@@ -3139,32 +3152,43 @@ async function loteria(request, env) {
 
   let sala = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
   let vista = null;
-  let gana = null;
+  let ganan = [];
 
   if (sala) {
     vista = await pintaSala(db, sala, ahora);
-    // Si otro ya la resolvio, lo que gano esta guardado: se cuenta y ya.
-    if (sala.estado === 'hecha') gana = sala.gana;
+    // Si otro ya la resolvio, quien la cerro esta guardado. Es el respaldo
+    // por si la baraja no se pudiera rehacer; lo normal es recalcularla.
+    if (sala.estado === 'hecha' && sala.gana !== null && sala.gana !== undefined) {
+      ganan = [sala.gana];
+    }
 
-    if (sala.estado === 'jugando' && sala.arranca) {
+    if (sala.arranca && vista.semilla) {
       const monton = montonLoteria(sala.arranca);
       const dentro = vista.gente.map((g) => ({
         usuario: g.id,
         tabla: JSON.stringify(g.tabla || []),
       }));
       const fin = resuelveSala(sala.semilla, monton, dentro);
-      // Se cierra cuando YA PASO el cante que la llena, no antes: si se
-      // escribiera al arrancar, el resultado existiria desde el primer
-      // segundo y una pestana curiosa lo veria antes que la mesa.
-      if (fin && ahora >= sala.arranca + (fin.cuando + 1) * LOTERIA_CANTE) {
-        if (sala.gana === null || sala.gana === undefined) {
-          await db
-            .prepare("UPDATE loteria_salas SET estado = 'hecha', gana = ?, movida = ? WHERE id = ? AND gana IS NULL")
-            .bind(fin.usuario, ahora, sala.id)
-            .run();
+      if (sala.estado === 'hecha') {
+        // La columna gana guarda UN id, asi que no puede decir si empataron.
+        // Quienes llenaron se vuelve a sacar de la baraja, que es lo unico
+        // que lo sabe. Sale lo mismo siempre: misma semilla, mismo monton y
+        // mismas tablas, que quedaron congeladas al entrar.
+        if (fin) ganan = fin.ganan;
+      } else if (sala.estado === 'jugando') {
+        // Se cierra cuando YA PASO el cante que la llena, no antes: si se
+        // escribiera al arrancar, el resultado existiria desde el primer
+        // segundo y una pestana curiosa lo veria antes que la mesa.
+        if (fin && ahora >= sala.arranca + (fin.cuando + 1) * LOTERIA_CANTE) {
+          if (sala.gana === null || sala.gana === undefined) {
+            await db
+              .prepare("UPDATE loteria_salas SET estado = 'hecha', gana = ?, movida = ? WHERE id = ? AND gana IS NULL")
+              .bind(fin.ganan[0], ahora, sala.id)
+              .run();
+          }
+          ganan = fin.ganan;
+          vista.estado = 'hecha';
         }
-        gana = fin.usuario;
-        vista.estado = 'hecha';
       }
     }
   }
@@ -3173,7 +3197,10 @@ async function loteria(request, env) {
     tabla: guardada ? leeLista(guardada.cartas) : [],
     huecos: LOTERIA_HUECOS,
     sala: vista,
-    gana,
+    ganan,
+    // Para una pestana que lleve abierta desde antes de este cambio y siga
+    // leyendo un solo ganador. Le toca el primero de la lista.
+    gana: ganan.length ? ganan[0] : null,
     ahora,
   });
 }

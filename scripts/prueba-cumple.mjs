@@ -4494,13 +4494,102 @@ console.log("\n--- la loteria ---");
     vale(JSON.stringify(a) !== JSON.stringify(nums), "y no devuelve el monton tal cual");
   }
 
-  // El desempate tiene que ser el MISMO en los dos lados, y no depender de que
-  // peticion llega antes: si dependiera, dos telefonos escribirian ganadores
-  // distintos para la misma partida.
-  vale(/ultima === mejor\.cuando && d\.usuario < mejor\.usuario/.test(fuenteL),
-    "el servidor desempata por el id mas bajo");
-  vale(/ultimo === mejor\.cuando && g\.id < mejor\.id/.test(paginaL),
-    "y la pagina desempata igual");
+  // EL EMPATE LO GANAN LOS DOS. Llenar la tabla en el mismo cante es empatar,
+  // y esto lo desempataba por el id mas bajo, que es la cuenta mas antigua del
+  // sitio: quien se registro primero ganaba TODOS los empates y desde fuera no
+  // habia manera de verlo. Y no es un caso raro de pizarra: en la PRIMERA
+  // partida de verdad las dos tablas se llenaron con la ultima carta del
+  // monton, la misma para las dos, y el final le dio la loteria a una sola.
+  vale(!/d\.usuario < mejor\.usuario/.test(fuenteL) && !/g\.id < mejor\.id/.test(paginaL),
+    "ya no se desempata por el id mas bajo, ni en el servidor ni en la pagina");
+  vale(/ganan\.push\(d\.usuario\);/.test(fuenteL) && /ultima === cuando\)/.test(fuenteL),
+    "el servidor mete en la lista a todo el que llena en el mismo cante");
+  vale(/ganan\.push\(g\.id\);/.test(paginaL) && /ultimo === cuando\)/.test(paginaL),
+    "y la pagina hace lo mismo con su copia");
+  // Lo que no puede depender de quien pregunta antes es QUIEN CIERRA la sala:
+  // la columna gana guarda un solo id, y es ganan[0].
+  vale(/ganan\.sort\(\(a, b\) => a - b\);/.test(fuenteL),
+    "la lista sale ordenada, para que no dependa del orden de las filas");
+  vale(/\.bind\(fin\.ganan\[0\], ahora, sala\.id\)/.test(fuenteL),
+    "y es ganan[0] el que se guarda como el que cerro la sala");
+  // Guardar la lista entera habria pedido un ALTER TABLE, que en este
+  // proyecto no se puede: por eso al volver a abrir una sala acabada se
+  // rehace la baraja en vez de leer un ganador guardado.
+  vale(/if \(fin\) ganan = fin\.ganan;/.test(fuenteL),
+    "y en una sala ya acabada se recalcula, que un id solo no sabe decir si empataron");
+
+  // --- Y CORRIENDO LAS DOS COPIAS SOBRE UN EMPATE ARMADO A MANO ---
+  //
+  // Las guardas de arriba miran la letra. Esta corre de verdad resuelveSala y
+  // quienGana sobre el mismo empate y compara lo que devuelven, que es la
+  // unica forma de saber que los dos lados cuentan igual.
+  {
+    const sacaFn = (t, firma) => {
+      const i = t.indexOf(firma);
+      if (i < 0) return null;
+      let n = 0;
+      for (let j = t.indexOf("{", i); j < t.length; j++) {
+        if (t[j] === "{") n++;
+        else if (t[j] === "}") { n--; if (n === 0) return t.slice(i, j + 1); }
+      }
+      return null;
+    };
+    const srvSrc = sacaFn(fuenteL, "function resuelveSala(semilla, monton, dentro) {");
+    const pagSrc = sacaFn(paginaL, "function quienGana(sala){");
+    vale(!!srvSrc && !!pagSrc, "resuelveSala y quienGana se recortan enteras");
+    const hacer2 = new Function("return " + barajaSrv)();
+    const leeL = (t) => { try { const v = JSON.parse(t || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+    const resuelve = new Function("barajaDe", "leeLista", "LOTERIA_HUECOS", "return " + srvSrc)(hacer2, leeL, 12);
+    const enLaPagina = new Function("barajaDe", "HUECOS", "return " + pagSrc)(hacer2, 12);
+
+    const nums2 = Array.from({ length: 48 }, (_, i) => String(i + 1).padStart(3, "0"));
+    const sem = "empate-de-prueba";
+    const bb = hacer2(sem, nums2);
+    // Dos tablas con las MISMAS doce cartas en distinto orden se llenan por
+    // fuerza en el mismo cante. Y una tercera que cambia la doce por la
+    // catorce llena un cante mas tarde.
+    const doce = bb.slice(0, 12);
+    const tarde = bb.slice(0, 11).concat([bb[12]]);
+    const dentro2 = [
+      { usuario: 7, tabla: JSON.stringify(doce.slice().reverse()) },
+      { usuario: 1, tabla: JSON.stringify(doce) },
+      { usuario: 9, tabla: JSON.stringify(tarde) },
+    ];
+    const r = resuelve(sem, nums2, dentro2);
+    vale(!!r && r.cuando === 11, "el servidor ve que esas tablas se llenan en el cante once");
+    vale(JSON.stringify(r.ganan) === "[1,7]",
+      "y GANAN LAS DOS, no solo la del id mas bajo (" + JSON.stringify(r && r.ganan) + ")");
+    const p = enLaPagina({ semilla: sem, monton: nums2, gente: dentro2.map((d) => ({ id: d.usuario, tabla: JSON.parse(d.tabla) })) });
+    vale(!!p && p.cuando === r.cuando && JSON.stringify(p.ganan) === JSON.stringify(r.ganan),
+      "y la pagina saca EXACTAMENTE lo mismo con su propia copia");
+
+    // Y al reves: el id mas bajo no gana por serlo. Si llena un cante despues,
+    // pierde. Era justo lo que no pasaba.
+    const tempranoEl9 = resuelve(sem, nums2, [
+      { usuario: 1, tabla: JSON.stringify(tarde) },
+      { usuario: 9, tabla: JSON.stringify(doce) },
+    ]);
+    vale(JSON.stringify(tempranoEl9.ganan) === "[9]",
+      "y el id mas bajo pierde si llena despues, que para eso esta el cante");
+    // Una carta que no se canta nunca deja esa tabla fuera, no la da por buena.
+    const conCartaRara = resuelve(sem, nums2, [
+      { usuario: 1, tabla: JSON.stringify(doce.slice(0, 11).concat(["999"])) },
+      { usuario: 9, tabla: JSON.stringify(tarde) },
+    ]);
+    vale(JSON.stringify(conCartaRara.ganan) === "[9]",
+      "y una tabla con una carta que no esta en el monton queda fuera");
+  }
+
+  // Y la pantalla final tiene que PINTARLO. De poco sirve que el servidor
+  // mande los dos ids si el final sigue buscando uno solo.
+  vale(/var mia = ganan\.indexOf\(miId\(\)\) >= 0;/.test(paginaL),
+    "el final mira si estas en la lista, no si eres EL ganador");
+  vale(/\(gana \|\| \[\]\)\.indexOf\(g\.id\) >= 0 \? " es-gana" : ""/.test(paginaL),
+    "y la tira pinta de verde a cada uno de los que ganaron");
+  vale(/if\(ganan\.indexOf\(g\.id\) >= 0\)\{ e\.textContent = "GANA"; return; \}/.test(paginaL),
+    "y les pone GANA a todos, no solo al primero");
+  vale(/ganan\.length > 1 \? "EMPATE"/.test(paginaL),
+    "y cuando no eres tu, el cartel dice EMPATE en vez de dar un ganador unico");
 
   // --- lo que hace que esto no cueste lecturas ---
   //
@@ -4535,8 +4624,8 @@ console.log("\n--- la loteria ---");
   vale(/s\.estado = 'hecha' AND s\.movida > \?/.test(fuenteL),
     "una sala recien acabada sigue siendo tuya un rato, para ver quien gano");
   vale(/const LOTERIA_RESULTADO = /.test(fuenteL), "y hay un plazo escrito para eso");
-  vale(/sala\.estado === 'hecha'\) gana = sala\.gana/.test(fuenteL),
-    "y si ya la resolvio otro, se cuenta lo que quedo guardado");
+  vale(/sala\.estado === 'hecha' && sala\.gana !== null && sala\.gana !== undefined\) \{\n\s+ganan = \[sala\.gana\];/.test(fuenteL),
+    "y si ya la resolvio otro, lo que quedo guardado vale de respaldo");
   // Y VOLVER no se lo pide al servidor: la sala tiene que seguir ahi para los
   // demas, asi que pedir salir no la quitaba de tu pantalla y el boton no
   // hacia nada.
@@ -4678,13 +4767,56 @@ console.log("\n--- la loteria ---");
     sql(`UPDATE loteria_salas SET arranca = ${atras}, movida = ${Date.now()} WHERE codigo = '${codigo}'`);
     const vistaDos = await dos("loteria");
     const vistaUno = await uno("loteria");
-    vale(vistaDos.datos.gana === cu[0].id, "el que pregunta primero ve el ganador que toca");
-    vale(vistaUno.datos.gana === cu[0].id, "y el otro ve EXACTAMENTE el mismo, no una pantalla vacia");
+    vale(JSON.stringify(vistaDos.datos.ganan) === JSON.stringify([cu[0].id]),
+      "el que pregunta primero ve al ganador que toca, y a el solo");
+    vale(JSON.stringify(vistaUno.datos.ganan) === JSON.stringify([cu[0].id]),
+      "y el otro ve EXACTAMENTE lo mismo, no una pantalla vacia");
+    vale(vistaUno.datos.gana === cu[0].id,
+      "y sigue viajando el ganador suelto, por si alguna pestana vieja lo lee");
     vale(vistaUno.datos.sala && vistaUno.datos.sala.estado === "hecha",
       "y la sala queda marcada como acabada");
   }
 
-  vale((await uno("loteria-sala", {})).status === 200, "y despues de una partida se puede abrir otra");
+  // --- Y UN EMPATE DE PUNTA A PUNTA ---
+  //
+  // Lo de arriba corre las dos funciones sueltas. Esto lo juega de verdad:
+  // sala nueva, las dos tablas iguales, y a ver que contesta el servidor. Es
+  // la partida que paso en produccion el 25 de diciembre.
+  {
+    // La sala de antes sigue siendo suya cinco minutos aunque este acabada, y
+    // con una encima no se abre otra. Se quita como se quitaria sola.
+    sql(`DELETE FROM loteria_salas WHERE codigo = '${codigo}'`);
+    const dos2 = await uno("loteria-sala", {});
+    vale(dos2.status === 200, "y despues de una partida se puede abrir otra");
+    const cod2 = dos2.datos.codigo;
+    vale((await dos("loteria-entrar", { codigo: cod2 })).status === 200, "y el otro entra en la nueva");
+    vale((await uno("loteria-empezar", {})).status === 200, "y arranca");
+    // Las dos tablas, las mismas doce cartas: se llenan a la vez por
+    // construccion. Se escriben a mano porque la fila de dentro queda
+    // congelada al entrar y es esa la que resuelve la partida.
+    const sal2 = sql(`SELECT id FROM loteria_salas WHERE codigo = '${cod2}'`)[0].id;
+    // El JSON se arma con char(34) y no con comillas dobles de verdad: sql()
+    // mete el comando entero entre comillas dobles, asi que una comilla doble
+    // dentro lo parte. Se escribe con ~ y se cambia en la propia base.
+    const comoJson = "replace('[~" + doce1.join("~,~") + "~]', '~', char(34))";
+    sql(`UPDATE loteria_dentro SET tabla = ${comoJson} WHERE sala = ${sal2}`);
+    vale(sql(`SELECT COUNT(*) AS n FROM loteria_dentro WHERE sala = ${sal2} AND tabla = ${comoJson}`)[0].n === 2,
+      "se les pone a los dos la misma tabla, que es lo que fuerza el empate");
+    const enMarcha = (await uno("loteria")).datos.sala;
+    const hacer3 = new Function("return " + barajaSrv)();
+    const b3 = hacer3(enMarcha.semilla, enMarcha.monton);
+    const cuando3 = Math.max(...doce1.map((x) => b3.indexOf(x)));
+    sql(`UPDATE loteria_salas SET arranca = ${Date.now() - (cuando3 + 1) * enMarcha.cante - 2000}, movida = ${Date.now()} WHERE id = ${sal2}`);
+    const empateDos = (await dos("loteria")).datos;
+    const empateUno = (await uno("loteria")).datos;
+    const losDos = JSON.stringify([id1, id2].sort((a, b) => a - b));
+    vale(JSON.stringify(empateDos.ganan) === losDos,
+      "con las dos tablas llenas en el mismo cante, GANAN LAS DOS (" + JSON.stringify(empateDos.ganan) + ")");
+    vale(JSON.stringify(empateUno.ganan) === losDos,
+      "y lo ven los dos igual, pregunte quien pregunte primero");
+    vale(sql(`SELECT gana FROM loteria_salas WHERE id = ${sal2}`)[0].gana === Math.min(id1, id2),
+      "y en la sala queda guardado uno solo, el mismo siempre, que es quien la cerro");
+  }
   await uno("loteria-fuera", {});
 }
 

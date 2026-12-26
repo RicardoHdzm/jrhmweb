@@ -6668,13 +6668,16 @@ var pideEsta = null;
     return b;
   }
 
-  // Quien llena antes y en que cante. Mismo desempate que el servidor id mas
-  // bajo para que los ocho telefonos y el servidor digan lo mismo.
+  // QUIENES llenan antes y en que cante. Devuelve una lista porque dos tablas
+  // pueden llenarse en el mismo cante, y entonces ganan las dos. La cuenta es
+  // la misma que hace el servidor, para que los ocho telefonos y el servidor
+  // digan lo mismo sin preguntarselo.
   function quienGana(sala){
     var b = barajaDe(sala.semilla, sala.monton);
     var donde = {};
     b.forEach(function(n, i){ donde[n] = i; });
-    var mejor = null;
+    var cuando = -1;
+    var ganan = [];
     (sala.gente || []).forEach(function(g){
       var t = g.tabla || [];
       if(t.length !== HUECOS) return;
@@ -6685,11 +6688,27 @@ var pideEsta = null;
         if(p > ultimo) ultimo = p;
       });
       if(!entera) return;
-      if(!mejor || ultimo < mejor.cuando || (ultimo === mejor.cuando && g.id < mejor.id)){
-        mejor = { id: g.id, cuando: ultimo };
+      if(ganan.length === 0 || ultimo < cuando){
+        cuando = ultimo;
+        ganan = [g.id];
+      } else if(ultimo === cuando){
+        ganan.push(g.id);
       }
     });
-    return mejor;
+    if(ganan.length === 0) return null;
+    ganan.sort(function(a, b){ return a - b; });
+    return { ganan: ganan, cuando: cuando };
+  }
+
+  // Los nombres de una lista de ids, puestos como se dicen en una frase.
+  function nombresDe(sala, ids){
+    var ns = [];
+    (sala.gente || []).forEach(function(g){
+      if(ids.indexOf(g.id) >= 0) ns.push(g.nombre);
+    });
+    if(ns.length === 0) return "";
+    if(ns.length === 1) return ns[0];
+    return ns.slice(0, -1).join(", ") + " y " + ns[ns.length - 1];
   }
 
   // En que cante va la partida. -1 es que todavia no ha salido ninguna.
@@ -6953,7 +6972,8 @@ var pideEsta = null;
     t.className = "lot-gente";
     (sala.gente || []).forEach(function(g){
       var f = document.createElement("div");
-      f.className = "lot-g" + (g.id === miId() ? " es-yo" : "") + (gana === g.id ? " es-gana" : "");
+      f.className = "lot-g" + (g.id === miId() ? " es-yo" : "") +
+        ((gana || []).indexOf(g.id) >= 0 ? " es-gana" : "");
       var av = document.createElement("div");
       av.className = "lot-g-av";
       if(g.avatar && PORNUM[g.avatar]){
@@ -7166,8 +7186,8 @@ var pideEsta = null;
       // vez de una; medido en el navegador.
       //
       // La bandera se pone a false al construir la partida, no aqui, para que
-      // una respuesta que todavia diga 'jugando' porque al servidor le
-      // faltaban milisegundos para resolver vuelva a intentarlo.
+      // una respuesta que todavia diga 'jugando' —porque al servidor le
+      // faltaban milisegundos para resolver— vuelva a intentarlo.
       if(fin && tope >= fin.cuando && !pedidoFinal){
         pedidoFinal = true;
         unaMas = setTimeout(function(){ unaMas = null; refresca(true); }, 700);
@@ -7180,16 +7200,34 @@ var pideEsta = null;
 
   function pintaFinal(d){
     var sala = d.sala;
-    var gana = d.gana;
-    var mia = gana === miId();
-    var quien = "";
-    (sala.gente || []).forEach(function(g){ if(g.id === gana) quien = g.nombre; });
+    // Puede ganar MAS DE UNO. Dos tablas que se llenan en el mismo cante
+    // empatan, y el empate lo ganan las dos: antes lo desempataba el id mas
+    // bajo y el final le daba la loteria a uno solo. d.gana es el ganador
+    // unico que mandaba el servidor de antes, y vale de respaldo.
+    var ganan = d.ganan ||
+      (d.gana === null || d.gana === undefined ? [] : [d.gana]);
+    var mia = ganan.indexOf(miId()) >= 0;
+    var conmigo = nombresDe(sala, ganan.filter(function(id){ return id !== miId(); }));
+    var todos = nombresDe(sala, ganan);
 
     var t = document.createElement("p");
     t.className = "lot-fin" + (mia ? " es-tuya" : "");
-    t.textContent = mia ? "LOTERIA" : (quien ? "GANO " + quien : "SE ACABO");
+    t.textContent = mia ? "LOTERIA"
+      : ganan.length > 1 ? "EMPATE"
+      : ganan.length === 1 ? "GANO " + (todos || "alguien")
+      : "SE ACABO";
     cuerpo.appendChild(t);
-    cuerpo.appendChild(nota(mia ? "Llenaste la tabla primero." : "Nadie llego antes que " + (quien || "nadie") + "."));
+    cuerpo.appendChild(nota(
+      mia
+        ? (conmigo
+            ? "Llenaste la tabla al mismo tiempo que " + conmigo +
+              ". Empataron, y el empate lo ganan todos."
+            : "Llenaste la tabla primero.")
+        : ganan.length > 1
+          ? "Empataron " + todos + ": llenaron la tabla en el mismo cante."
+          : ganan.length === 1
+            ? "Nadie llego antes que " + todos + "."
+            : "Nadie llego a llenar la tabla."));
 
     if(sala.semilla){
       var baraja = barajaDe(sala.semilla, sala.monton);
@@ -7207,18 +7245,19 @@ var pideEsta = null;
       // filas salian MUDAS: el hueco del estado existia y se quedaba en
       // blanco, porque quien lo rellena es el reloj de la partida y en el
       // final ya no corre. Un hueco vacio se lee como que algo no cargo.
-      var tiraFin = tiraGente(sala, gana);
+      var tiraFin = tiraGente(sala, ganan);
       [].forEach.call(tiraFin.querySelectorAll(".lot-g-f"), function(e){
         var g = null;
         (sala.gente || []).forEach(function(x){ if(String(x.id) === e.dataset.para) g = x; });
         if(!g) return;
-        if(g.id === gana){ e.textContent = "GANA"; return; }
+        if(ganan.indexOf(g.id) >= 0){ e.textContent = "GANA"; return; }
         var faltaban = (g.tabla || []).filter(function(n){
           return donde[n] === undefined || donde[n] > hasta;
         }).length;
-        // Cero no es un error: dos tablas pueden llenarse en el MISMO cante.
-        // Ahi gana el id mas bajo, y al otro hay que decirle que empato, no
-        // que le faltaba alguna.
+        // Aqui faltaban ya no puede ser cero: quien llena en el cante del
+        // final esta en la lista de ganadores y sale por el return de arriba.
+        // El caso se deja escrito igual, porque un "le faltaban 0" seria lo
+        // unico que no se entenderia de esta pantalla.
         e.textContent = faltaban === 0 ? "tambien llena" : "le faltaban " + faltaban;
       });
       cuerpo.appendChild(tiraFin);
