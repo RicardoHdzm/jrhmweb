@@ -14,6 +14,7 @@
 //                     (ej. "JRHM Web Studio <hello@jrhm.studio>")
 
 import { atiende as atiendeCumple, porLaHora } from './cumple.js';
+import { confirmaBoda } from './boda.js';
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phoneRegex = /^[+]?[\d\s()-]{7,20}$/;
@@ -258,6 +259,10 @@ export default {
 
     if (pathname === '/api/contact') {
       return handleContact(request, env);
+    }
+
+    if (pathname === '/api/boda/confirmar') {
+      return confirmaBoda(request, env);
     }
 
     // El juego vivia en /cumple/ y se mudo a /tcg/ el 24 de diciembre de
