@@ -73,6 +73,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .lugares h2{font-size:clamp(25px,6.6vw,32px)}
 .lugares .hora{font-size:clamp(44px,12vw,58px);line-height:1.2;color:var(--beni);margin:8px 0 6px}
 .lugares .sitio{font-size:19px}
+.lugares .dir{max-width:19em;margin:8px auto 0;font-size:16px;color:#5f565a}
 .lugares .boton{margin-top:24px}
 
 .regalo{background:var(--rubor);text-align:center;padding-bottom:clamp(300px,62vw,520px);overflow:hidden}
@@ -177,21 +178,24 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 </section>
 
 <section>
- <!-- Para que aparezca el botón "Cómo llegar", pegar la liga de Google Maps en
-      data-mapa. Vacío = sin botón: hay muchas parroquias con ese nombre y una
-      búsqueda genérica puede mandar a un invitado a otra ciudad. -->
+ <!-- Las ligas van a la ficha exacta del lugar (cid) y no a una búsqueda: en
+      Culiacán hay otro templo de Santa Rosa de Lima. -->
  <div class="lugares">
-  <article data-mapa="">
+  <article>
    <svg class="dib" viewBox="0 0 168 150" aria-hidden="true"><path d="M84 4v18M77 10h14M62 54l22-32 22 32M66 50v92M102 50v92M66 78L24 98v44M102 78l42 20v44M18 101l48-24M150 101l-48-24M8 142h152M74 142v-24a10 10 0 0 1 20 0v24M84 108v34M77 72a7 7 0 0 1 14 0v14H77zM84 65v21M37 126v-12a6 6 0 0 1 12 0v12zM119 126v-12a6 6 0 0 1 12 0v12zM66 96h36"/><circle cx="84" cy="44" r="5"/></svg>
    <h2 class="may">Ceremonia</h2>
    <p class="hora">3:00 pm</p>
    <p class="sitio">Parroquia Santa Rosa de Lima</p>
+   <p class="dir">Río Mocorito, Antonio Rosales s/n, Col. Rosales, 80230 Culiacán, Sinaloa</p>
+   <a class="boton" href="https://www.google.com/maps?cid=10714976629437097730" target="_blank" rel="noopener" aria-label="Cómo llegar a la parroquia">Cómo llegar</a>
   </article>
-  <article data-mapa="">
+  <article>
    <svg class="dib" viewBox="-84 -75 168 150" aria-hidden="true"><path fill="#fffdfd" transform="rotate(0.0)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(25.7)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(51.4)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(77.1)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(102.9)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(128.6)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(154.3)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(180.0)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(205.7)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(231.4)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(257.1)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(282.9)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(308.6)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(334.3)" d="M0 0C-15 -25.2 -15 -54 0 -72C15 -54 15 -25.2 0 0"/><path fill="#fffdfd" transform="rotate(12.9)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(38.6)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(64.3)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(90.0)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(115.7)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(141.4)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(167.1)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(192.9)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(218.6)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(244.3)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(270.0)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(295.7)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(321.4)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(347.1)" d="M0 0C-13 -20.299999999999997 -13 -43.5 0 -58C13 -43.5 13 -20.299999999999997 0 0"/><path fill="#fffdfd" transform="rotate(6.5)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(39.3)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(72.0)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(104.7)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(137.5)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(170.2)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(202.9)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(235.6)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(268.4)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(301.1)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(333.8)" d="M0 0C-11 -15.399999999999999 -11 -33 0 -44C11 -33 11 -15.399999999999999 0 0"/><path fill="#fffdfd" transform="rotate(27.0)" d="M0 0C-9 -10.5 -9 -22.5 0 -30C9 -22.5 9 -10.5 0 0"/><path fill="#fffdfd" transform="rotate(72.0)" d="M0 0C-9 -10.5 -9 -22.5 0 -30C9 -22.5 9 -10.5 0 0"/><path fill="#fffdfd" transform="rotate(117.0)" d="M0 0C-9 -10.5 -9 -22.5 0 -30C9 -22.5 9 -10.5 0 0"/><path fill="#fffdfd" transform="rotate(162.0)" d="M0 0C-9 -10.5 -9 -22.5 0 -30C9 -22.5 9 -10.5 0 0"/><path fill="#fffdfd" transform="rotate(207.0)" d="M0 0C-9 -10.5 -9 -22.5 0 -30C9 -22.5 9 -10.5 0 0"/><path fill="#fffdfd" transform="rotate(252.0)" d="M0 0C-9 -10.5 -9 -22.5 0 -30C9 -22.5 9 -10.5 0 0"/><path fill="#fffdfd" transform="rotate(297.0)" d="M0 0C-9 -10.5 -9 -22.5 0 -30C9 -22.5 9 -10.5 0 0"/><path fill="#fffdfd" transform="rotate(342.0)" d="M0 0C-9 -10.5 -9 -22.5 0 -30C9 -22.5 9 -10.5 0 0"/><path fill="#fffdfd" transform="rotate(6.0)" d="M0 0C-6 -5.949999999999999 -6 -12.75 0 -17C6 -12.75 6 -5.949999999999999 0 0"/><path fill="#fffdfd" transform="rotate(66.0)" d="M0 0C-6 -5.949999999999999 -6 -12.75 0 -17C6 -12.75 6 -5.949999999999999 0 0"/><path fill="#fffdfd" transform="rotate(126.0)" d="M0 0C-6 -5.949999999999999 -6 -12.75 0 -17C6 -12.75 6 -5.949999999999999 0 0"/><path fill="#fffdfd" transform="rotate(186.0)" d="M0 0C-6 -5.949999999999999 -6 -12.75 0 -17C6 -12.75 6 -5.949999999999999 0 0"/><path fill="#fffdfd" transform="rotate(246.0)" d="M0 0C-6 -5.949999999999999 -6 -12.75 0 -17C6 -12.75 6 -5.949999999999999 0 0"/><path fill="#fffdfd" transform="rotate(306.0)" d="M0 0C-6 -5.949999999999999 -6 -12.75 0 -17C6 -12.75 6 -5.949999999999999 0 0"/><circle r="4" fill="#fffdfd"/></svg>
    <h2 class="may">Recepción</h2>
    <p class="hora">5:00 pm</p>
    <p class="sitio">Salón «Las Dalias», Country Club</p>
+   <p class="dir">Av. Federalismo s/n, Col. Recursos Hidráulicos, 80000 Culiacán, Sinaloa</p>
+   <a class="boton" href="https://www.google.com/maps?cid=8674877885145527665" target="_blank" rel="noopener" aria-label="Cómo llegar a la recepción">Cómo llegar</a>
   </article>
  </div>
 </section>
@@ -242,11 +246,7 @@ $('faltan').textContent=dias>1?`Faltan ${dias} días`:dias===1?'Es mañana':dias
 
 // Android abre mejor Google Calendar; los demás, el archivo .ics
 if(/Android/i.test(navigator.userAgent))
-  $('calendario').href='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Boda de Karla y Rodolfo')+'&dates=20270130T150000/20270130T170000&location='+encodeURIComponent('Parroquia Santa Rosa de Lima')+'&details='+encodeURIComponent('Ceremonia 3:00 pm, Parroquia Santa Rosa de Lima. Recepción 5:00 pm, Salón Las Dalias, Country Club.');
-
-for(const a of document.querySelectorAll('[data-mapa]'))if(a.dataset.mapa){
-  const b=document.createElement('a');b.className='boton';b.href=a.dataset.mapa;b.target='_blank';b.rel='noopener';b.textContent='Cómo llegar';a.append(b);
-}
+  $('calendario').href='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Boda de Karla y Rodolfo')+'&dates=20270130T150000/20270130T170000&location='+encodeURIComponent('Parroquia Santa Rosa de Lima, Río Mocorito, Rosales, 80230 Culiacán, Sinaloa')+'&details='+encodeURIComponent('Ceremonia 3:00 pm, Parroquia Santa Rosa de Lima. Recepción 5:00 pm, Salón Las Dalias, Country Club.');
 
 $('copiar').addEventListener('click',async e=>{
   const b=e.currentTarget;
