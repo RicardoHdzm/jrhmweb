@@ -8,6 +8,10 @@
 <!-- Es una invitación privada: se llega con la liga, no por un buscador. -->
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#fffdfd">
+<!-- El teléfono subraya lo que cree dirección, fecha o teléfono: tomaba "Rodolfo Zavala Díaz"
+     por una calle. La primera es para Safari, la segunda para Chrome en iPhone. -->
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<meta name="chrome" content="nointentdetection">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_MX">
 <meta property="og:title" content="Karla & Rodolfo · 30 de enero de 2027">
@@ -33,6 +37,7 @@ body{background:var(--papel);color:var(--tinta);font:18px/1.6 'Shippori Mincho',
 img,svg{display:block}
 img{height:auto}
 h1,h2,h3{font-weight:400}
+a[x-apple-data-detectors]{color:inherit!important;font:inherit!important;text-decoration:none!important;pointer-events:none}
 p,dd{text-wrap:balance}
 .nombre{font-family:'WindSong','Snell Roundhand','Segoe Script',cursive;font-weight:500;line-height:1.15}
 .may{font-family:'Marcellus SC','Copperplate','Copperplate Gothic Light',serif;letter-spacing:.02em;line-height:1.45}
