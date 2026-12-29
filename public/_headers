@@ -33,5 +33,5 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # Invitación de boda: mismo criterio que /assets/*.
-/boda-karlayrodolfo/img/*
+/karlayrodolfo/img/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
