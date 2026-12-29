@@ -1,0 +1,66 @@
+<!doctype html><meta charset="utf-8">
+<!-- Pinta las ramas de cerezo de /boda-karlayrodolfo/. Se abre en el navegador con
+     ?p=a (rama de arriba), ?p=b (rama de abajo), ?p=sombra o ?p=petalo y deja
+     la imagen WebP como data URL en el <pre>. Siempre sale igual: la semilla es fija. -->
+<body style="margin:0;background:#fff"><script>
+const P=new URLSearchParams(location.search).get('p')||'a';
+let s=P==='b'?77:21;const R=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const r=(a,b)=>a+(b-a)*R();
+const cv=document.createElement('canvas');const c=cv.getContext('2d');document.body.append(cv);
+// Curva suave por los puntos dados
+function curva(p){const o=[];for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],d=p[i+1],e=p[i+2]||d;const n=Math.ceil(Math.hypot(d[0]-b[0],d[1]-b[1])/4);
+ for(let k=0;k<n;k++){const t=k/n,f=j=>.5*(2*b[j]+(d[j]-a[j])*t+(2*a[j]-5*b[j]+4*d[j]-e[j])*t*t+(3*b[j]-a[j]-3*d[j]+e[j])*t*t*t);o.push([f(0),f(1)])}}o.push(p.at(-1));return o}
+function rama(pts,w0,w1){const q=curva(pts),n=q.length;let j=0;const L=[],D=[];
+ for(let i=0;i<n;i++){const a=q[Math.max(0,i-2)],b=q[Math.min(n-1,i+2)],h=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/h,ny=(b[0]-a[0])/h,t=i/n;
+  j=j*.86+r(-.16,.16);const nudo=Math.exp(-(((i%58)-29)**2)/30)*.12;const w=(w0+(w1-w0)*Math.pow(t,.75))*(1+j*.35+nudo)/2;q[i].w=w;q[i].n=[nx,ny];
+  L.push([q[i][0]+nx*w,q[i][1]+ny*w]);D.push([q[i][0]-nx*w,q[i][1]-ny*w])}
+ const forma=()=>{c.beginPath();L.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));D.reverse().forEach(p=>c.lineTo(...p));D.reverse();c.closePath()};
+ c.fillStyle='#a29a9b';forma();c.fill();
+ c.save();forma();c.clip();c.lineCap='round';
+ for(const [k,col,a] of [[.55,'#6f6568',.55],[.8,'#5b5054',.4],[-.55,'#d9d2d2',.6]]){c.strokeStyle=col;c.globalAlpha=a;
+  for(let i=1;i<n;i++){const u=q[i-1],v=q[i],g=v.n[1]>0?1:-1;c.lineWidth=v.w*.6;c.beginPath();c.moveTo(u[0]+u.n[0]*u.w*k*g,u[1]+u.n[1]*u.w*k*g);c.lineTo(v[0]+v.n[0]*v.w*k*g,v[1]+v.n[1]*v.w*k*g);c.stroke()}}
+ c.globalAlpha=.45;for(let i=4;i<n;i+=Math.ceil(r(3,11))){const v=q[i];if(v.w<4)break;const m=r(-.8,.6);c.strokeStyle=R()<.5?'#574c50':'#e6e0e0';c.lineWidth=r(.6,1.6);c.beginPath();c.moveTo(v[0]+v.n[0]*v.w*m,v[1]+v.n[1]*v.w*m);c.lineTo(v[0]+v.n[0]*v.w*(m+.5)+r(-2,2),v[1]+v.n[1]*v.w*(m+.5));c.stroke()}
+ c.restore();return q}
+function petalo(l,a,suave){c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-a*.35,-l*.2,-a*1.12,-l*.55,-a*.72,-l*.9);c.bezierCurveTo(-a*.5,-l*1.06,-a*.2,-l*1.03,-a*.02,-l*.9);c.bezierCurveTo(a*.22,-l*1.05,a*.55,-l*1.04,a*.74,-l*.87);c.bezierCurveTo(a*1.1,-l*.5,a*.35,-l*.2,0,0);
+ const g=c.createRadialGradient(0,0,0,0,0,l*1.05);const t=suave?['#eda3b7','#fadbe3','#fdeef1','#f6cdd7']:['#dd7192','#f6bccb','#fde6eb','#f2b3c3'];g.addColorStop(0,t[0]);g.addColorStop(.3,t[1]);g.addColorStop(.75,t[2]);g.addColorStop(1,t[3]);c.fillStyle=g;c.fill();
+ c.save();c.clip();c.strokeStyle='#d9758f';c.lineWidth=l*.012+.3;for(let i=-3;i<=3;i++){c.globalAlpha=.2;c.beginPath();c.moveTo(0,-l*.08);c.quadraticCurveTo(i*a*.16,-l*.5,i*a*.25,-l*(.93-Math.abs(i)*.05));c.stroke()}
+ const h=c.createLinearGradient(-a,0,a,0);h.addColorStop(0,'rgba(255,255,255,.55)');h.addColorStop(.5,'rgba(255,255,255,0)');h.addColorStop(1,'rgba(205,95,130,.2)');c.globalAlpha=1;c.fillStyle=h;c.fillRect(-a*1.2,-l*1.1,a*2.4,l*1.2);c.restore();
+ c.strokeStyle='rgba(214,120,148,.4)';c.lineWidth=.8;c.stroke()}
+function flor(x,y,z,suave){c.save();c.translate(x,y);c.rotate(r(0,6.3));c.scale(1,r(.62,1));const g0=r(0,6.3);c.rotate(g0);if(suave)c.globalAlpha=.8;
+ for(let i=0;i<5;i++){c.save();c.rotate(i*Math.PI*.4+r(-.08,.08));c.shadowColor='rgba(150,60,90,.22)';c.shadowBlur=z*.09;petalo(z*r(.93,1.06),z*r(.5,.58),suave);c.restore()}
+ const g=c.createRadialGradient(0,0,0,0,0,z*.3);g.addColorStop(0,'rgba(190,50,95,.75)');g.addColorStop(1,'rgba(220,90,130,0)');c.fillStyle=g;c.beginPath();c.arc(0,0,z*.3,0,7);c.fill();
+ for(let i=0;i<17;i++){const a=i/17*6.283+r(-.15,.15),l=z*r(.26,.52),ex=Math.cos(a)*l,ey=Math.sin(a)*l;c.strokeStyle='rgba(197,72,112,.75)';c.lineWidth=z*.018+.3;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(ex*.5+r(-2,2),ey*.5+r(-2,2),ex,ey);c.stroke();c.fillStyle=R()<.6?'#e9b765':'#b9476b';c.beginPath();c.arc(ex,ey,z*.034+.5,0,7);c.fill()}
+ c.restore()}
+function boton(x,y,a,z){c.save();c.translate(x,y);c.rotate(a);const g=c.createLinearGradient(-z*.5,0,z*.5,0);g.addColorStop(0,'#fbd3dd');g.addColorStop(.6,'#ea94ac');g.addColorStop(1,'#d26b8b');c.fillStyle=g;
+ c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-z*.75,-z*.4,-z*.55,-z*1.2,0,-z*1.35);c.bezierCurveTo(z*.55,-z*1.2,z*.75,-z*.4,0,0);c.fill();
+ c.strokeStyle='rgba(180,60,100,.45)';c.lineWidth=1;c.beginPath();c.moveTo(-z*.1,-z*.2);c.quadraticCurveTo(z*.25,-z*.7,0,-z*1.3);c.stroke();
+ c.fillStyle='#8d5563';c.beginPath();c.moveTo(-z*.12,z*.22);c.quadraticCurveTo(-z*.42,-z*.1,-z*.3,-z*.42);c.lineTo(-z*.06,-z*.14);c.lineTo(z*.05,-z*.5);c.lineTo(z*.14,-z*.12);c.lineTo(z*.34,-z*.36);c.quadraticCurveTo(z*.4,0,z*.12,z*.22);c.fill();c.restore()}
+function tallo(x,y,X,Y){c.strokeStyle='#a5727f';c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+X)/2+r(-6,6),(y+Y)/2+r(-8,4),X,Y);c.stroke()}
+if(P==='petalo'){cv.width=cv.height=96;c.translate(48,90);petalo(82,42)}
+else{
+const A=P!=='b';[cv.width,cv.height]=A?[1500,1240]:[1100,1150];
+const limbs=A?[
+ [[[1540,40],[1340,165],[1130,250],[930,400],[700,470],[440,480],[170,600]],62,5],
+ [[[1130,250],[880,185],[640,205],[400,130],[190,170]],27,4],
+ [[[1340,165],[1300,400],[1200,610],[1190,850],[1110,1010]],24,4],
+ [[[440,480],[350,590],[240,660],[170,760]],14,3],
+ [[[880,185],[770,95],[640,50]],13,3]]:[
+ [[[-40,1190],[90,960],[250,790],[330,560],[480,360],[520,130]],58,4],
+ [[[250,790],[470,730],[660,610],[880,590]],24,4],
+ [[[90,960],[330,980],[560,920],[770,960],[960,890]],22,4],
+ [[[330,560],[240,400],[210,230],[110,100]],17,3],
+ [[[480,360],[640,280],[740,160]],12,3]];
+const sitios=[],puntas=[],trazos=[];
+for(const [p,a,b] of limbs){trazos.push([p,a,b]);const q=curva(p),n=q.length;puntas.push([q[n-1],Math.atan2(q[n-1][1]-q[n-8][1],q[n-1][0]-q[n-8][0])]);
+ for(let i=20;i<n-6;i+=Math.ceil(r(20,34))){const u=q[i],d=Math.atan2(q[i+5][1]-u[1],q[i+5][0]-u[0]);sitios.push([u,i/n]);
+  if(R()<.55){let x=u[0],y=u[1],g=d+(R()<.5?-1:1)*r(.5,1.1);const l=r(60,150)*(1.1-i/n*.4),t=[[x,y]];for(let k=0;k<3;k++){x+=Math.cos(g)*l/3;y+=Math.sin(g)*l/3;g+=r(-.35,.35);t.push([x,y])}trazos.push([t,r(6,10),2]);puntas.push([[x,y],g]);if(R()<.7)sitios.push([t[2],.7])}}}
+const ok=(x,y,m)=>x>m&&y>m&&(A?y<cv.height-m:x<cv.width-m);
+for(const [u] of sitios)if(R()<.45){const x=u[0]+r(-48,48),y=u[1]+r(-48,48);if(ok(x,y,46))flor(x,y,r(24,36),true)}
+for(const t of trazos.reverse())rama(...t);
+for(const [u,a] of puntas){const n=R()<.55?2:1;for(let k=0;k<n;k++){const g=a+(k?r(.5,.9):r(-.3,.2)),l=k?r(16,30):4,x=u[0]+Math.cos(g)*l,y=u[1]+Math.sin(g)*l;if(k)tallo(...u,x,y);boton(x,y,g+Math.PI/2,r(13,19))}}
+for(const [u,t] of sitios){if(R()<.16)continue;const m=t<.55?Math.ceil(r(1,4)):Math.ceil(r(0,2.3));
+ for(let k=0;k<m;k++){const g=r(0,6.3),d=k?r(34,66):r(4,20),x=u[0]+Math.cos(g)*d,y=u[1]+Math.sin(g)*d;if(!ok(x,y,56))continue;tallo(...u,x,y);if(k&&R()<.3)boton(x,y,g+Math.PI/2,r(13,20));else flor(x,y,r(32,52),false)}}
+}
+let out=cv;if(P==='sombra'){out=document.createElement('canvas');out.width=750;out.height=620;const o=out.getContext('2d');o.filter='blur(3px)';o.drawImage(cv,0,0,750,620);o.filter='none';o.globalCompositeOperation='source-in';o.fillStyle='rgba(120,92,102,.34)';o.fillRect(0,0,750,620)}
+const pre=document.createElement('pre');pre.id='o';pre.textContent=out.toDataURL('image/webp',.84);pre.style.display='none';document.body.append(pre);
+</script>

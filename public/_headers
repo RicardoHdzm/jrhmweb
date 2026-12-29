@@ -31,3 +31,7 @@
 # Si alguna pista se reemplaza, se le cambia el nombre.
 /tcg/audio/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Invitación de boda: mismo criterio que /assets/*.
+/boda-karlayrodolfo/img/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
