@@ -107,7 +107,20 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .lugares .dir{max-width:19em;margin:8px auto 0;font-size:16px;color:#5f565a}
 .lugares .boton{margin-top:24px}
 
+.vestimenta{text-align:center;padding-top:0}
+.vestimenta img{width:300px;margin:0 auto 24px}
+.vestimenta h2{font-size:clamp(25px,6.6vw,32px)}
+.vestimenta .tipo{font-size:clamp(44px,12vw,58px);line-height:1.2;color:var(--beni);margin-top:8px}
+.vestimenta dl{display:grid;grid-template-columns:1fr 1fr;max-width:520px;margin:26px auto 0}
+.vestimenta dl div{padding:0 12px}
+.vestimenta dl div+div{border-left:1px solid var(--petalo)}
+.vestimenta dt{font-size:20px;margin-bottom:4px}
+.vestimenta dd span{display:block}
+.ninos{max-width:23em;margin:72px auto 0}
+.ninos p{margin-top:8px}
+
 .regalo{text-align:center}
+.regalo .nota{max-width:23em;margin:0 auto 44px;font-size:clamp(18px,4.8vw,22px)}
 .regalo h2{font-size:clamp(25px,6.6vw,34px)}
 .regalo .cod{font-size:clamp(46px,14vw,76px);line-height:1.2;margin:10px 0 4px;color:var(--beni)}
 .acciones{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:28px}
@@ -283,6 +296,20 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
  </div>
 </section>
 
+<section class="vestimenta">
+ <img src="img/vestimenta.webp?v=1" width="640" height="560" alt="" loading="lazy">
+ <h2 class="may">Código de vestimenta</h2>
+ <p class="tipo">Etiqueta</p>
+ <dl>
+  <div><dt class="may">Damas</dt><dd>Vestido largo <span>(no blanco)</span></dd></div>
+  <div><dt class="may">Caballeros</dt><dd>Traje formal</dd></div>
+ </dl>
+ <div class="ninos">
+  <h2 class="may">No niños</h2>
+  <p>Será una celebración solo para adultos. Gracias por su comprensión.</p>
+ </div>
+</section>
+
 <section class="asistencia rosa">
  <i class="orilla abajo" aria-hidden="true"></i><i class="orilla arriba" aria-hidden="true"></i>
  <h2 class="may">Confirmar asistencia</h2>
@@ -312,6 +339,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 </section>
 
 <section class="regalo">
+ <p class="nota">Para nosotros su presencia es lo más importante, pero si algo nos desean obsequiar, esta es nuestra sugerencia:</p>
  <h2 class="may">Mesa de regalos</h2>
  <p class="cod" id="cod">60101568</p>
  <p>Liverpool</p>

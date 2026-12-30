@@ -79,7 +79,7 @@ else if(P==='oro'){
 cv.width=900;cv.height=640;
 for(let i=0;i<120;i++){const t=Math.pow(R(),1.7),a=r(0,1.57),x=900-Math.cos(a)*t*900,y=Math.sin(a)*t*640,z=R()<.12?r(7,13):r(1.2,5),n=Math.ceil(r(4,8));c.save();c.translate(x,y);c.rotate(r(0,6.3));c.beginPath();for(let k=0;k<n;k++){const b=k/n*6.283,q=z*r(.45,1.15);c.lineTo(Math.cos(b)*q,Math.sin(b)*q*.75)}c.closePath();const g=c.createLinearGradient(-z,-z,z,z);g.addColorStop(0,'#e9d3a6');g.addColorStop(.45,'#c39d62');g.addColorStop(.6,'#f1e2c0');g.addColorStop(1,'#b48a50');c.fillStyle=g;c.globalAlpha=r(.55,.95);c.shadowColor='rgba(110,70,50,.35)';c.shadowBlur=2;c.shadowOffsetY=1;c.fill();c.restore()}
 }
-else if(P==='dalia'||P==='iglesia'){
+else if(P==='dalia'||P==='iglesia'||P==='vestimenta'){
 // En relieve: se pinta un mapa de alturas en gris (blanco = más alto) y luego se
 // ilumina desde arriba a la izquierda. Sale recortado, con su
 // sombra. &tono=rosa (por defecto), vino u oro.
@@ -90,6 +90,36 @@ if(P==='dalia'){c.translate(320,280);
  [[17,236,46],[17,206,44],[15,174,40],[14,142,35],[12,110,30],[10,78,23],[7,48,16],[4,24,9]].forEach(([n,l,a],k)=>{const alto=.3+k*.085,g0=k*.5;for(let m=0;m<n;m++){c.save();c.rotate((m+g0)/n*6.2832);
   c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-a*.6,-l*.35,-a*1.3,-l*.86,0,-l);c.bezierCurveTo(a*1.3,-l*.86,a*.6,-l*.35,0,0);
   const g=c.createLinearGradient(-a*.8,0,a*.8,0);g.addColorStop(0,gris(alto+.05));g.addColorStop(.5,gris(alto-.13));g.addColorStop(1,gris(alto+.05));c.fillStyle=g;c.fill();c.restore()}});
+}else if(P==='vestimenta'){
+ // Cada prenda es media figura que se refleja. marfil(v) = misma altura, pero en papel
+ // marfil: se marca dejando en cero el canal verde.
+ const marfil=v=>{v=Math.round(v*255);return'rgb('+v+',0,'+v+')'};
+ const par=(d,f)=>{const p=new Path2D(d);c.fillStyle=f;for(const e of [1,-1]){c.save();c.scale(e,1);c.fill(p);c.restore()}};
+ const hilo=(d,g,f,lados=[1,-1])=>{const p=new Path2D(d);c.strokeStyle=f;c.lineWidth=g;c.lineCap='round';for(const e of lados){c.save();c.scale(e,1);c.stroke(p);c.restore()}};
+ const punto=(x,y,g,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,g,0,7);c.fill()};
+ // Esmoquin
+ c.save();c.translate(442,26);
+ par('M-1 176L64 200C70 300 65 400 60 506Q36 513 13 508C14 430 11 350 5 284L-1 272Z',gris(.4));hilo('M36 272C40 350 39 430 37 504',4,gris(.52));
+ par('M-1 8L24 6L30 90L-1 180Z',marfil(.36));
+ par('M22 6C42 18 64 22 82 32L74 92C62 130 62 160 68 200C73 225 76 245 76 260C52 270 30 268 18 256C12 238 6 206 3 176L-1 176L-1 166L20 80Z',gris(.5));
+ par('M78 29C98 36 104 56 107 86C112 132 112 182 108 238L83 240C82 190 80 140 70 94Z',gris(.6));par('M83 239L108 237L107 248L84 250Z',marfil(.5));
+ par('M19 2C40 20 54 56 45 98C36 132 18 158 -1 182L-1 168C10 140 20 100 21 62C21 40 20 20 14 8Z',gris(.76));
+ par('M0 24L16 -4L24 8L20 28L8 34Z',marfil(.7));
+ par('M0 24C8 15 20 11 29 12L29 43C20 44 8 39 0 32Z',gris(.86));punto(0,28,6.5,gris(.98));
+ for(const y of [66,94,122])punto(0,y,3.6,gris(.62));punto(0,190,5,gris(.8));
+ hilo('M36 212L60 208',5,gris(.72));c.fillStyle=marfil(.74);c.beginPath();c.moveTo(49,98);c.lineTo(51,82);c.lineTo(57,88);c.lineTo(62,78);c.lineTo(66,97);c.fill();
+ c.restore();
+ // Vestido largo
+ c.save();c.translate(188,22);
+ hilo('M31 56C32 30 20 8 0 4',6,gris(.62));
+ par('M-1 158L37 158C54 190 68 216 68 252C68 322 54 372 57 414C62 456 84 484 110 500C74 516 32 520 -1 518Z',gris(.46));
+ // Pliegues: nacen en punta y se abren hacia el ruedo
+ for(const [x0,y0,x1,x2,v] of [[4,330,6,20,.6],[18,318,28,44,.6],[34,300,56,76,.6],[50,322,86,102,.58],[11,350,20,28,.33],[27,340,45,56,.33],[44,335,77,86,.33]]){const ym=y0+100;par(`M${x0} ${y0}C${x0-1} ${ym} ${x0+(x1-x0)*.35} ${ym+30} ${x1} 512L${x2} 511C${x0+(x2-x0)*.4+3} ${ym+30} ${x0+3} ${ym} ${x0} ${y0}Z`,gris(v))}
+ par('M-1 84C5 64 16 49 31 48C46 54 54 72 54 94C53 122 41 140 37 164L-1 164Z',gris(.62));
+ for(const d of ['M50 84C34 96 12 112 -30 128','M52 100C32 116 8 130 -36 144','M46 122C28 134 6 144 -36 156'])hilo(d,3.5,gris(.46),[1]);
+ par('M-1 154L39 154L41 170L-1 170Z',gris(.84));punto(26,162,9,gris(.98));
+ for(const d of ['M36 176C20 200 -20 214 -60 214','M44 186C26 222 -16 244 -66 246','M54 200C40 240 -4 272 -66 280'])hilo(d,4,gris(.58),[1]);
+ c.restore();
 }else{
  const arco=(x,y,w,a,v)=>{c.beginPath();c.moveTo(x-w,y);c.lineTo(x-w,y-a+w);c.arc(x,y-a+w,w,Math.PI,0);c.lineTo(x+w,y);c.closePath();c.fillStyle=gris(v);c.fill()};
  const raya=(p,g,v)=>{c.strokeStyle=gris(v);c.lineWidth=g;c.lineCap='round';c.beginPath();p.forEach((q,k)=>k?c.lineTo(...q):c.moveTo(...q));c.stroke()};
@@ -105,13 +135,13 @@ if(P==='dalia'){c.translate(320,280);
  for(const [x,y,z] of [[70,486,24],[110,502,29],[154,508,24],[198,512,18],[92,460,17],[570,486,24],[530,502,29],[486,508,24],[442,512,18],[548,460,17]]){const g0=r(0,6.3);for(let k=0;k<5;k++){const a=g0+k*1.2566,X=x+Math.cos(a)*z*.52,Y=y+Math.sin(a)*z*.52,g=c.createRadialGradient(X,Y,0,X,Y,z*.52);g.addColorStop(0,gris(.8));g.addColorStop(1,gris(.6));c.fillStyle=g;c.beginPath();c.arc(X,Y,z*.5,0,7);c.fill()}c.fillStyle=gris(.45);c.beginPath();c.arc(x,y,z*.17,0,7);c.fill()}
 }
 c.setTransform(1,0,0,1,0,0);
-const d=c.getImageData(0,0,W,H);let z=new Float32Array(W*H);for(let k=0;k<W*H;k++)z[k]=d.data[k*4]/255;
+const d=c.getImageData(0,0,W,H);let z=new Float32Array(W*H);for(let k=0;k<W*H;k++)z[k]=d.data[k*4]/255;const claro=new Float32Array(W*H);for(let k=0;k<W*H;k++){const v=d.data[k*4];claro[k]=v?1-d.data[k*4+1]/v:0}
 const suave=(m,R0)=>{for(const paso of [1,W]){const o=new Float32Array(W*H);for(let k=0;k<W*H;k++){let s=0;for(let e=-R0;e<=R0;e++)s+=m[Math.min(W*H-1,Math.max(0,k+e*paso))];o[k]=s/(2*R0+1)}m=o}return m};
 z=suave(suave(z,1),1);const masa=suave(suave(z.map(v=>v>.05?1:0),7),7),en=(m,x,y)=>m[Math.min(H-1,Math.max(0,y))*W+Math.min(W-1,Math.max(0,x))];
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y*W+x,dentro=Math.min(1,z[k]/.15),s=(en(z,x+2,y+2)-en(z,x-2,y-2))*2.1;
  // La pieza es papel de color: tono parejo que la luz aclara y la sombra oscurece
  const caida=en(masa,x-10,y-12)*(1-dentro)*.42,so=Math.min(.85,Math.max(0,-s)*1.15),lu=Math.min(.85,Math.max(0,s)*1.25),grano=r(-3,3),al=dentro+caida*(1-dentro),p=k*4;
- for(let q=0;q<3;q++){const cara=TONO[q]+grano,v=cara+(HONDO[q]-cara)*so+(255-cara)*lu;d.data[p+q]=al?(v*dentro+[112,62,68][q]*caida*(1-dentro))/al:0}d.data[p+3]=al*255}
+ for(let q=0;q<3;q++){const cara=TONO[q]+([250,243,236][q]-TONO[q])*claro[k]+grano,v=cara+(HONDO[q]-cara)*so+(255-cara)*lu;d.data[p+q]=al?(v*dentro+[112,62,68][q]*caida*(1-dentro))/al:0}d.data[p+3]=al*255}
 c.putImageData(d,0,0);
 }
 else{
