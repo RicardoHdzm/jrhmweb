@@ -156,6 +156,9 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .despedida .relieve{position:absolute;left:50%;bottom:62px;width:84px;height:96px;margin:0 0 0 60px}
 .despedida .cara{fill:#e3c3c1}
 .despedida>.orilla{position:absolute}
+.despedida .firma{position:absolute;right:16px;bottom:2px;font-size:13px;line-height:1.3}
+.firma a{display:block;padding:12px 0;color:#6b5d61;text-decoration:none}
+.firma a:hover{color:var(--beni)}
 
 .lugares .oficia{color:var(--beni);font-size:16px;margin-top:14px}
 .lugares .oficia span{display:block;color:var(--tinta);font-size:18px}
@@ -238,6 +241,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
  .portada .cara{fill:#ecd0ce}
  .portada .fecha{position:absolute;left:8vw;bottom:7vh;font-size:24px}
  .despedida .relieve{bottom:140px;margin-left:-42px}
+ .despedida .firma{left:0;right:0;width:max-content;margin:0 auto;bottom:24px;font-size:14px}
 }
 @media(min-width:1200px){
  .padres{padding-top:150px}
@@ -391,6 +395,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
  <p class="nombre">Karla <b>&amp;</b> Rodolfo</p>
  <p>30 de enero de 2027</p>
  <svg class="relieve" viewBox="55 20 1260 1425" aria-hidden="true"><use class="luz" href="#kr" x="14" y="16"/><use class="hondo" href="#kr" x="-10" y="-12"/><use class="cara" href="#kr"/></svg>
+ <p class="firma"><a href="https://jrhm.studio/" target="_blank" rel="noopener">Diseño: jrhm.studio</a></p>
 </section>
 </main>
 <div class="petalos" id="petalos" aria-hidden="true"></div>
@@ -410,7 +415,7 @@ arriba();addEventListener('load',arriba);addEventListener('pageshow',arriba);
 
 // Los textos. El formulario y los botones no se mueven: que se puedan tocar de inmediato.
 const portada=[...document.querySelectorAll('.novios>span,.fecha')];
-const textos=[...document.querySelectorAll('.padres p,.padres dt,.padres dd,.disco>p,.disco h2,.cuenta,.lugares h2,.lugares p,.vestimenta h2,.vestimenta p,.vestimenta dl>div,.asistencia>h2,.pase,.limite,.regalo h2,.regalo p,.despedida p')];
+const textos=[...document.querySelectorAll('.padres p,.padres dt,.padres dd,.disco>p,.disco h2,.cuenta,.lugares h2,.lugares p,.vestimenta h2,.vestimenta p,.vestimenta dl>div,.asistencia>h2,.pase,.limite,.regalo h2,.regalo p,.despedida p:not(.firma)')];
 const anima=!quieto&&'IntersectionObserver' in window;
 if(anima){
   portada.forEach(e=>e.classList.add(e.classList.contains('nombre')?'escribe':'entra'));
