@@ -32,6 +32,5 @@
 /tcg/audio/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Invitación de boda: mismo criterio que /assets/*.
-/karlayrodolfo/img/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+# /karlayrodolfo/img/ no lleva regla a propósito: también se aplicaría a los 404, y
+# quien abriera la invitación mientras se publica guardaría un día las imágenes rotas.
