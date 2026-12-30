@@ -70,8 +70,6 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .novios{position:relative;padding:0 16px;margin:auto 0}
 .novios .nombre{display:block;font-size:clamp(68px,22.5vw,112px)}
 .novios .ap{display:block;font-size:clamp(16px,4.6vw,21px);color:#6b5d61;margin-top:-4px}
-/* La f de Rodolfo baja hasta aquí: el apellido le deja lugar */
-.novios .y+.nombre+.ap{padding-right:4.2em}
 .novios .y{display:block;font-size:30px;margin:0;color:#a88557}
 .portada .fecha{position:relative;margin-top:16px;font-size:20px}
 @keyframes brisa{from{transform:rotate(-.7deg)}to{transform:rotate(1deg)}}
@@ -123,7 +121,8 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .ninos p{margin-top:8px}
 
 .regalo{text-align:center}
-.regalo .nota{max-width:23em;margin:0 auto 44px;font-size:clamp(18px,4.8vw,22px)}
+.regalo .caja{width:230px;margin:0 auto 14px}
+.regalo .nota{max-width:23em;margin:0 auto 20px;font-size:clamp(18px,4.8vw,22px)}
 .regalo h2{font-size:clamp(25px,6.6vw,34px)}
 .regalo .cod{font-size:clamp(46px,14vw,76px);line-height:1.2;margin:10px 0 4px;color:var(--beni)}
 .acciones{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:28px}
@@ -186,9 +185,18 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .abriendo .izq{transform:translateX(-101%)}
 .abriendo .der{transform:translateX(101%)}
 
-@media(max-width:899px) and (max-height:700px){
- .relieve{width:62px;height:70px;margin-top:14px}
- .novios .nombre{font-size:clamp(60px,19.5vw,80px)}
+/* En celular la portada respira: sin monograma (se acaba de ver en el sello) y con
+   el apellido más abajo, que la f de Rodolfo baja hasta ahí */
+@media(max-width:899px){
+ .portada>.relieve{display:none}
+ .portada{--cielo:clamp(170px,31vh,290px);padding-bottom:clamp(26px,5vh,48px)}
+ .cielo{height:var(--cielo)}
+ .hoja{top:calc(var(--cielo) + 60px)}
+ .portada .rama,.portada .sombra{width:min(102vw,58vh,560px)}
+ .novios{padding-top:clamp(26px,5vh,48px)}
+ .novios .nombre{font-size:clamp(54px,min(20vw,10.6vh),108px)}
+ .novios .ap{margin-top:clamp(4px,1.2vh,12px);font-size:clamp(15px,4.2vw,21px);letter-spacing:.08em}
+ .novios .y{margin:clamp(6px,1.8vh,18px) 0 clamp(5px,1.7vh,16px);font-size:28px;line-height:1.3}
 }
 @media(min-width:760px){
  .lugares{grid-template-columns:1fr 1fr;gap:0}
@@ -207,7 +215,6 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
  .novios{padding:0 0 0 8vw;margin:0}
  .novios .nombre{font-size:clamp(104px,min(11.5vw,21vh),184px)}
  .novios .ap{font-size:24px}
- .novios .y+.nombre+.ap{padding-right:0}
  .novios .y{font-size:44px;padding-left:1.6em}
  .portada .relieve{position:absolute;left:auto;right:13vw;bottom:13vh;width:min(15vw,28vh);height:min(17vw,32vh);margin:0}
  .portada .cara{fill:#ecd0ce}
@@ -349,6 +356,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 
 <section class="regalo">
  <p class="nota">Para nosotros su presencia es lo más importante, pero si algo nos desean obsequiar, esta es nuestra sugerencia:</p>
+ <img class="caja" src="img/regalo.webp?v=1" width="640" height="560" alt="" loading="lazy">
  <h2 class="may">Mesa de regalos</h2>
  <p class="cod" id="cod">60101568</p>
  <p>Liverpool</p>
