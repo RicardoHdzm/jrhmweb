@@ -157,6 +157,9 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .despedida .cara{fill:#e3c3c1}
 .despedida>.orilla{position:absolute}
 
+.lugares .oficia{color:var(--beni);font-size:16px;margin-top:14px}
+.lugares .oficia span{display:block;color:var(--tinta);font-size:18px}
+
 /* Pétalos que caen: solo transform, que es lo que el teléfono mueve gratis */
 .petalos{position:fixed;top:0;left:0;right:0;height:100vh;overflow:hidden;pointer-events:none;z-index:5}
 .petalos i{position:absolute;top:-40px;animation:cae linear infinite}
@@ -212,7 +215,9 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 }
 @media(min-width:760px){
  .lugares{grid-template-columns:1fr 1fr;gap:0}
- .lugares article{padding:0 32px}
+ .lugares article{padding:0 32px;display:flex;flex-direction:column;align-items:center}
+ .lugares article .boton{margin-top:auto}
+ .lugares p:last-of-type{margin-bottom:24px}
  .lugares article+article{border-left:1px solid var(--petalo)}
 }
 @media(min-width:900px){
@@ -310,6 +315,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
    <p class="hora">15:00</p>
    <p class="sitio">Parroquia Santa Rosa de Lima</p>
    <p class="dir">Río Mocorito, Antonio Rosales s/n, Col. Rosales, 80230 Culiacán, Sinaloa</p>
+   <p class="oficia">Oficia la misa <span class="may">Pbro. José René Castro Bojórquez</span></p>
    <a class="boton" href="https://www.google.com/maps?cid=10714976629437097730" target="_blank" rel="noopener" aria-label="Cómo llegar a la parroquia">Cómo llegar</a>
   </article>
   <article>
