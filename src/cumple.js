@@ -267,7 +267,7 @@ function estadoSobres(alta, abiertos, ahora, regalo = 0) {
 // 26.7%, dos de 37.5% a 38.5%, tres de 18.8% a 19.3% y cuatro de 12.5% a
 // 12.8%. Mover una rareza en el catalogo cambia estos numeros solo.
 //
-// La suma de aqui abajo es la de las 55 juntas, 312, y el sorteo no la usa:
+// La suma de aqui abajo es la de las 55 juntas, 324, y el sorteo no la usa:
 // cada sobre reparte dentro de su serie. Se queda porque la prueba la mide
 // para ver que ninguna carta se haya quedado sin peso.
 const PESOS = CARTAS.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)));
@@ -282,22 +282,19 @@ const PESO_TOTAL = PESOS.reduce((a, b) => a + b, 0);
 // no hay nada que elegir.
 //
 // El peso se vuelve a sumar por serie y no se reaprovecha el total de arriba:
-// cada sobre sortea dentro de su propio monton. En la Expansion suman 125.
+// cada sobre sortea dentro de su propio monton. En la Expansion suman 137, asi
+// que una de cinco estrellas sale el 3.65% (en la Serie 31 es el 2.67%), pero
+// una CONCRETA sale el 0.73% contra el 0.53%, que es lo que tiene un set mas
+// chico: se completa antes, y eso es a proposito.
 //
-// Y ahi la Expansion dejo de parecerse a la Serie 31 en una cosa. Rick quiso
-// de cinco estrellas al motociclista, al fugitivo, al justiciero y al piloto,
-// asi que la Expansion tiene SIETE de cinco contra las cinco de la Serie 31, y
-// encima en 24 cartas y no en 31. Una de cinco sale el 5.60% en la Expansion
-// contra el 2.67% en la Serie 31: el doble. Una CONCRETA, el 0.80% contra el
-// 0.53%.
-//
-// No hay forma de cuadrar eso. Con siete cartas de peso 1 dentro, para bajar
-// el 5.60% al 2.67% harian falta 255 puntos de peso en las otras diecisiete, y
-// diecisiete cartas de UNA estrella solo dan 170. Las otras cuatro rarezas si
-// se cuadraron: las tres cartas nuevas que no son de cinco se repartieron una
-// de dos, una de tres y una de cuatro, que de los veinte repartos que caben es
-// el unico que las deja a menos de tres puntos de la Serie 31. Por eso la 049
-// no es de una estrella aunque se llame Resfriado Comun.
+// Estuvo descuadrado un rato. El 29 de diciembre de 2026 Rick quiso de cinco
+// estrellas a cuatro de las siete ilustraciones nuevas, y con SIETE cartas de
+// cinco dentro la Expansion repartia al doble que la Serie 31. No habia forma
+// de compensarlo desde abajo: cada carta de cinco pesa 1, asi que para bajar
+// siete al 2.67% harian falta 255 puntos de peso en las otras diecisiete, y
+// diecisiete cartas de UNA estrella solo dan 170. La unica salida era quitar
+// cartas de cinco, y es lo que se hizo: la 047 y la 048 bajaron a cuatro. Si
+// alguien vuelve a subir una, esto se descuadra otra vez y salta la prueba.
 const SERIES = CATALOGO.series;
 const POR_SERIE = new Map();
 for (const s of SERIES) {
@@ -374,12 +371,11 @@ function sorteaDe(m) {
 // batalla— y no se piden de ningun escaparate, asi que no hay sobre del que
 // decir de que serie es: el monton es todo lo que existe ese dia.
 //
-// Pegando los dos montones, una de cinco estrellas sale el 3.85% de las veces,
-// entre el 2.67% de la Serie 31 y el 5.60% de la Expansion. Eso es lo unico
-// que se le pide: que quede entre los dos. Si cayera por encima del mas facil
-// de los dos sobres, pegar los montones seria un atajo, y no lo es. Lo que si
-// cambia seguro es UNA CONCRETA, que se diluye entre cincuenta y cinco en vez
-// de entre treinta y una: estos sobres dan variedad, no atajos.
+// Y sale igual de caro que un sobre normal, que es lo que importa: pegando los
+// dos montones, una de cinco estrellas sale el 3.09% de las veces, entre el
+// 2.67% de la Serie 31 y el 3.65% de la Expansion. Lo que si cambia es UNA
+// CONCRETA, que se diluye entre cincuenta y cinco en vez de entre treinta y
+// una: estos sobres dan variedad, no atajos.
 //
 // Se guarda armado porque esto corre en cada sobre que se abre, y la clave es
 // que series habia abiertas: el dia que abra una nueva, el monton se rehace

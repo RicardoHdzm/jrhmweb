@@ -1394,19 +1394,20 @@ vale(cat.filter((c) => c.serie === "base").length === 31, "31 en la Serie 31");
 vale(cat.filter((c) => c.serie === "exp1").length === 24, "24 en la Expansion 1");
 vale(cat.every((c) => c.serie === "base" || c.serie === "exp1"), "y ninguna sin serie");
 
-// La forma de la Expansion por rareza, clavada. No es capricho: con siete
-// cartas de cinco estrellas dentro, este es el UNICO reparto de las otras
-// diecisiete que deja las cuatro rarezas de abajo a menos de tres puntos de la
-// Serie 31 (comprobado sobre los veinte repartos que caben). Mover una sola
-// carta de rareza —una de tres a una de UNA, por ejemplo— desvia el sobre y
-// hace saltar la guarda de mas abajo sin que se vea por que. Aqui se ve.
+// La forma de las dos series por rareza, clavada. No es capricho: la guarda de
+// mas abajo pide que las cinco rarezas salgan casi igual en los dos sobres, y
+// con veinticuatro cartas contra treinta y una eso deja muy poco sitio. Mover
+// UNA sola carta de rareza desvia el sobre entero y hace saltar aquella sin
+// que se vea por que; aqui se ve. El margen de verdad son 3.47 puntos contra
+// un tope de 3.5, asi que cualquier rareza que se toque en la Expansion hay
+// que recalcularla antes, no despues.
 {
   const forma = (id) => [1, 2, 3, 4, 5].map((r) =>
     cat.filter((c) => c.serie === id && c.rareza === r).length);
   vale(forma("base").join("/") === "5/9/6/6/5",
     "la Serie 31 reparte 5/9/6/6/5 por rareza (" + forma("base").join("/") + ")");
-  vale(forma("exp1").join("/") === "3/6/4/4/7",
-    "y la Expansion 1 reparte 3/6/4/4/7 (" + forma("exp1").join("/") + ")");
+  vale(forma("exp1").join("/") === "4/6/4/5/5",
+    "y la Expansion 1 reparte 4/6/4/5/5 (" + forma("exp1").join("/") + ")");
 }
 
 // Las siete del 29 de diciembre, con lo que Rick decidio de cada una. Van aqui
@@ -1415,9 +1416,9 @@ vale(cat.every((c) => c.serie === "base" || c.serie === "exp1"), "y ninguna sin 
 // de arriba deja de cuadrar.
 {
   const ultimas = {
-    "049": ["Resfriado Comun", 2, "AGUA", "resfriado"],
-    "050": ["Bola Ocho", 3, "PLANTA", "billar"],
-    "051": ["Jinete de Sabana", 4, "PLANTA", "safari"],
+    "049": ["Resfriado Comun", 1, "AGUA", "resfriado"],
+    "050": ["Bola Ocho", 2, "PLANTA", "billar"],
+    "051": ["Jinete de Sabana", 3, "PLANTA", "safari"],
     "052": ["Sidecar", 5, "AGUA", "motociclista"],
     "053": ["Se Busca", 5, "FUEGO", "fugitivo"],
     "054": ["Dios del Nuevo Mundo", 5, "FUEGO", "justiciero"],
@@ -2598,7 +2599,7 @@ const saleEn = (id, rz) =>
 
 vale(pesoSerie("base") === 187,
   "los pesos de la Serie 31 suman 187 (cambia este numero si mueves una rareza)");
-vale(pesoSerie("exp1") === 125, "y los de la Expansion 1 suman 125");
+vale(pesoSerie("exp1") === 137, "y los de la Expansion 1 suman 137");
 
 // Lo que Rick pidio: que las de cinco cuesten. Se comprueba el numero que
 // importa y no la formula, que es cuantas veces sale una de cinco estrellas.
@@ -2612,28 +2613,25 @@ vale([26.04, 37.50, 18.75, 12.50].every((antes, i) =>
   Math.abs(saleEn("base", i + 1) * 100 - antes) < 1.3),
   "y las demas rarezas se quedaron donde estaban");
 
-// Las cuatro primeras rarezas tienen que costar lo mismo en las dos series pese
-// a que la Expansion tiene veinticuatro cartas y no treinta y una. Lo que las
-// iguala no es cuantas cartas hay dentro, es el peso por rareza: si alguien
-// añade cartas sin cuidar ese reparto, el sobre se desvia y salta aqui.
-for (let r = 1; r <= 4; r++) {
+// Y la Expansion tiene que costar lo mismo pese a tener veinticuatro cartas y
+// no treinta y una. Lo que iguala a las dos no es cuantas cartas hay dentro, es
+// el peso por rareza: si alguien añade cartas sin cuidar ese reparto, el sobre
+// nuevo se vuelve una via facil para las de arriba y salta aqui.
+//
+// Esta guarda se perdio durante unas horas el 29 de diciembre de 2026 y vale la
+// pena contarlo. Rick quiso de cinco estrellas a cuatro de las siete
+// ilustraciones nuevas; con SIETE cartas de cinco dentro, la Expansion repartia
+// al doble que la Serie 31 y no habia forma de compensarlo desde abajo (para
+// bajar siete cartas de peso 1 al 2.67% harian falta 255 puntos de peso en las
+// otras diecisiete, y diecisiete de UNA estrella solo dan 170). La salida fue
+// la unica que habia: QUITAR cartas de cinco. Bajaron la 047 y la 048 a cuatro
+// y la escalera entera volvio a su sitio, asi que esto vuelve a mirar las cinco
+// rarezas y no cuatro.
+for (let r = 1; r <= 5; r++) {
   vale(Math.abs(saleEn("exp1", r) - saleEn("base", r)) * 100 < 3.5,
     "una de " + r + " estrellas sale casi igual en las dos series (" +
     (saleEn("exp1", r) * 100).toFixed(2) + "% y " + (saleEn("base", r) * 100).toFixed(2) + "%)");
 }
-
-// La de cinco NO, y es a proposito. El 29 de diciembre Rick quiso de cinco
-// estrellas a cuatro de las siete ilustraciones nuevas, asi que la Expansion
-// tiene siete de cinco en veinticuatro cartas contra cinco en treinta y una, y
-// una de cinco sale el doble. No se puede cuadrar: con siete cartas de peso 1
-// dentro harian falta 255 puntos de peso en las otras diecisiete, y diecisiete
-// cartas de UNA estrella solo dan 170. Lo que se vigila es que siga siendo el
-// doble y no mas; el dia que la Expansion se vuelva un atajo de verdad a las de
-// cinco, esto salta.
-vale(saleEn("exp1", 5) / saleEn("base", 5) < 2.5,
-  "y una de cinco sale el doble en la Expansion, no mas (" +
-  (saleEn("exp1", 5) * 100).toFixed(2) + "% contra " +
-  (saleEn("base", 5) * 100).toFixed(2) + "%)");
 // --- el gold, por dentro ---
 {
   // Se saca la funcion del worker y se tira muchas veces, que es la unica
@@ -3138,25 +3136,10 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // mueve una rareza y lo vuelve mas barato que un sobre normal, salta aqui.
   const pesoTodo = cat.reduce((a, c) => a + pesoDe(c), 0);
   const cincoTodo = cat.filter((c) => c.rareza === 5).reduce((a, c) => a + pesoDe(c), 0) / pesoTodo;
-  // Desde que la Expansion reparte de cinco al doble, "casi igual que en
-  // cualquier sobre" ya no se puede pedir: pegar dos montones da siempre un
-  // numero EN MEDIO de los dos, nunca fuera. Eso es lo primero que se mira, y
-  // mas que una regla es una red: si cae fuera, lo que esta mal es el peso de
-  // alguna carta o la serie a la que esta apuntando.
-  const facil = Math.max(saleEn("base", 5), saleEn("exp1", 5));
-  const dificil = Math.min(saleEn("base", 5), saleEn("exp1", 5));
-  vale(cincoTodo <= facil + 1e-9 && cincoTodo >= dificil - 1e-9,
-    "una de cinco en un suelto cuesta entre lo que cuesta en los dos sobres (" +
-    (cincoTodo * 100).toFixed(2) + "%, entre " + (dificil * 100).toFixed(2) + "% y " +
-    (facil * 100).toFixed(2) + "%)");
-  // Y la que si vigila algo: el tope en cuanto puede subir. El dia que se
-  // añada una serie cargada de cinco estrellas, el monton pegado se iria con
-  // ella y estos sobres —los de regalo y los de batalla, que llegan solos— se
-  // volverian el camino barato a las de arriba. 1.75 veces la Serie 31 deja
-  // sitio a la Expansion de hoy (1.44) sin dejar sitio a eso.
-  vale(cincoTodo < saleEn("base", 5) * 1.75,
-    "y no se vuelve el camino barato a las de cinco (" +
-    (cincoTodo / saleEn("base", 5)).toFixed(2) + " veces la Serie 31)");
+  vale(Math.abs(cincoTodo - saleEn("base", 5)) * 100 < 0.6 &&
+    Math.abs(cincoTodo - saleEn("exp1", 5)) * 100 < 0.6,
+    "una de cinco cuesta casi igual en un suelto que en cualquier sobre (" +
+    (cincoTodo * 100).toFixed(2) + "%)");
 }
 
 // --- las ventanas solo se cierran con su boton ---
@@ -3543,6 +3526,21 @@ const TANDAS = [
   ["exp1", "048"],   // la Expansion 1, abierta el 24 de diciembre de 2026
   ["exp1", "055"],   // siete mas para la Expansion, 29 de diciembre de 2026
 ];
+
+// Y las cartas a las que Rick les cambio las estrellas DESPUES de publicarlas.
+// El nombre y la rareza los puede tocar el solo desde GitHub; el numero no se
+// mueve nunca, asi que una carta retocada se queda donde estaba aunque su
+// rareza ya no encaje en la escalera de su tanda. Paso el 29 de diciembre de
+// 2026: la 047 y la 048 bajaron de cinco estrellas a cuatro para que la
+// Expansion dejara de repartir de cinco al doble, y ahi siguen, detras de la
+// 046, que es de cinco.
+//
+// Van escritas para que la escalera pueda seguir vigilando a las demas. Lo que
+// NO puede es crecer sola: cada numero de esta lista es una carta que alguien
+// bajo o subio a mano y a sabiendas. Si aparece uno que nadie recuerda haber
+// tocado, lo que hay no es una excepcion, es una carta mal puesta.
+const RETOCADAS = ["047", "048"];
+
 {
   let desde = 0;
   for (const [serie, hasta] of TANDAS) {
@@ -3551,13 +3549,18 @@ const TANDAS = [
     const suyas = cat.slice(desde, fin + 1);
     vale(suyas.length > 0 && suyas.every((c) => c.serie === serie),
       "las " + suyas.length + " cartas que acaban en la " + hasta + " son todas de " + serie);
-    const rs = suyas.map((c) => c.rareza);
+    const rs = suyas.filter((c) => !RETOCADAS.includes(c.num)).map((c) => c.rareza);
     vale(rs.every((r, i) => i === 0 || r >= rs[i - 1]),
-      "y van de menos estrellas a mas (" + rs.join("") + ")");
+      "y van de menos estrellas a mas (" + suyas.map((c) =>
+        RETOCADAS.includes(c.num) ? "(" + c.rareza + ")" : c.rareza).join("") + ")");
     desde = fin + 1;
   }
   vale(desde === cat.length,
     "y entre todas las tandas no se queda ninguna carta fuera (" + desde + " de " + cat.length + ")");
+  // Y que la lista de excepciones no se use para colar una carta que no existe
+  // o para tapar media tanda.
+  vale(RETOCADAS.every((n) => cat.some((c) => c.num === n)) && RETOCADAS.length <= 4,
+    "y las " + RETOCADAS.length + " cartas retocadas a mano existen y son contadas");
 }
 
 // Y que cada serie siga ocupando un tramo seguido de numeros: si dos series se

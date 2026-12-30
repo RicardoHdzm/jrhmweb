@@ -432,7 +432,7 @@
     {
       "num": "047",
       "nombre": "Rey de las hamburguesas",
-      "rareza": 5,
+      "rareza": 4,
       "elemento": "FUEGO",
       "serie": "exp1",
       "img": "img/reino.webp?v=458d5bd4",
@@ -441,7 +441,7 @@
     {
       "num": "048",
       "nombre": "Richampion",
-      "rareza": 5,
+      "rareza": 4,
       "elemento": "PLANTA",
       "serie": "exp1",
       "img": "img/richampion.webp?v=0f31d0d6",
@@ -450,7 +450,7 @@
     {
       "num": "049",
       "nombre": "Resfriado Comun",
-      "rareza": 2,
+      "rareza": 1,
       "elemento": "AGUA",
       "serie": "exp1",
       "img": "img/resfriado.webp?v=b0350ddf",
@@ -459,7 +459,7 @@
     {
       "num": "050",
       "nombre": "Bola Ocho",
-      "rareza": 3,
+      "rareza": 2,
       "elemento": "PLANTA",
       "serie": "exp1",
       "img": "img/billar.webp?v=b7f04ade",
@@ -468,7 +468,7 @@
     {
       "num": "051",
       "nombre": "Jinete de Sabana",
-      "rareza": 4,
+      "rareza": 3,
       "elemento": "PLANTA",
       "serie": "exp1",
       "img": "img/safari.webp?v=7ee2d845",
