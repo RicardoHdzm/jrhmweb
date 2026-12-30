@@ -303,7 +303,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
      <label><input type="radio" name="con" id="con-no" value="no"><span>Voy solo yo</span></label>
     </div>
    </fieldset>
-   <div id="quien" hidden><label for="acompanante">Nombre de tu acompañante</label><input type="text" id="acompanante" autocomplete="off" maxlength="45"></div>
+   <div id="quien" hidden><label for="acompanante">Nombre de tu acompañante (opcional)</label><input type="text" id="acompanante" autocomplete="off" maxlength="45"></div>
   </div>
   <p class="mal" id="mal" role="alert" hidden></p>
   <button class="boton lleno" id="enviar" type="submit">Enviar confirmación</button>
@@ -405,15 +405,14 @@ forma.addEventListener('submit',async e=>{
   if(!si&&!$('asiste-no').checked){mal('Dinos si nos acompañas.');$('asiste-si').focus();return}
   const lleva=dos&&si;
   if(lleva&&!$('con-si').checked&&!$('con-no').checked){mal('Dinos si vienes con acompañante.');$('con-si').focus();return}
-  const acompanante=lleva&&$('con-si').checked?$('acompanante').value.trim():'';
-  if(lleva&&$('con-si').checked&&acompanante.length<3){mal('Escribe el nombre completo de tu acompañante.');$('acompanante').focus();return}
+  const van=lleva&&$('con-si').checked,acompanante=van?$('acompanante').value.trim():'';
   mal('');$('enviar').disabled=true;$('enviar').textContent='Enviando…';
   try{
-    const r=await fetch('/api/boda/confirmar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre,asiste:si,personas:si?(acompanante?2:1):0,acompanante})});
+    const r=await fetch('/api/boda/confirmar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre,asiste:si,personas:si?(van?2:1):0,acompanante})});
     const d=await r.json();
     if(!r.ok)throw d.error;
     forma.hidden=true;$('gracias').hidden=false;
-    $('gracias').textContent=si?(acompanante?'Gracias, sus lugares están confirmados.':'Gracias, tu lugar está confirmado.')+' Nos vemos el 30 de enero.':'Gracias por avisarnos. Te vamos a extrañar.';
+    $('gracias').textContent=si?(van?'Gracias, sus lugares están confirmados.':'Gracias, tu lugar está confirmado.')+' Nos vemos el 30 de enero.':'Gracias por avisarnos. Te vamos a extrañar.';
     $('gracias').focus();
   }catch(x){
     mal(typeof x==='string'?x:'No pudimos enviar tu respuesta. Revisa tu conexión e intenta de nuevo.');

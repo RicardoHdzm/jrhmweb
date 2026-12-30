@@ -33,12 +33,10 @@ export async function confirmaBoda(request, env) {
   }
 
   const acompanante = typeof d.acompanante === 'string' ? d.acompanante.replace(/\s+/g, ' ').trim() : '';
-  if (personas === 2 && (acompanante.length < 3 || acompanante.length > 100)) {
-    return responde({ error: 'Escribe el nombre completo de tu acompañante.' }, 400);
-  }
-  // Los dos en la misma celda, para no tener que tocar el script de la hoja, que
+  // El nombre del acompañante es opcional: sin él basta el 2 en Personas. Si lo
+  // dan, van los dos en la misma celda, para no tener que tocar el script de la hoja, que
   // corta el nombre a 100 letras.
-  const enHoja = personas === 2 ? `${nombre} (con ${acompanante})` : nombre;
+  const enHoja = personas === 2 && acompanante ? `${nombre} (con ${acompanante})` : nombre;
   if (enHoja.length > 100) return responde({ error: 'Los nombres son muy largos. Escríbelos más cortos.' }, 400);
 
   const falla = 'No pudimos guardar tu respuesta. Intenta de nuevo en un momento.';
