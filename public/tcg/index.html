@@ -632,15 +632,21 @@ p{margin:0}
    que se toca con el dedo; los de dentro de los paneles se quedan como
    estaban, que ahi se lee antes de tocar. El position es para la insignia.
 
-   Y los costados van mas estrechos que en el .btn de siempre (14px). La
-   rejilla tiene el suelo en 136px, y cuando una columna cae justo ahi el
-   nombre mas largo, LOTERIA (BETA), se parte en dos lineas mientras los otros
-   cinco siguen en una. Con 14px de aire a cada lado pasaba en mas anchos; con
-   estos queda en una franja estrecha de tablet. No lo arregla del todo, y si
-   algun dia un boton se llama algo mas largo que eso, volvera a pasar. */
+   Y los costados van en 4px, no en los 14 del .btn de siempre. Aqui ese
+   relleno no se ve: el nombre va centrado, asi que lo unico que hace es
+   estrechar la caja donde cabe el texto. Y estrecharla costaba:
+
+   la rejilla no da nunca columnas de menos de 136px, LOTERIA (BETA) mide
+   123.2 a 8px, y entre los dos quedan 12.8. Con 14 por lado no cabia, y con
+   los clamp(8,2vw,10) que estuvieron aqui tampoco en una franja de tablet
+   (contenedor de 426 a 447): el nombre se partia en dos lineas mientras los
+   otros cinco seguian en una. Con 4 por lado sobran 4.8 en el peor caso, que
+   es el suelo de la rejilla, asi que ya no hay ancho en el que se parta.
+
+   Si algun dia un boton se llama algo que pase de 128px, volvera a pasar. */
 .botonera .btn{min-height:44px;display:flex;align-items:center;
   justify-content:center;position:relative;
-  padding-left:clamp(8px,2vw,10px);padding-right:clamp(8px,2vw,10px)}
+  padding-left:4px;padding-right:4px}
 .btn:disabled{opacity:.5;cursor:default}
 
 /* ---------------- la coleccion ---------------- */
@@ -1648,7 +1654,11 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
    de que quepa en un telefono en vertical con la carta cantada encima y la
    tira de jugadores debajo, sin que haya que desplazar nada a media partida.
    Medido a 375 de ancho, que es donde se miden las rejillas de este sitio. */
-.lot-tabla{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+/* Cuatro por cuatro. Al pasar de doce huecos a dieciseis la tabla no crece:
+   como las casillas tienen el alto atado al ancho (16/9), una columna mas
+   las estrecha y las baja a la vez, y las cuatro filas acaban ocupando
+   menos que antes. En un telefono de 375 pasan de 110px de ancho a 81. */
+.lot-tabla{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
 
 /* Un hueco. Es <button> en el editor y <div> jugando, asi que el aspecto no
    puede depender de la etiqueta: todo cuelga de la clase. */
@@ -2168,7 +2178,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
         Se lleva la partida quien junte tres rondas que cierren, y eso es tres
         del mismo elemento o una de cada uno. A un mismo rival le puedes retar
         tres veces al dia, y cada tres victorias te ganas un sobre.</li>
-      <li><b>LOTERIA (BETA).</b> Armas tu tabla con doce cartas de tu propia
+      <li><b>LOTERIA (BETA).</b> Armas tu tabla con dieciseis cartas de tu propia
         coleccion, invitas a tus amigos a una sala de dos a ocho y gana quien
         la llene primero. Si dos la llenan en el mismo canto, ganan las dos.</li>
       <li><b>Las STRICKES.</b> Una de cada ciento cuarenta y siete cartas sale
@@ -6830,7 +6840,7 @@ var pideEsta = null;
 // ---------------------------------------------------------------------------
 // LA LOTERIA
 //
-// De 2 a 8 en una sala, tabla de 12 sacada de tu coleccion, y gana quien la
+// De 2 a 8 en una sala, tabla de 16 sacada de tu coleccion, y gana quien la
 // llena antes.
 //
 // LO IMPORTANTE DE ESTE MODULO es cuando NO pregunta. En la antesala sondea
@@ -6858,7 +6868,10 @@ var pideEsta = null;
   var lSegNo = document.getElementById("lot-no");
   var lSegSi = document.getElementById("lot-si");
 
-  var HUECOS = 12;
+  // El mismo numero que LOTERIA_HUECOS en el worker. Esta escrito dos veces
+  // porque el lobby se pinta antes de que conteste nadie; la suite comprueba
+  // que los dos digan lo mismo.
+  var HUECOS = 16;
   var mios = null;
   // El reloj del servidor menos el de este telefono. Hace falta de verdad: la
   // carta que toca sale de la hora, y un telefono diez segundos adelantado
@@ -7060,7 +7073,7 @@ var pideEsta = null;
   // Cuantas cartas distintas tienes que puedan ir en la tabla. Se filtra por
   // PORNUM y no se cuenta la coleccion entera a secas: una carta de una serie
   // que todavia no ha abierto no se puede cantar, asi que tampoco cuenta para
-  // llegar a doce. Es la misma regla que aplica el servidor al guardar.
+  // llegar a dieciseis. Es la misma regla que aplica el servidor al guardar.
   function cuantasTengo(){
     var mis = SESION.coleccion || {};
     return Object.keys(mis).filter(function(n){ return mis[n] > 0 && PORNUM[n]; }).length;
@@ -7069,7 +7082,7 @@ var pideEsta = null;
   function pintaLobby(d){
     var tabla = d.tabla || [];
     var lista = tabla.length === HUECOS;
-    // Con menos de doce distintas no hay tabla posible, y hay que decirlo AQUI.
+    // Con menos de dieciseis distintas no hay tabla posible, y hay que decirlo AQUI.
     // Antes se ofrecia ARMAR MI TABLA igual: entrabas, ponias las cinco que
     // tienes y GUARDAR se quedaba apagado sin explicar por que. Son 14 de los
     // 68 jugadores, asi que no es un caso raro: es la primera pantalla de uno
@@ -7197,7 +7210,7 @@ var pideEsta = null;
         el.addEventListener("click", function(){
           if(puestas[a.num]){
             // Ya esta puesta: tocarla la quita. Buscarla arriba en una tabla de
-            // doce para sacarla era el paso tonto.
+            // dieciseis para sacarla era el paso tonto.
             blip("tic");
             borrador = borrador.filter(function(n){ return n !== a.num; });
             pinta();
@@ -7211,7 +7224,7 @@ var pideEsta = null;
         rej.appendChild(el);
       });
     cuerpo.appendChild(rej);
-    cuerpo.appendChild(nota("Elegir no cambia tus posibilidades: con doce huecos, todas las tablas son igual de probables. Pon las que te gusten."));
+    cuerpo.appendChild(nota("Elegir no cambia tus posibilidades: con dieciseis huecos, todas las tablas son igual de probables. Pon las que te gusten."));
   }
 
   // ---- la antesala ----
@@ -7349,7 +7362,7 @@ var pideEsta = null;
   // ---- la partida ----
   //
   // Se construye UNA VEZ y luego solo se actualiza lo que cambia. Reconstruirla
-  // cada 2.5 segundos haria parpadear las doce ilustraciones enteras.
+  // cada 2.5 segundos haria parpadear las dieciseis ilustraciones enteras.
   function pintaPartida(d){
     pedidoFinal = false;
     // Por si juegas otra sin cerrar el panel: el final de la primera lo
@@ -7418,7 +7431,7 @@ var pideEsta = null;
       }
       // EL TABLERO SE PARA EN EL CANTE QUE GANA. Seguia cantando cartas
       // mientras esperaba el resultado, y eso le mentia al que llenaba un
-      // cante mas tarde: se le tapaba la doceava, sonaba como suya, y medio
+      // cante mas tarde: se le tapaba la ultima, sonaba como suya, y medio
       // segundo despues el final le decia que le faltaba una. La partida se
       // acaba donde se acaba. Visto en el navegador.
       var tope = Math.min(k, baraja.length - 1);
@@ -7440,7 +7453,7 @@ var pideEsta = null;
       // medio y era muda entera: lo unico que sonaba en toda la loteria
       // eran los botones y el acorde de ganar. La tabla se tapa sola, asi
       // que sin sonido no hay nada que te diga que acaba de salir una tuya
-      // si no estas mirando los doce huecos a la vez.
+      // si no estas mirando los dieciseis huecos a la vez.
       var miaEsta = miTabla.indexOf(actual) >= 0;
       var miFaltan = miTabla.filter(function(n){
         return donde[n] === undefined || donde[n] > tope;

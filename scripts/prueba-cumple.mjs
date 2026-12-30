@@ -1979,12 +1979,41 @@ vale(/boton\.setAttribute\("aria-label", sonando \?/.test(pagina),
 // dedo. Solo los del inicio: los de dentro de los paneles se leen antes.
 vale(/\.botonera \.btn\{[^}]*min-height:44px/.test(pagina),
   "los botones del inicio llegan al minimo que se toca con el dedo");
-// En escritorio .mandos se queda en 920px y los seis salen a 146px cada uno.
-// Con el aire de siempre a los costados, LOTERIA (BETA) no cabia de una linea.
-vale(/\.botonera \.btn\{[^}]*padding-left:clamp\(8px,2vw,10px\)/.test(pagina),
-  "y los costados dejan sitio al nombre mas largo");
-vale(/\.botonera \.btn\{[^}]*padding-right:clamp\(8px,2vw,10px\)/.test(pagina),
-  "por los dos costados");
+// --- el nombre mas largo cabe en la columna mas estrecha ---
+//
+// LOTERIA (BETA) se partia en dos lineas, y no en cualquier sitio: solo donde
+// la rejilla caia justo en su suelo. Primero con los 14px de aire del .btn de
+// siempre, y despues, ya mas estrecho, en una franja de tablet (contenedor de
+// 426 a 447). Las dos veces se arreglo a ojo y la segunda se quedo a medias.
+//
+// Asi que esto no comprueba un numero escrito: hace la cuenta. La fuente es
+// monoespaciada, asi que cada letra ocupa el tamaño de letra mas el espaciado
+// y el nombre entero mide letras x (8 + 0.8) = 8.8 cada una. La rejilla no da
+// nunca columnas por debajo de su suelo, y lo que le queda al texto es ese
+// suelo menos los dos costados. Si no cabe, se parte: no hay mas.
+//
+// Hecho asi, salta solo si alguien alarga el nombre de un boton, sube el aire
+// de los costados, agranda la letra o baja el suelo de la rejilla, que son
+// las cuatro maneras de volver a romperlo.
+{
+  const suelo = Number((pagina.match(/\.botonera\{[^}]*minmax\((\d+)px,1fr\)/) || [])[1]);
+  const lado = Number((pagina.match(/\.botonera \.btn\{[^}]*padding-left:(\d+)px/) || [])[1]);
+  const tam = Number((pagina.match(/\.btn\{font-family:var\(--pix\);font-size:(\d+)px/) || [])[1]);
+  const esp = Number((pagina.match(/\.btn\{[^}]*letter-spacing:\.(\d+)em/) || [])[1]) / 10;
+  vale(suelo > 0 && lado >= 0 && tam > 0 && esp > 0,
+    "se leen el suelo de la rejilla, el aire, la letra y el espaciado");
+  const caben = suelo - 2 * lado;
+  // Los nombres de verdad, sacados del html, no una lista escrita a mano que
+  // se quede vieja en cuanto se añada un boton.
+  const nombres = [...pagina.matchAll(/<button class="btn" id="ver-[a-z]+" type="button">([^<]*?)(?:<span|<\/button>)/g)]
+    .map((m) => m[1].trim());
+  vale(nombres.length === 6, "y los seis nombres de los botones del inicio (" + nombres.length + ")");
+  const largo = nombres.reduce((a, b) => (b.length > a.length ? b : a), "");
+  const mide = largo.length * (tam + tam * esp);
+  vale(mide <= caben,
+    "y el mas largo, " + largo + ", cabe de una linea en la columna mas estrecha (" +
+    mide.toFixed(1) + " en " + caben + ")");
+}
 // La loteria se abrio a todos sin haberla jugado nunca ocho personas a la vez:
 // el (BETA) lo dice en el unico sitio donde se ve antes de entrar.
 vale(pagina.includes('id="ver-lot" type="button">LOTERIA (BETA)<') &&
@@ -4925,24 +4954,24 @@ console.log("\n--- la loteria ---");
     vale(!!srvSrc && !!pagSrc, "resuelveSala y quienGana se recortan enteras");
     const hacer2 = new Function("return " + barajaSrv)();
     const leeL = (t) => { try { const v = JSON.parse(t || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
-    const resuelve = new Function("barajaDe", "leeLista", "LOTERIA_HUECOS", "return " + srvSrc)(hacer2, leeL, 12);
-    const enLaPagina = new Function("barajaDe", "HUECOS", "return " + pagSrc)(hacer2, 12);
+    const resuelve = new Function("barajaDe", "leeLista", "LOTERIA_HUECOS", "return " + srvSrc)(hacer2, leeL, 16);
+    const enLaPagina = new Function("barajaDe", "HUECOS", "return " + pagSrc)(hacer2, 16);
 
     const nums2 = Array.from({ length: 48 }, (_, i) => String(i + 1).padStart(3, "0"));
     const sem = "empate-de-prueba";
     const bb = hacer2(sem, nums2);
-    // Dos tablas con las MISMAS doce cartas en distinto orden se llenan por
-    // fuerza en el mismo cante. Y una tercera que cambia la doce por la
-    // catorce llena un cante mas tarde.
-    const doce = bb.slice(0, 12);
-    const tarde = bb.slice(0, 11).concat([bb[12]]);
+    // Dos tablas con las MISMAS dieciseis cartas en distinto orden se llenan
+    // por fuerza en el mismo cante. Y una tercera que cambia la ultima por la
+    // siguiente llena un cante mas tarde.
+    const llena = bb.slice(0, 16);
+    const tarde = bb.slice(0, 15).concat([bb[16]]);
     const dentro2 = [
-      { usuario: 7, tabla: JSON.stringify(doce.slice().reverse()) },
-      { usuario: 1, tabla: JSON.stringify(doce) },
+      { usuario: 7, tabla: JSON.stringify(llena.slice().reverse()) },
+      { usuario: 1, tabla: JSON.stringify(llena) },
       { usuario: 9, tabla: JSON.stringify(tarde) },
     ];
     const r = resuelve(sem, nums2, dentro2);
-    vale(!!r && r.cuando === 11, "el servidor ve que esas tablas se llenan en el cante once");
+    vale(!!r && r.cuando === 15, "el servidor ve que esas tablas se llenan en el cante quince");
     vale(JSON.stringify(r.ganan) === "[1,7]",
       "y GANAN LAS DOS, no solo la del id mas bajo (" + JSON.stringify(r && r.ganan) + ")");
     const p = enLaPagina({ semilla: sem, monton: nums2, gente: dentro2.map((d) => ({ id: d.usuario, tabla: JSON.parse(d.tabla) })) });
@@ -4953,13 +4982,13 @@ console.log("\n--- la loteria ---");
     // pierde. Era justo lo que no pasaba.
     const tempranoEl9 = resuelve(sem, nums2, [
       { usuario: 1, tabla: JSON.stringify(tarde) },
-      { usuario: 9, tabla: JSON.stringify(doce) },
+      { usuario: 9, tabla: JSON.stringify(llena) },
     ]);
     vale(JSON.stringify(tempranoEl9.ganan) === "[9]",
       "y el id mas bajo pierde si llena despues, que para eso esta el cante");
     // Una carta que no se canta nunca deja esa tabla fuera, no la da por buena.
     const conCartaRara = resuelve(sem, nums2, [
-      { usuario: 1, tabla: JSON.stringify(doce.slice(0, 11).concat(["999"])) },
+      { usuario: 1, tabla: JSON.stringify(llena.slice(0, 15).concat(["999"])) },
       { usuario: 9, tabla: JSON.stringify(tarde) },
     ]);
     vale(JSON.stringify(conCartaRara.ganan) === "[9]",
@@ -5007,7 +5036,7 @@ console.log("\n--- la loteria ---");
   // La partida era muda: se canta una carta cada dos segundos y medio y lo
   // unico que sonaba en toda la loteria eran los botones. Y como la tabla se
   // tapa sola, sin sonido no habia nada que te dijera que acaba de salir una
-  // tuya si no estabas mirando los doce huecos a la vez.
+  // tuya si no estabas mirando los dieciseis huecos a la vez.
   vale(/blip\("canta"\)/.test(paginaL), "cada carta cantada suena");
   vale(/else if\(miaEsta\) blip\("tapa"\);/.test(paginaL),
     "y una que es TUYA suena distinto, que es lo que se viene a oir");
@@ -5032,7 +5061,7 @@ console.log("\n--- la loteria ---");
 
   // EL TABLERO SE PARA DONDE SE ACABA LA PARTIDA. Seguia cantando mientras
   // esperaba el resultado, y al que llenaba un cante mas tarde se le tapaba
-  // la doceava y sonaba como suya; medio segundo despues el final le decia
+  // la ultima y sonaba como suya; medio segundo despues el final le decia
   // que le faltaba una. El tablero contradecia al resultado.
   vale(/if\(fin\) tope = Math\.min\(tope, fin\.cuando\);/.test(paginaL),
     "el tablero no canta ni una carta despues de la que gana");
@@ -5079,7 +5108,21 @@ console.log("\n--- la loteria ---");
   }
 
   // --- las reglas ---
-  vale(/const LOTERIA_HUECOS = 12;/.test(fuenteL), "la tabla son 12 cartas");
+  vale(/const LOTERIA_HUECOS = 16;/.test(fuenteL), "la tabla son 16 cartas, cuatro por cuatro");
+  // Escrito dos veces, en el worker y en la pagina, porque el lobby se pinta
+  // antes de que conteste nadie. Que no se separen lo comprueba esto: si uno
+  // sube y el otro no, el navegador daria por ganada una tabla que el
+  // servidor no acepta, o al reves.
+  vale(/var HUECOS = 16;/.test(paginaL), "y la pagina dice el mismo numero");
+  {
+    const a = (fuenteL.match(/const LOTERIA_HUECOS = (\d+);/) || [])[1];
+    const b = (paginaL.match(/var HUECOS = (\d+);/) || [])[1];
+    vale(!!a && a === b, "y no se han separado (" + a + " contra " + b + ")");
+    // Cuatro por cuatro: el numero y la rejilla tienen que contar lo mismo.
+    const cols = (paginaL.match(/\.lot-tabla\{display:grid;grid-template-columns:repeat\((\d+),1fr\)/) || [])[1];
+    vale(!!cols && Number(a) % Number(cols) === 0 && Number(a) / Number(cols) === 4,
+      "y la rejilla la pinta en cuatro filas de " + cols);
+  }
   vale(/const LOTERIA_MIN = 2;/.test(fuenteL) && /const LOTERIA_MAX = 8;/.test(fuenteL),
     "y la sala es de 2 a 8");
   // El alfabeto del codigo no puede llevar I, O, 0 ni 1: se dicta en voz alta.
@@ -5124,19 +5167,23 @@ console.log("\n--- la loteria ---");
     vale(new RegExp("ruta === '" + r + "'").test(fuenteL), "hay ruta para " + r);
   }
 
-  // --- la pared de los que todavia no llegan a doce ---
+  // --- la pared de los que todavia no llegan a dieciseis ---
   //
-  // Medido en produccion: 14 de los 68 jugadores tienen menos de doce cartas
-  // distintas. Si el lobby les ofreciera ARMAR MI TABLA, entrarian, pondrian
-  // las cinco que tienen y GUARDAR se quedaria apagado sin decir por que. Es
-  // la primera pantalla de uno de cada cinco, asi que se dice de frente.
+  // Medido en produccion el 30 dic 2026, al pasar la tabla de doce a dieciseis:
+  // de los 68 jugadores con cartas, 54 tienen 16 o mas distintas, 14 tienen
+  // menos de 12, y NINGUNO cae entre 12 y 15. O sea que el salto no dejo fuera
+  // a nadie que antes pudiera jugar: la pared la siguen viendo los mismos 14.
+  //
+  // Si el lobby les ofreciera ARMAR MI TABLA, entrarian, pondrian las cinco que
+  // tienen y GUARDAR se quedaria apagado sin decir por que. Es la primera
+  // pantalla de uno de cada cinco, asi que se dice de frente.
   vale(/var bastan = tengo >= HUECOS;/.test(paginaL) &&
     /armar\.disabled = !lista && !bastan;/.test(paginaL),
-    "con menos de doce cartas distintas el lobby no ofrece armar la tabla");
+    "con menos de dieciseis cartas distintas el lobby no ofrece armar la tabla");
   vale(/"Te faltan " \+ \(HUECOS - tengo\) \+ " cartas distintas"/.test(paginaL),
     "y lo dice con el numero, no con un boton que no lleva a ningun sitio");
   // Y cuenta SOLO las que se pueden cantar: una de una serie sin abrir no
-  // sirve para la tabla, asi que tampoco cuenta para llegar a doce.
+  // sirve para la tabla, asi que tampoco cuenta para llegar a dieciseis.
   vale(/return Object\.keys\(mis\)\.filter\(function\(n\)\{ return mis\[n\] > 0 && PORNUM\[n\]; \}\)\.length;/.test(paginaL),
     "contando solo las de series abiertas, que es la misma regla del servidor");
 
@@ -5145,26 +5192,29 @@ console.log("\n--- la loteria ---");
   const dos = await entra("loteria2@local.test", "Loteria Dos", 0);
   const ids = sql("SELECT id, correo FROM usuarios WHERE correo LIKE 'loteria%@local.test' ORDER BY correo");
   const id1 = ids[0].id, id2 = ids[1].id;
-  // Se les dan cartas a mano: juntar doce distintas abriendo sobres seria
-  // media suite de sorteos y lo que se prueba aqui no es el sorteo.
+  // Se les dan cartas a mano: juntar dieciseis distintas abriendo sobres seria
+  // media suite de sorteos y lo que se prueba aqui no es el sorteo. Son dos mas
+  // de las que pide la tabla, para que quede alguna fuera y se pueda probar
+  // "una que no tienes".
   const num = (i) => String(i).padStart(3, "0");
-  for (let i = 1; i <= 14; i++) {
+  for (let i = 1; i <= 18; i++) {
     sql(`INSERT INTO cartas (usuario, num, origen, gold, obtenida) VALUES (${id1}, '${num(i)}', 'sobre', 0, ${Date.now()})`);
   }
-  for (let i = 5; i <= 18; i++) {
+  for (let i = 5; i <= 22; i++) {
     sql(`INSERT INTO cartas (usuario, num, origen, gold, obtenida) VALUES (${id2}, '${num(i)}', 'sobre', 0, ${Date.now()})`);
   }
 
-  const doce1 = Array.from({ length: 12 }, (_, i) => num(i + 1));
-  const doce2 = Array.from({ length: 12 }, (_, i) => num(i + 5));
+  const tabla1 = Array.from({ length: 16 }, (_, i) => num(i + 1));
+  const tabla2 = Array.from({ length: 16 }, (_, i) => num(i + 5));
 
   vale((await uno("loteria-sala", {})).status !== 200, "sin tabla armada no se abre sala");
-  vale((await uno("loteria-tabla", { cartas: doce1.slice(0, 11) })).status !== 200, "once cartas no son una tabla");
-  vale((await uno("loteria-tabla", { cartas: [doce1[0], ...doce1.slice(0, 11)] })).status !== 200, "ni una repetida");
-  vale((await uno("loteria-tabla", { cartas: [...doce1.slice(0, 11), "020"] })).status !== 200, "ni una que no tengas");
-  vale((await uno("loteria-tabla", { cartas: [...doce1.slice(0, 11), "999"] })).status !== 200, "ni una que no existe");
-  vale((await uno("loteria-tabla", { cartas: doce1 })).status === 200, "doce que si tienes, si");
-  vale((await dos("loteria-tabla", { cartas: doce2 })).status === 200, "y la del otro tambien");
+  vale((await uno("loteria-tabla", { cartas: tabla1.slice(0, 15) })).status !== 200, "quince cartas no son una tabla");
+  vale((await uno("loteria-tabla", { cartas: [tabla1[0], ...tabla1.slice(0, 15)] })).status !== 200, "ni una repetida");
+  // La 020 existe y es de una serie abierta, pero este no la tiene: llega a 018.
+  vale((await uno("loteria-tabla", { cartas: [...tabla1.slice(0, 15), "020"] })).status !== 200, "ni una que no tengas");
+  vale((await uno("loteria-tabla", { cartas: [...tabla1.slice(0, 15), "999"] })).status !== 200, "ni una que no existe");
+  vale((await uno("loteria-tabla", { cartas: tabla1 })).status === 200, "las dieciseis que si tienes, si");
+  vale((await dos("loteria-tabla", { cartas: tabla2 })).status === 200, "y la del otro tambien");
 
   const abierta = await uno("loteria-sala", {});
   vale(abierta.status === 200 && /^[A-Z0-9]{4}$/.test(abierta.datos.codigo || ""), "se abre la sala y sale un codigo de cuatro");
@@ -5183,9 +5233,9 @@ console.log("\n--- la loteria ---");
   const sala = enJuego.datos.sala;
   vale(!!sala.semilla && Array.isArray(sala.monton) && sala.monton.length > 0,
     "con la partida en marcha viajan la semilla y el monton");
-  vale(sala.gente.every((g) => Array.isArray(g.tabla) && g.tabla.length === 12),
+  vale(sala.gente.every((g) => Array.isArray(g.tabla) && g.tabla.length === 16),
     "y la tabla de los dos, que es lo que deja resolverla en el telefono");
-  vale((await uno("loteria-tabla", { cartas: doce1 })).status !== 200,
+  vale((await uno("loteria-tabla", { cartas: tabla1 })).status !== 200,
     "y con la partida empezada ya no se cambia la tabla");
 
   // Se adelanta el reloj de la sala hasta pasado el cante que la gana y se
@@ -5233,21 +5283,21 @@ console.log("\n--- la loteria ---");
     const cod2 = dos2.datos.codigo;
     vale((await dos("loteria-entrar", { codigo: cod2 })).status === 200, "y el otro entra en la nueva");
     vale((await uno("loteria-empezar", {})).status === 200, "y arranca");
-    // Las dos tablas, las mismas doce cartas: se llenan a la vez por
+    // Las dos tablas, las mismas dieciseis cartas: se llenan a la vez por
     // construccion. Se escriben a mano porque la fila de dentro queda
     // congelada al entrar y es esa la que resuelve la partida.
     const sal2 = sql(`SELECT id FROM loteria_salas WHERE codigo = '${cod2}'`)[0].id;
     // El JSON se arma con char(34) y no con comillas dobles de verdad: sql()
     // mete el comando entero entre comillas dobles, asi que una comilla doble
     // dentro lo parte. Se escribe con ~ y se cambia en la propia base.
-    const comoJson = "replace('[~" + doce1.join("~,~") + "~]', '~', char(34))";
+    const comoJson = "replace('[~" + tabla1.join("~,~") + "~]', '~', char(34))";
     sql(`UPDATE loteria_dentro SET tabla = ${comoJson} WHERE sala = ${sal2}`);
     vale(sql(`SELECT COUNT(*) AS n FROM loteria_dentro WHERE sala = ${sal2} AND tabla = ${comoJson}`)[0].n === 2,
       "se les pone a los dos la misma tabla, que es lo que fuerza el empate");
     const enMarcha = (await uno("loteria")).datos.sala;
     const hacer3 = new Function("return " + barajaSrv)();
     const b3 = hacer3(enMarcha.semilla, enMarcha.monton);
-    const cuando3 = Math.max(...doce1.map((x) => b3.indexOf(x)));
+    const cuando3 = Math.max(...tabla1.map((x) => b3.indexOf(x)));
     sql(`UPDATE loteria_salas SET arranca = ${Date.now() - (cuando3 + 1) * enMarcha.cante - 2000}, movida = ${Date.now()} WHERE id = ${sal2}`);
     const empateDos = (await dos("loteria")).datos;
     const empateUno = (await uno("loteria")).datos;

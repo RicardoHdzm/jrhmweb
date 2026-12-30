@@ -2910,20 +2910,35 @@ async function tablaDuelos(request, env) {
 // como seis batallas, en una base que ya va al 78% de su tope de lecturas.
 //
 // Y por eso al arrancar se manda la tabla de TODOS, no solo la tuya: con las
-// doce cartas de cada quien y la semilla, tu telefono sabe resolver la partida
+// dieciseis cartas de cada quien y la semilla, tu telefono sabe resolver la partida
 // entera sin volver a preguntar. Las tablas no son secretas —el perfil ya dice
 // que cartas tiene cada quien— y asi la partida se juega sin tocar la base.
 
-// Tres de ancho por cuatro de alto.
-const LOTERIA_HUECOS = 12;
+// Cuatro de ancho por cuatro de alto. Fueron doce (tres por cuatro) hasta
+// el 30 de diciembre de 2026.
+//
+// Subirlo no rompe nada guardado y por eso no lleva migracion: tablaDe
+// revalida la tabla contra este numero cada vez que se usa, asi que una
+// de doce deja de servir sola y el lobby la vuelve a ofrecer como
+// borrador de 12 de 16. Lo unico que hay que mirar al cambiarlo es a
+// quien deja fuera, porque la tabla sale de TU coleccion: medido en
+// produccion el 30 dic, 54 de los 68 jugadores con cartas tenian 16 o
+// mas distintas y NINGUNO estaba entre 12 y 15, asi que este salto no
+// dejo fuera a nadie. El siguiente puede no ser gratis.
+const LOTERIA_HUECOS = 16;
 
 // De 2 a 8. El minimo no es capricho: una loteria de uno no es nada, y la
 // partida se resuelve comparando tablas.
 const LOTERIA_MIN = 2;
 const LOTERIA_MAX = 8;
 
-// Cada cuanto sale una carta. Con 48 en la baraja, cantarlas todas son dos
-// minutos justos; con ocho tablas alguien suele llenar hacia la mitad.
+// Cada cuanto sale una carta. Con 55 en la baraja, cantarlas todas son dos
+// minutos y cuarto; con ocho tablas alguien suele llenar hacia la mitad.
+//
+// Pasar la tabla de doce a dieciseis casi no alarga la partida, que es lo
+// que uno teme: lo que manda es la ULTIMA de tus cartas en salir, y esa
+// cae cerca del final de la baraja tengas doce o dieciseis. De media son
+// 51 cantes con doce y 52 con dieciseis, dos segundos y medio mas.
 const LOTERIA_CANTE = 2500;
 
 // Una sala que nadie toca en media hora se da por muerta, igual que un duelo.
@@ -2985,7 +3000,7 @@ function barajaDe(semilla, nums) {
 }
 
 // QUIEN GANA. No se fia de lo que diga ningun navegador: recalcula la baraja
-// desde la semilla, mira las doce cartas de cada tabla y se queda con quien la
+// desde la semilla, mira las dieciseis cartas de cada tabla y se queda con quien la
 // completa antes. Es determinista, asi que con la misma sala siempre sale el
 // mismo y no hay carrera entre las ocho peticiones.
 function resuelveSala(semilla, monton, dentro) {
