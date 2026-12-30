@@ -1252,8 +1252,8 @@ console.log("\n--- los amigos ---");
   // --- la pantalla ---
   vale(paginaA.includes('id="ver-ami"') && paginaA.includes('id="ami-cuerpo"'),
     "hay un boton de amigos y su panel");
-  vale(/verAmi\.classList\.toggle\("avisa", SESION\.amigan > 0\)/.test(paginaA),
-    "el boton avisa cuando alguien te pidio amistad");
+  vale(/if\(verAmi\) pintaAviso\(verAmi, SESION\.amigan\)/.test(paginaA),
+    "el boton de amigos dice cuantas solicitudes tienes");
   // El aviso solo llega si SESION lo lleva, y SESION se copia campo a campo:
   // un campo que no este en esa lista no existe para la pagina por mucho que el
   // servidor lo mande. Ya paso una vez.
@@ -1907,24 +1907,122 @@ vale(/\.botonera\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(\d+px,1fr\
   "los botones van en columnas iguales");
 vale(!/\.botonera\{[^}]*flex-wrap/.test(pagina), "y no en una fila flexible, que los hacia desiguales");
 
-// --- cerrar sesion, con los demas botones ---
-// Vivia arriba en la barra fija. Rick lo quiso junto a MUSICA.
+// --- los ajustes arriba, lo de jugar abajo ---
+// CERRAR SESION lleva tres vidas. Nacio arriba en la barra; el 23 de diciembre
+// de 2026 Rick lo quiso abajo, junto a MUSICA; y el 30 volvio arriba, con
+// MUSICA y ACTUALIZAR detras. Lo que cambio en medio es cuantos botones habia:
+// cuando bajo eran pocos, y para diciembre eran nueve identicos en los que
+// cerrar sesion parecia una seccion del juego mas. Arriba son ajustes, que es
+// lo que son, y abajo quedan seis sitios a los que vas a jugar.
 {
   const barra = pagina.indexOf('<div class="barra"');
   const finBarra = pagina.indexOf("</div>", barra);
-  vale(barra > 0 && !pagina.slice(barra, finBarra).includes('id="salir"'),
-    "cerrar sesion ya no vive en la barra de arriba");
-  const son = pagina.indexOf('id="son"');
-  const salir = pagina.indexOf('id="salir"');
-  const finBotonera = pagina.indexOf("</div>", pagina.indexOf('id="botonera"'));
-  vale(son > 0 && salir > son && salir < finBotonera,
-    "va dentro de la botonera y justo detras de MUSICA");
-  vale((pagina.match(/id="salir"/g) || []).length === 1, "y solo hay uno");
+  const enBarra = pagina.slice(barra, finBarra);
+  for(const id of ["son", "refresca", "salir"]){
+    vale(barra > 0 && enBarra.includes('id="' + id + '"'),
+      "el boton " + id + " vive arriba en la barra");
+    vale((pagina.match(new RegExp('id="' + id + '"', "g")) || []).length === 1,
+      "y solo hay uno");
+  }
+  const iBot = pagina.indexOf('id="botonera"');
+  const enBotonera = pagina.slice(iBot, pagina.indexOf("</div>", iBot));
+  vale(!/id="(son|refresca|salir)"/.test(enBotonera),
+    "y ninguno de los tres se quedo abajo entre los de jugar");
+  // Que sean seis y no siete: un septimo haria cuatro filas en un telefono y
+  // se comeria justo lo que gano sacar los ajustes de aqui.
+  const suyos = enBotonera.match(/id="(ver-[a-z]+|compartir)"/g) || [];
+  vale(suyos.length === 7, "abajo quedan los seis de jugar, y DESCARGAR CARTA");
+  vale(enBotonera.includes('id="compartir" type="button" hidden'),
+    "que sigue oculto, como lo quiso Rick");
 }
-// Y por eso los botones ya no se esconden hasta que sale una carta: con ellos
-// ocultos no habria modo de salir, y quien entra y todavia no tiene sobre
-// listo se quedaria encerrado hasta que le tocara uno. El desvanecido se
-// queda solo para el medio segundo del rasgado.
+// La barra entera es pointer-events:none para no tapar el sobre que hay
+// debajo, y son sus hijos los que lo recuperan. Si esa regla desapareciera,
+// los tres iconos dejarian de dejarse tocar sin dar ningun error: no pasaria
+// nada al darles. Ahora cuelgan de ella tres botones, no solo texto.
+vale(pagina.includes(".barra > *{pointer-events:auto}"),
+  "los iconos de la barra se dejan tocar");
+// Dibujados y no escritos con un caracter: esta fuente no trae ni la nota ni el
+// simbolo de encendido, y saldrian con otra tipografia.
+for(const ico of ["ico-son", "ico-act", "ico-sal"]){
+  vale(pagina.includes('<g id="' + ico + '">') && pagina.includes('href="#' + ico + '"'),
+    "el icono " + ico + " esta dibujado y puesto");
+}
+// MUSICA es un interruptor y hay que poder ver como esta sin darle. Escribirle
+// el texto encima, que es como lo decia antes, le borraria el dibujo.
+vale(!/boton\.textContent = sonando/.test(pagina) &&
+  /classList\.toggle\("son-on", sonando\)/.test(pagina),
+  "el boton de musica dice como esta sin borrarse el dibujo");
+vale(/boton\.setAttribute\("aria-label", sonando \?/.test(pagina),
+  "y lo dice tambien para quien no ve el icono");
+// 44px es el minimo que piden Apple y Google para algo que se toca con el
+// dedo. Solo los del inicio: los de dentro de los paneles se leen antes.
+vale(/\.botonera \.btn\{[^}]*min-height:44px/.test(pagina),
+  "los botones del inicio llegan al minimo que se toca con el dedo");
+// En escritorio .mandos se queda en 920px y los seis salen a 146px cada uno.
+// Con el aire de siempre a los costados, LOTERIA (BETA) no cabia de una linea.
+vale(/\.botonera \.btn\{[^}]*padding-left:clamp\(8px,2vw,10px\)/.test(pagina),
+  "y los costados dejan sitio al nombre mas largo");
+vale(pagina.includes("@media (min-width:940px){ .mandos{width:920px} }"),
+  "que es el ancho con el que esta medido");
+// La loteria se abrio a todos sin haberla jugado nunca ocho personas a la vez:
+// el (BETA) lo dice en el unico sitio donde se ve antes de entrar.
+vale(pagina.includes('id="ver-lot" type="button">LOTERIA (BETA)<') &&
+  pagina.includes('<p class="col-tit">LOTERIA (BETA)</p>'),
+  "la loteria se presenta como BETA en el boton y en su ventana");
+// Pero el grito de cuando ganas sigue siendo LOTERIA a secas: ahi no es el
+// nombre del modo, es lo que cantas.
+vale(/t\.textContent = mia \? "LOTERIA"/.test(pagina),
+  "y al ganar se sigue cantando LOTERIA a secas");
+
+// --- el aviso dice CUANTOS ---
+// Parpadeaba el boton entero. Con un aviso valia; con los tres que hay ahora
+// (ofertas, retos y solicitudes) podias tener tres botones de 168px saltando a
+// la vez, media pantalla moviendose, y ninguno decia cuantas cosas habia.
+{
+  for(const id of ["ver-tru", "ver-due", "ver-ami"]){
+    const i = pagina.indexOf('id="' + id + '"');
+    vale(i > 0 && pagina.slice(i, pagina.indexOf("</button>", i))
+      .includes('<span class="chapa" hidden>'),
+      "el boton " + id + " lleva insignia, vacia y oculta de salida");
+  }
+  vale(!/\.btn\.avisa\{animation/.test(pagina), "el boton entero ya no parpadea");
+  vale(/\.btn\.avisa\{border-color:var\(--hot\);color:var\(--hot\)\}/.test(pagina),
+    "sino que se queda encendido fijo");
+  // En la esquina y no en linea con el texto: en linea le robaba ancho, y en
+  // escritorio MODO BATALLA, que es el nombre mas largo, se partia en dos
+  // lineas mientras los otros cinco se quedaban en una.
+  vale(/\.chapa\{position:absolute/.test(pagina),
+    "la insignia va en la esquina, sin quitarle ancho al nombre");
+  vale(/\.chapa\.recien\{animation:recien/.test(pagina),
+    "y lo unico que parpadea son sus 15px");
+  // Quien pide menos movimiento pierde el parpadeo, pero no el aviso: el boton
+  // encendido y el numero no dependen de la animacion.
+  vale(/\.chapa\.recien\{opacity:1!important\}/.test(pagina),
+    "y a quien pide menos movimiento se le deja entera, no a medio parpadeo");
+}
+// Los cinco sitios que pintan un aviso pasan por el mismo ayudante. Si alguno
+// se quedara con el toggle de antes, ese boton se encenderia sin numero dentro.
+// La clase se enciende en un solo sitio, y ese sitio es pintaAviso.
+{
+  const i = pagina.indexOf("function pintaAviso(");
+  // pagina se lee en crudo: el salto es \r\n o esto no encuentra nada.
+  const dentro = i > 0 ? pagina.slice(i, pagina.indexOf("\r\n}", i)) : "";
+  vale((pagina.match(/classList\.toggle\("avisa"/g) || []).length === 1 &&
+    dentro.includes('boton.classList.toggle("avisa", !!txt);'),
+    "el aviso se enciende en un solo sitio, y es pintaAviso");
+}
+vale((pagina.match(/pintaAviso\(/g) || []).length === 6,
+  "los cinco avisos y el ayudante pasan por pintaAviso");
+// visto=true solo lo pasan los dos paneles al abrirse: es lo que apaga el
+// parpadeo de algo que ya miraste aunque dentro siga habiendo cosas.
+vale(/pintaAviso\(boton, datos\.recibidas\.length, false, true\)/.test(pagina) &&
+  /pintaAviso\(boton, mios\.recibidos\.length, !!mios\.duelo, true\)/.test(pagina),
+  "abrir el panel apaga el parpadeo sin borrar el numero");
+// Los botones tampoco se esconden hasta que sale una carta. Eso entro cuando
+// cerrar sesion vivia aqui abajo y esconderlos dejaba encerrado a quien no
+// tuviera sobre; ahora cerrar sesion esta arriba, pero se queda igual: con la
+// botonera en blanco, quien entra sin sobre listo no ve a donde ir. El
+// desvanecido se queda solo para el medio segundo del rasgado.
 vale(pagina.includes(".abriendo:not(.abierto) .botonera{opacity:0}"),
   "los botones solo se esconden mientras se rasga el sobre");
 {
@@ -3803,9 +3901,9 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   // ---- la pantalla ----
   vale(pagina.includes('id="ver-due"') && pagina.includes('id="due"'),
     "la pagina tiene el boton y el panel del duelo");
-  vale(pagina.includes('verDue.classList.toggle("avisa", SESION.retan > 0 || !!SESION.duelo)'),
-    "el boton parpadea si te retan o si tienes un duelo a medias");
-  vale(pagina.includes('boton.classList.toggle("avisa", mios.recibidos.length > 0 || !!mios.duelo);'),
+  vale(pagina.includes("if(verDue) pintaAviso(verDue, SESION.retan, !!SESION.duelo);"),
+    "el boton cuenta los retos, y avisa tambien si tienes una batalla a medias");
+  vale(pagina.includes("pintaAviso(boton, mios.recibidos.length, !!mios.duelo, true);"),
     "y el propio panel lo apaga cuando ya no queda nada");
   // El sondeo solo corre con el panel abierto. Cerrado no pregunta: cincuenta
   // telefonos llamando cada dos segundos toda la noche no hacen falta.

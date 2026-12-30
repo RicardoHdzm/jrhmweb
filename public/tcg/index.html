@@ -606,6 +606,18 @@ p{margin:0}
 .btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .btn.lleno{background:var(--hot);color:#070707;border-color:var(--hot)}
 .btn.lleno:hover{background:#e6e6e6}
+/* Solo los del inicio. 44px es el minimo que piden Apple y Google para algo
+   que se toca con el dedo; los de dentro de los paneles se quedan como
+   estaban, que ahi se lee antes de tocar. El position es para la insignia.
+
+   Y los costados van mas estrechos que en el .btn de siempre (14px) porque
+   .mandos se queda clavado en 920px en escritorio: ahi caben los seis en una
+   fila de 146px cada uno, y con 14px de aire a cada lado el nombre mas largo,
+   LOTERIA (BETA), se partia en dos lineas mientras los otros cinco seguian en
+   una. Si algun dia un boton se llama algo mas largo que eso, volvera a pasar. */
+.botonera .btn{min-height:44px;display:flex;align-items:center;
+  justify-content:center;position:relative;
+  padding-left:clamp(8px,2vw,10px);padding-right:clamp(8px,2vw,10px)}
 .btn:disabled{opacity:.5;cursor:default}
 
 /* ---------------- la coleccion ---------------- */
@@ -857,6 +869,24 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    Ya no hay boton: se fue con los demas, debajo de la carta. */
 .barra-n{font-size:6.5px;color:var(--dim);letter-spacing:.08em;
   white-space:nowrap;flex:0 0 auto}
+/* Los ajustes, a la derecha del todo. Que se dejen tocar lo da la regla de
+   .barra > * de ahi arriba: la barra entera es pointer-events:none para no
+   tapar el sobre, y son sus hijos los que lo recuperan. */
+.barra-utiles{display:flex;gap:5px;flex:0 0 auto}
+.icono{width:20px;height:20px;display:grid;place-items:center;cursor:pointer;
+  padding:0;background:transparent;border:1px solid var(--line);color:var(--dim)}
+.icono svg{width:11px;height:11px;display:block;fill:currentColor}
+.icono:hover{color:var(--hot);border-color:var(--hot)}
+.icono:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* Con la musica puesta el boton se queda encendido: es un interruptor y hay
+   que poder ver como esta sin darle. */
+.icono.son-on{color:var(--hot);border-color:var(--hot)}
+/* Salir no se pinta de rojo en reposo (seria lo mas llamativo de la barra),
+   pero si al pasar por encima, que es cuando importa saber que es. */
+.icono-sal:hover{color:var(--mal);border-color:var(--mal)}
+/* En un telefono no caben los tres iconos y el rotulo del juego en la misma
+   linea, y el rotulo esta ademas en el pie y en el dorso de cada carta. */
+@media (max-width:430px){ .barra-juego{display:none} }
 .barra-x{font-size:6px;color:var(--dim2);letter-spacing:.1em;background:none;
   border:1px solid var(--line);padding:6px 8px;cursor:pointer;font-family:var(--pix)}
 .barra-x:hover{color:var(--ink)}
@@ -1254,13 +1284,29 @@ button.perf-r:hover,button.perf-r:focus-visible{outline:none;border-color:var(--
 .tru-carta{white-space:nowrap}
 .tru-est{display:inline-flex;align-items:center;vertical-align:middle;margin:0 2px 0 4px}
 .tru-est svg{height:6px;width:auto;display:block;fill:var(--hot)}
-/* Con ofertas sin responder, INTERCAMBIAR parpadea: es lo unico de la pantalla
-   que depende de otra persona, y hasta ahora no se notaba sin abrir el panel.
-   Parpadea en color y no en opacidad para que el texto se lea en todo momento,
-   y a saltos (steps) en vez de con desvanecido, que es el parpadeo de la
-   epoca. */
-@keyframes avisa{50%{border-color:var(--hot);color:var(--hot)}}
-.btn.avisa{animation:avisa 1.1s steps(1,end) infinite}
+/* Lo que depende de otra persona (ofertas, retos, solicitudes) se avisa en el
+   propio boton, porque hasta que no abras el panel no hay otra forma de
+   enterarse. Parpadeaba el boton entero, y eso aguantaba mientras el aviso
+   era uno: con los tres que hay ahora podias tener tres botones de 168px
+   saltando a la vez, media pantalla moviendose, y ninguno decia CUANTOS.
+
+   Asi que el boton se queda encendido fijo y el numero lo lleva la insignia.
+   Rellena y en negro sobre blanco, como .btn.lleno, que es lo mas fuerte que
+   tiene la pantalla; y lo unico que parpadea son sus 15px, solo mientras no
+   hayas abierto el panel (de eso se encarga pintaAviso). */
+.btn.avisa{border-color:var(--hot);color:var(--hot)}
+/* En la esquina y no al lado del texto: puesta en linea le robaba ancho, y en
+   escritorio MODO BATALLA, que es el nombre mas largo, se partia en dos lineas
+   mientras los otros cinco se quedaban en una. Ahi arriba no le quita sitio a
+   nadie y se lee igual. El -1px la monta sobre el borde, como un sello. */
+.chapa{position:absolute;top:-1px;right:-1px;display:grid;place-items:center;
+  min-width:15px;height:15px;padding:0 3px;
+  background:var(--hot);color:#070707;font-size:8px;line-height:1}
+.chapa[hidden]{display:none}
+/* En opacidad y no en color: la insignia es blanca sobre negro, y apagarle el
+   color la dejaria invisible media animacion. */
+@keyframes recien{50%{opacity:.25}}
+.chapa.recien{animation:recien 1.1s steps(1,end) infinite}
 .tru-nueva{display:grid;gap:10px;border:1px solid var(--line);padding:12px}
 /* Colgados del panel y no de la caja: el de QUE CAMBIAS va por fuera de
    ella, que tiene que seguir en pie aunque la caja no llegue a pintarse. */
@@ -1640,10 +1686,11 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s!important;animation-iteration-count:1!important;
     transition-duration:.001s!important}
-  /* La regla de arriba apaga el parpadeo, que es el unico aviso de que hay
-     ofertas esperando. Sin esto, quien pide menos movimiento se queda sin
-     aviso ninguno: se le deja encendido fijo. */
-  .btn.avisa{border-color:var(--hot)!important;color:var(--hot)!important}
+  /* La regla de arriba apaga el parpadeo de la insignia. El aviso en si no se
+     pierde (el boton encendido y el numero no dependen de la animacion), pero
+     se deja la insignia entera y opaca por si acaso: a medio parpadeo quedaria
+     al 25%. */
+  .chapa.recien{opacity:1!important}
 }
 </style>
 </head>
@@ -1751,7 +1798,34 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <rect x="0" y="4" width="7" height="1"/>
       <rect x="0" y="5" width="7" height="1"/>
       <rect x="1" y="6" width="5" height="1"/>
-    </g></defs>
+    </g>  <!-- Los tres iconos de la barra de arriba: musica, actualizar y cerrar
+       sesion. Van dibujados y no escritos con un caracter por lo mismo que la
+       palomita y la equis de aqui arriba: esta fuente no trae ni la nota ni el
+       simbolo de encendido, y saldrian con otra tipografia. Misma rejilla de
+       9x9 que la estrella, para que se vean de la misma familia. -->
+  <g id="ico-son">
+    <rect x="5" y="0" width="4" height="2"/><rect x="5" y="2" width="3" height="1"/>
+    <rect x="5" y="3" width="2" height="2"/>
+    <rect x="1" y="5" width="6" height="2"/><rect x="1" y="7" width="5" height="1"/>
+  </g>
+  <!-- Actualizar son dos flechas opuestas y no el circulo con punta de siempre:
+       a nueve pixeles de lado el circulo se come el hueco y la punta, y acaba
+       pareciendo un aro sin mas. -->
+  <g id="ico-act">
+    <rect x="6" y="1" width="2" height="1"/><rect x="0" y="2" width="9" height="1"/>
+    <rect x="6" y="3" width="2" height="1"/>
+    <rect x="1" y="5" width="2" height="1"/><rect x="0" y="6" width="9" height="1"/>
+    <rect x="1" y="7" width="2" height="1"/>
+  </g>
+  <g id="ico-sal">
+    <rect x="4" y="0" width="1" height="3"/>
+    <rect x="2" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/>
+    <rect x="1" y="2" width="1" height="2"/><rect x="7" y="2" width="1" height="2"/>
+    <rect x="0" y="4" width="1" height="2"/><rect x="8" y="4" width="1" height="2"/>
+    <rect x="1" y="6" width="1" height="1"/><rect x="7" y="6" width="1" height="1"/>
+    <rect x="2" y="7" width="5" height="1"/>
+  </g>
+</defs>
 </svg>
 
 <!-- ---------- entrar ---------- -->
@@ -1790,6 +1864,17 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
   <span class="barra-juego">RICKSTAR TRADING CARD GAME</span>
   <span class="barra-yo" id="barra-yo"></span>
   <span class="barra-n" id="barra-n"></span>
+  <!-- MUSICA, ACTUALIZAR y CERRAR SESION vivian abajo, con los botones de
+       jugar. Eran nueve botones identicos y CERRAR SESION parecia una seccion
+       del juego mas. Aqui arriba son ajustes, que es lo que son, y abajo
+       quedan seis sitios a los que vas a jugar. Cuidado: la barra entera es
+       pointer-events:none para no tapar el sobre, asi que estos se lo tienen
+       que devolver a mano. -->
+  <span class="barra-utiles">
+    <button class="icono" id="son" type="button" aria-pressed="false" aria-label="Poner musica" title="Musica"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#ico-son"/></svg></button>
+    <button class="icono" id="refresca" type="button" aria-label="Actualizar la pagina" title="Actualizar"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#ico-act"/></svg></button>
+    <button class="icono icono-sal" id="salir" type="button" aria-label="Cerrar sesion" title="Cerrar sesion"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#ico-sal"/></svg></button>
+  </span>
 </div>
 
 <div class="escena" id="escena" hidden>
@@ -1915,17 +2000,17 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
            abajo. Para devolverla, quitar el hidden de esta linea. -->
       <button class="btn" id="compartir" type="button" hidden>DESCARGAR CARTA</button>
       <button class="btn" id="ver-perf" type="button">MI PERFIL</button>
-                <button class="btn" id="ver-ami" type="button">AMIGOS</button>
-      <button class="btn" id="ver-tru" type="button">INTERCAMBIOS</button>
-      <button class="btn" id="ver-due" type="button">MODO BATALLA</button>
-      <button class="btn" id="ver-lot" type="button">LOTERIA</button>
+      <!-- Los tres que pueden tener algo esperando llevan insignia. El numero
+           lo pone pintaAviso; el hueco va vacio y oculto hasta entonces. -->
+      <button class="btn" id="ver-ami" type="button">AMIGOS<span class="chapa" hidden></span></button>
+      <button class="btn" id="ver-tru" type="button">INTERCAMBIOS<span class="chapa" hidden></span></button>
+      <button class="btn" id="ver-due" type="button">MODO BATALLA<span class="chapa" hidden></span></button>
+      <button class="btn" id="ver-lot" type="button">LOTERIA (BETA)</button>
       <button class="btn" id="ver-reglas" type="button">REGLAS</button>
       <!-- Los avisos al telefono estaban aqui. Se fueron al dorso del perfil,
            con el nombre, el color y el avatar: es otra cosa que se configura
-           una vez y no algo que se toque jugando. -->
-      <button class="btn" id="son" type="button" aria-pressed="false">MUSICA</button>
-      <button class="btn" id="refresca" type="button">ACTUALIZAR</button>
-      <button class="btn" id="salir" type="button">CERRAR SESION</button>
+           una vez y no algo que se toque jugando. MUSICA, ACTUALIZAR y CERRAR
+           SESION se fueron a la barra de arriba por lo mismo. -->
     </div>
   </div>
 
@@ -2094,9 +2179,9 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
      que la batalla: una ventana por cara serian cinco sitios donde el estado
      se puede desincronizar. -->
 <div class="col" id="lot" hidden>
-  <div class="col-in" role="dialog" aria-label="Loteria">
+  <div class="col-in" role="dialog" aria-label="Loteria (Beta)">
     <div class="col-cab">
-      <p class="col-tit">LOTERIA</p>
+      <p class="col-tit">LOTERIA (BETA)</p>
       <p class="col-num" id="lot-num"></p>
       <button class="btn" id="lot-cerrar" type="button">CERRAR</button>
     </div>
@@ -4034,10 +4119,11 @@ y el buscador al final. */
       datos = await r.json();
       gentes = datos.todos || [];
       pidiendo = {};
-      // El aviso del boton se apaga en cuanto lo has visto, sin esperar al
-      // siguiente /yo: si no, sigue parpadeando con la ventana abierta.
+      // El aviso se apaga en cuanto lo has visto, sin esperar al siguiente
+      // /yo: si no, seguia parpadeando con la ventana abierta. El numero sigue
+      // ahi mientras queden solicitudes; lo que se apaga es el parpadeo.
       if(SESION) SESION.amigan = datos.recibidas.length;
-      boton.classList.toggle("avisa", datos.recibidas.length > 0);
+      pintaAviso(boton, datos.recibidas.length, false, true);
       pinta();
     } catch(e){
       cuerpo.innerHTML = "";
@@ -4411,6 +4497,38 @@ async function refrescaSobres(){
   } catch(e){ return false; }
 }
 
+// --- los avisos de los botones del inicio ---
+// Tres botones pueden tener algo esperando: INTERCAMBIOS, MODO BATALLA y
+// AMIGOS. El numero lo lleva la insignia, que es lo que el parpadeo nunca
+// dijo: una oferta y nueve se veian igual.
+//
+// Y parpadea solo lo que todavia no has mirado. La cuenta se lleva aqui y no
+// en el servidor porque lo que cambia es lo que TU ya viste, y eso no sale de
+// esta pestaña: con visto=true (lo pasa el panel al abrirse) se apaga el
+// parpadeo aunque dentro siga habiendo cosas, que es justo el caso que antes
+// dejaba el boton saltando para siempre.
+var AVISOS = {};
+function pintaAviso(boton, n, marca, visto){
+  if(!boton) return;
+  n = n || 0;
+  // Una batalla a medias no es una cuenta, pero avisa igual que un reto: para
+  // saber si es nueva cuenta como uno, y en la insignia sale como "!".
+  var v = n > 0 ? n : (marca ? 1 : 0);
+  // Pasado el nueve el numero exacto ya no cambia lo que vas a hacer, y
+  // estirar la insignia la descuadraria del boton.
+  var txt = n > 0 ? (n > 9 ? "9+" : String(n)) : (marca ? "!" : "");
+  var a = AVISOS[boton.id] || (AVISOS[boton.id] = { n: 0, nuevo: false });
+  if(visto || !v) a.nuevo = false;
+  else if(v > a.n) a.nuevo = true;
+  a.n = v;
+  boton.classList.toggle("avisa", !!txt);
+  var chapa = boton.querySelector(".chapa");
+  if(!chapa) return;
+  chapa.textContent = txt;
+  chapa.hidden = !txt;
+  chapa.classList.toggle("recien", a.nuevo);
+}
+
 function avisa(texto){
   var e = document.getElementById("estado");
   if(e) e.textContent = texto;
@@ -4581,21 +4699,22 @@ function aplicaEstado(d){
   // todo lo demas aqui.
   var reglaKit = document.getElementById("regla-kit");
   if(reglaKit) reglaKit.hidden = !(SESION.kit > 0);
-  // INTERCAMBIAR parpadea mientras haya ofertas sin responder. Se decide aqui
-  // y no al abrir el panel, que es justo lo que no se podia antes: el aviso
-  // tiene que llegar sin abrirlo.
+  // INTERCAMBIOS dice cuantas ofertas hay sin responder. Se decide aqui y no
+  // al abrir el panel, que es justo lo que no se podia antes: el aviso tiene
+  // que llegar sin abrirlo.
   var verTru = document.getElementById("ver-tru");
-  if(verTru) verTru.classList.toggle("avisa", SESION.esperan > 0);
-  // DUELO parpadea si te retaron o si tienes uno a medias. Lo segundo importa
-  // tanto como lo primero: un duelo en juego es alguien esperando tu carta al
-  // otro lado, y nadie va a abrir el panel por si acaso.
+  if(verTru) pintaAviso(verTru, SESION.esperan);
+  // BATALLA cuenta los retos, y avisa igual si tienes una a medias. Lo segundo
+  // importa tanto como lo primero: una batalla en juego es alguien esperando
+  // tu carta al otro lado, y nadie va a abrir el panel por si acaso. Como no
+  // es una cantidad, esa sale en la insignia como "!".
   var verDue = document.getElementById("ver-due");
-  if(verDue) verDue.classList.toggle("avisa", SESION.retan > 0 || !!SESION.duelo);
-  // AMIGOS parpadea si alguien te pidio amistad. Por lo mismo que los otros
-  // dos: no hay notificaciones, asi que si el boton no avisa, una solicitud se
-  // queda ahi para siempre y el que la mando piensa que le dijeron que no.
+  if(verDue) pintaAviso(verDue, SESION.retan, !!SESION.duelo);
+  // AMIGOS cuenta las solicitudes. Por lo mismo que los otros dos: si el boton
+  // no avisa, una solicitud se queda ahi para siempre y el que la mando piensa
+  // que le dijeron que no.
   var verAmi = document.getElementById("ver-ami");
-  if(verAmi) verAmi.classList.toggle("avisa", SESION.amigan > 0);
+  if(verAmi) pintaAviso(verAmi, SESION.amigan);
   // Si no hay sobre que abrir pero ya sacaste alguna, se enseña la ultima en
   // vez de un sobre apagado con una carta en blanco detras. Sin animacion de
   // rasgado: esa es para cuando lo abres tu.
@@ -6532,10 +6651,10 @@ var pideEsta = null;
     cuerpo.textContent = "";
     // El boton deja de avisar en cuanto el panel ve que no queda nada. /yo no
     // se vuelve a pedir al acabar un duelo, asi que sin esto el boton seguiria
-    // parpadeando por una partida que termino hace rato.
+    // avisando por una partida que termino hace rato.
     SESION.retan = mios.recibidos.length;
     SESION.duelo = !!mios.duelo;
-    boton.classList.toggle("avisa", mios.recibidos.length > 0 || !!mios.duelo);
+    pintaAviso(boton, mios.recibidos.length, !!mios.duelo, true);
     cuenta.textContent = !mios.duelo && mios.recibidos.length
       ? mios.recibidos.length + (mios.recibidos.length === 1 ? " reto" : " retos")
       : "";
@@ -7541,8 +7660,13 @@ var musicaBatalla;
   function toca(){ return enBatalla ? batalla : audio; }
 
   function pinta(){
-    boton.textContent = sonando ? "SILENCIAR" : "MUSICA";
+    // El boton es un icono: escribirle el texto encima le borraria el dibujo.
+    // El estado va en la clase, que lo deja encendido, y en la etiqueta, que
+    // es lo que lee quien no ve el icono.
+    boton.classList.toggle("son-on", sonando);
     boton.setAttribute("aria-pressed", sonando ? "true" : "false");
+    boton.setAttribute("aria-label", sonando ? "Silenciar la musica" : "Poner musica");
+    boton.setAttribute("title", sonando ? "Silenciar" : "Musica");
   }
   arrancarMusica = function(){
     toca().play().then(function(){ sonando = true; pinta(); }).catch(function(){});
