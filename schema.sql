@@ -282,6 +282,22 @@ CREATE TABLE IF NOT EXISTS loteria_salas (
   -- Quien gano. Se escribe UNA sola vez y lo resuelve el servidor entero,
   -- recalculando la baraja: lo que diga el navegador no es prueba de nada.
   gana    INTEGER,
+  -- La lista entera de quien lleno, en texto. gana guarda UN id y no puede
+  -- decir si empataron; esto si. Se escribe a la vez que gana.
+  ganaron TEXT,
+  -- Las tres figuras: quienes la hicieron primero y en que cante, en texto
+  -- ({"q":[12,39],"c":17}). NULL es que no le dio tiempo a nadie.
+  --
+  -- Se guardan y no se recalculan. La baraja se arma con las series abiertas,
+  -- asi que crece cuando crece el catalogo: una partida recalculada meses
+  -- despues sale con otra baraja y con otro ganador. Lo que paso, paso.
+  chorro   TEXT,
+  esquinas TEXT,
+  centro   TEXT,
+  -- Por que ronda va la sala. Al acabar una partida la misma sala se vuelve a
+  -- usar con una semilla nueva en vez de abrir otra, asi que una sala es ya
+  -- una mesa y no una partida.
+  ronda   INTEGER NOT NULL DEFAULT 1,
   creada  INTEGER NOT NULL,
   movida  INTEGER NOT NULL
 );

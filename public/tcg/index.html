@@ -1736,6 +1736,18 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .lot-b.es-dos{grid-template-columns:1fr 1fr}
 
 /* EL CARTEL DEL FINAL. */
+/* Las tres figuras. Una fila cada una: el nombre a la izquierda y quien la
+   hizo a la derecha, que es lo unico que se pregunta de ellas. Las que
+   todavia no ha hecho nadie se quedan puestas con una raya, en vez de
+   aparecer de la nada: asi durante la partida se ve lo que queda por caer. */
+.lot-figs{display:grid;gap:4px;margin:8px 0 12px}
+.lot-fig{display:flex;gap:10px;align-items:baseline;justify-content:space-between;
+  border:1px solid var(--line);padding:7px 9px;background:#0b0b0b}
+.lot-fig-n{font-family:var(--pix);font-size:7px;color:var(--dim);letter-spacing:.08em;flex:0 0 auto}
+.lot-fig-q{font-family:var(--pix);font-size:8px;color:var(--ink);text-align:right;line-height:1.5}
+.lot-fig.pend .lot-fig-q{color:var(--dim2)}
+.lot-fig.es-tuya{border-color:var(--bien)}
+.lot-fig.es-tuya .lot-fig-q{color:var(--bien)}
 .lot-fin{font-family:var(--pix);font-size:13px;line-height:1.7;text-align:center;
   color:var(--hot);margin:6px 0 2px}
 .lot-fin.es-tuya{color:var(--bien);text-shadow:0 0 16px rgba(110,231,160,.5)}
@@ -6962,6 +6974,95 @@ var pideEsta = null;
     return { ganan: ganan, cuando: cuando };
   }
 
+  // LAS TRES FIGURAS, la misma cuenta que hace el servidor con las mismas
+  // piezas: la baraja y las tablas. Aqui sirve para ensenarlas EN CUANTO
+  // caen, sin preguntar nada; la que vale para el registro es la del
+  // servidor, que se escribe al cerrarse la partida.
+  //
+  // hasta es el cante por el que va la partida (o el que la acaba): una
+  // figura mas alla de ahi todavia no ha pasado.
+  function cuadroDe(huecos){
+    var lado = Math.round(Math.sqrt(huecos));
+    if(lado * lado !== huecos || lado % 2 !== 0) return null;
+    var lineas = [], f, c, i;
+    for(f = 0; f < lado; f++){
+      var fila = [], col = [];
+      for(c = 0; c < lado; c++){ fila.push(f * lado + c); col.push(c * lado + f); }
+      lineas.push(fila); lineas.push(col);
+    }
+    var d1 = [], d2 = [];
+    for(i = 0; i < lado; i++){ d1.push(i * lado + i); d2.push(i * lado + (lado - 1 - i)); }
+    lineas.push(d1); lineas.push(d2);
+    var m = lado / 2 - 1;
+    return { lado: lado, lineas: lineas,
+      esquinas: [0, lado - 1, lado * (lado - 1), lado * lado - 1],
+      centro: [m * lado + m, m * lado + m + 1, (m + 1) * lado + m, (m + 1) * lado + m + 1] };
+  }
+  function cuandoSale(tabla, donde, huecos){
+    var peor = -1;
+    for(var i = 0; i < huecos.length; i++){
+      var p = donde[tabla[huecos[i]]];
+      if(p === undefined) return null;
+      if(p > peor) peor = p;
+    }
+    return peor;
+  }
+  function figurasDe(sala, hasta){
+    var cuadro = cuadroDe(HUECOS);
+    var sale = { chorro: null, esquinas: null, centro: null };
+    if(!cuadro || !sala.semilla) return sale;
+    var b = barajaDe(sala.semilla, sala.monton);
+    var donde = {};
+    b.forEach(function(n, i){ donde[n] = i; });
+    (sala.gente || []).forEach(function(g){
+      var t = g.tabla || [];
+      if(t.length !== HUECOS) return;
+      var chorro = null;
+      cuadro.lineas.forEach(function(l){
+        var c = cuandoSale(t, donde, l);
+        if(c !== null && (chorro === null || c < chorro)) chorro = c;
+      });
+      var suyas = { chorro: chorro,
+        esquinas: cuandoSale(t, donde, cuadro.esquinas),
+        centro: cuandoSale(t, donde, cuadro.centro) };
+      FIGURAS.forEach(function(par){
+        var cual = par[0], c = suyas[cual];
+        if(c === null || c > hasta) return;
+        if(sale[cual] === null || c < sale[cual].c) sale[cual] = { q: [g.id], c: c };
+        else if(c === sale[cual].c) sale[cual].q.push(g.id);
+      });
+    });
+    FIGURAS.forEach(function(par){
+      if(sale[par[0]]) sale[par[0]].q.sort(function(a, b){ return a - b; });
+    });
+    return sale;
+  }
+
+  // En el orden en que se cantan en una mesa: primero cae el chorro, luego
+  // las esquinas, y el centrito casi nunca antes que los dos.
+  var FIGURAS = [['chorro', 'CHORRO'], ['esquinas', '4 ESQUINAS'], ['centro', 'CENTRITO']];
+  function rejillaFiguras(sala, figs){
+    var caja = document.createElement('div');
+    caja.className = 'lot-figs';
+    FIGURAS.forEach(function(par){
+      var f = figs ? figs[par[0]] : null;
+      var fila = document.createElement('div');
+      fila.className = 'lot-fig' + (f ? '' : ' pend') +
+        (f && f.q.indexOf(miId()) >= 0 ? ' es-tuya' : '');
+      var n = document.createElement('span');
+      n.className = 'lot-fig-n';
+      n.textContent = par[1];
+      var q = document.createElement('span');
+      q.className = 'lot-fig-q';
+      // textContent y no innerHTML: el nombre lo escribe cada quien.
+      q.textContent = f ? (nombresDe(sala, f.q) || 'alguien') : '—';
+      fila.appendChild(n);
+      fila.appendChild(q);
+      caja.appendChild(fila);
+    });
+    return caja;
+  }
+
   // Los nombres de una lista de ids, puestos como se dicen en una frase.
   function nombresDe(sala, ids){
     var ns = [];
@@ -7269,7 +7370,10 @@ var pideEsta = null;
     cuerpo.appendChild(cod);
     var ct = document.createElement("p");
     ct.className = "lot-cod-t";
-    ct.textContent = soyHost ? "PASALES ESTE CODIGO" : "ESTAS DENTRO";
+    // La ronda solo se dice de la segunda en adelante. Un "RONDA 1" antes de
+    // que nadie haya jugado nada solo pide que se lo expliquen.
+    ct.textContent = (sala.ronda > 1 ? "RONDA " + sala.ronda + " \u00b7 " : "") +
+      (soyHost ? "PASALES ESTE CODIGO" : "ESTAS DENTRO");
     cuerpo.appendChild(ct);
 
     cuerpo.appendChild(titulo("DENTRO " + (sala.gente || []).length + " DE " + sala.tope));
@@ -7356,7 +7460,9 @@ var pideEsta = null;
       }
     }
 
-    cuerpo.appendChild(nota("Hacen falta " + sala.minimo + " para empezar y caben " + sala.tope + "."));
+    cuerpo.appendChild(nota(sala.ronda > 1
+      ? "Es la misma mesa: cada quien se queda con su tabla y solo cambia lo que se canta. Si alguien se fue, ya no esta."
+      : "Hacen falta " + sala.minimo + " para empezar y caben " + sala.tope + "."));
   }
 
   // ---- la partida ----
@@ -7395,6 +7501,25 @@ var pideEsta = null;
     cuerpo.appendChild(rej);
     var tira = tiraGente(sala, null);
     cuerpo.appendChild(tira);
+
+    // LAS FIGURAS, CAYENDO. En una mesa de verdad lo que se grita es
+    // "chorro" mucho antes de que nadie llene, y el que lo grita lleva media
+    // partida de gloria. Se calculan aqui con la baraja que ya tiene este
+    // telefono, asi que no cuesta ni una peticion.
+    var cajaFigs = document.createElement("div");
+    cuerpo.appendChild(cajaFigs);
+    var ultimasFigs = "";
+    function pintaFigs(hasta){
+      var f = figurasDe(sala, hasta);
+      var firma = JSON.stringify(f);
+      // Repintar las tres filas cada dos segundos y medio haria parpadear un
+      // nombre que no ha cambiado. Solo se tocan cuando cae una de verdad.
+      if(firma === ultimasFigs) return;
+      ultimasFigs = firma;
+      cajaFigs.textContent = "";
+      cajaFigs.appendChild(rejillaFiguras(sala, f));
+    }
+    pintaFigs(-1);
 
     // Donde cae cada carta, para no recorrer la baraja en cada tic.
     var donde = {};
@@ -7438,6 +7563,7 @@ var pideEsta = null;
       if(fin) tope = Math.min(tope, fin.cuando);
       if(tope === ultimoTope) return;
       ultimoTope = tope;
+      pintaFigs(tope);
       var actual = baraja[tope];
       var a = PORNUM[actual];
       if(a){
@@ -7539,6 +7665,18 @@ var pideEsta = null;
             ? "Nadie llego antes que " + todos + "."
             : "Nadie llego a llenar la tabla."));
 
+    // LAS TRES FIGURAS. Lo que vale es lo que el servidor dejo escrito al
+    // cerrarse la partida. Si no manda nada —una sala que cerro un worker de
+    // antes de esto— se saca de la baraja: para una partida que acaba de
+    // terminar da lo mismo, porque la baraja todavia es la que se jugo.
+    var figs = d.figuras || null;
+    if(!figs && sala.semilla){
+      var cierre = quienGana(sala);
+      if(cierre) figs = figurasDe(sala, cierre.cuando);
+    }
+    cuerpo.appendChild(titulo("LAS FIGURAS"));
+    cuerpo.appendChild(rejillaFiguras(sala, figs));
+
     if(sala.semilla){
       var baraja = barajaDe(sala.semilla, sala.monton);
       var donde = {};
@@ -7575,6 +7713,25 @@ var pideEsta = null;
 
     var b = document.createElement("div");
     b.className = "lot-b";
+    // OTRA RONDA SIN LEVANTARSE DE LA MESA. Acabar obligaba a cerrar la sala,
+    // abrir otra, pasar un codigo nuevo y que los ocho volvieran a entrar, que
+    // es mucho mas trabajo que la partida. Se queda todo el mundo con su
+    // tabla; lo unico que cambia es la semilla.
+    var soyHost = sala.host === miId();
+    if(soyHost){
+      b.appendChild(bot("JUGAR OTRA", async function(){
+        blip("sel");
+        var r = await manda("loteria-otra", {});
+        if(r){
+          // Se limpian los dos cerrojos del final: el que lo aparta de la
+          // vista y el que impide que el acorde suene dos veces. Sin esto la
+          // ronda nueva acabaria muda, o no se veria empezar.
+          finVisto = null;
+          sonoFin = false;
+          refresca(true);
+        }
+      }, true));
+    }
     b.appendChild(bot("VOLVER", function(){
       blip("tic");
       // Se aparta AQUI y no en el servidor. Pedirle que te saque no servia de
@@ -7583,7 +7740,7 @@ var pideEsta = null;
       // en la pantalla final sin poder empezar otra. Medido en el navegador.
       finVisto = sala.codigo;
       pinta();
-    }, true));
+    }, !soyHost));
     cuerpo.appendChild(b);
 
     // Perder era mudo. El final se quedaba en silencio justo cuando mas

@@ -4925,13 +4925,28 @@ console.log("\n--- la loteria ---");
   // la columna gana guarda un solo id, y es ganan[0].
   vale(/ganan\.sort\(\(a, b\) => a - b\);/.test(fuenteL),
     "la lista sale ordenada, para que no dependa del orden de las filas");
-  vale(/\.bind\(fin\.ganan\[0\], ahora, sala\.id\)/.test(fuenteL),
+  vale(/\.bind\(\s*fin\.ganan\[0\],/.test(fuenteL),
     "y es ganan[0] el que se guarda como el que cerro la sala");
-  // Guardar la lista entera habria pedido un ALTER TABLE, que en este
-  // proyecto no se puede: por eso al volver a abrir una sala acabada se
-  // rehace la baraja en vez de leer un ganador guardado.
-  vale(/if \(fin\) ganan = fin\.ganan;/.test(fuenteL),
-    "y en una sala ya acabada se recalcula, que un id solo no sabe decir si empataron");
+  vale(/JSON\.stringify\(fin\.ganan\)/.test(fuenteL),
+    "y la lista entera va a su propia columna, que si sabe decir si empataron");
+
+  // UNA PARTIDA ACABADA SE LEE, NO SE VUELVE A JUGAR.
+  //
+  // Esto se recalculaba cada vez, y el recalculo le ganaba a lo guardado. La
+  // pieza que faltaba es que el monton NO se guarda: se arma con las series
+  // abiertas, asi que crece con el catalogo. Comprobado contra la base de
+  // produccion: la partida 10, seis personas, ganada en el cante 38 con las
+  // 48 cartas de entonces, se recalcula hoy con 55 como un triple empate en
+  // el 52. El resultado de una partida no puede cambiar tres dias despues.
+  vale(!/if \(fin\) ganan = fin\.ganan;/.test(fuenteL),
+    "una sala acabada ya no se recalcula");
+  vale(/const lista = leeLista\(sala\.ganaron\);/.test(fuenteL) &&
+    /if \(lista\.length\) ganan = lista;/.test(fuenteL),
+    "sino que se lee lo que quedo escrito");
+  vale(/else if \(sala\.gana !== null && sala\.gana !== undefined\) ganan = \[sala\.gana\];/.test(fuenteL),
+    "y las de antes de la columna se quedan con su gana, que es el que fue");
+  vale(/else if \(sala\.estado === 'jugando' && sala\.arranca && vista\.semilla\)/.test(fuenteL),
+    "la baraja solo se rehace mientras la partida esta en marcha");
 
   // --- Y CORRIENDO LAS DOS COPIAS SOBRE UN EMPATE ARMADO A MANO ---
   //
@@ -4994,6 +5009,179 @@ console.log("\n--- la loteria ---");
     vale(JSON.stringify(conCartaRara.ganan) === "[9]",
       "y una tabla con una carta que no esta en el monton queda fuera");
   }
+
+  // --- LAS TRES FIGURAS ---
+  //
+  // Chorro, cuatro esquinas y centrito. No ganan la partida: quedan escritas.
+  // Aqui se corren las DOS copias, la del worker y la de la pagina, sobre la
+  // misma baraja armada a mano, porque una figura que el telefono canta y el
+  // servidor no apunta seria peor que no tenerlas.
+  {
+    const sacaFn = (t, firma) => {
+      const i = t.indexOf(firma);
+      if (i < 0) return null;
+      let n = 0;
+      for (let j = t.indexOf("{", i); j < t.length; j++) {
+        if (t[j] === "{") n++;
+        else if (t[j] === "}") { n--; if (n === 0) return t.slice(i, j + 1); }
+      }
+      return null;
+    };
+    const cuadroSrv = sacaFn(fuenteL, "function cuadroDe(huecos)");
+    const cuadroPag = sacaFn(paginaL, "function cuadroDe(huecos)");
+    vale(!!cuadroSrv && !!cuadroPag, "el worker y la pagina tienen cada uno su cuadro");
+    const cuadro = new Function("return " + cuadroSrv)()(16);
+    const cuadro2 = new Function("return " + cuadroPag)()(16);
+    vale(JSON.stringify(cuadro) === JSON.stringify(cuadro2),
+      "y los dos dibujan EXACTAMENTE el mismo cuadro");
+
+    vale(cuadro && cuadro.lado === 4, "una tabla de dieciseis es un cuadrado de lado cuatro");
+    vale(cuadro.lineas.length === 10,
+      "con diez lineas: cuatro filas, cuatro columnas y las dos diagonales (" + cuadro.lineas.length + ")");
+    vale(new Set(cuadro.lineas.map((l) => l.join())).size === 10, "sin ninguna repetida");
+    vale(cuadro.lineas.every((l) => l.length === 4), "y todas de cuatro huecos");
+    // "En cualquier direccion" incluye las diagonales: si no, un chorro en
+    // diagonal se queda sin cantar y es el mas vistoso de los tres.
+    vale(cuadro.lineas.some((l) => l.join() === "0,5,10,15") &&
+      cuadro.lineas.some((l) => l.join() === "3,6,9,12"),
+      "las dos diagonales cuentan, que para eso es en cualquier direccion");
+    vale(JSON.stringify(cuadro.esquinas) === "[0,3,12,15]",
+      "las esquinas son las cuatro esquinas de verdad (" + cuadro.esquinas + ")");
+    vale(JSON.stringify(cuadro.centro) === "[5,6,9,10]",
+      "y el centrito los cuatro de enmedio (" + cuadro.centro + ")");
+    // Con los doce huecos de antes no habia centrito posible. Si alguien
+    // vuelve a cambiar el numero, esto devuelve null y no hay figuras, que es
+    // mejor que unas esquinas que no esten en las esquinas.
+    const hazCuadro = new Function("return " + cuadroSrv)();
+    vale(hazCuadro(12) === null, "con doce huecos no hay figuras, porque no es un cuadrado");
+    vale(hazCuadro(9) === null, "ni con nueve, que es cuadrado pero sin cuatro de enmedio");
+
+    // Y ahora las dos copias corriendo sobre una partida armada a mano.
+    const barSrv = sacaFn(fuenteL, "function barajaDe(semilla, nums)");
+    const haz = new Function("return " + barSrv)();
+    const saleSrv = sacaFn(fuenteL, "function cuandoSale(tabla, donde, huecos)");
+    const salePag = sacaFn(paginaL, "function cuandoSale(tabla, donde, huecos)");
+    const figSrv = sacaFn(fuenteL, "function figurasDe(semilla, monton, dentro, hasta)");
+    const figPag = sacaFn(paginaL, "function figurasDe(sala, hasta)");
+    vale(!!saleSrv && !!salePag && !!figSrv && !!figPag, "y cada uno su cuenta de figuras");
+    const leeL = (t) => { try { const v = JSON.parse(t || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+    // CADA UNO CON EL SUYO. El worker busca el cante en un Map y la pagina en
+    // un objeto, que es como estan escritas las dos copias de toda la loteria.
+    // Darle el del worker a la pagina revienta con "donde.get is not a
+    // function", que es justo lo que paso al escribir esta prueba.
+    const figuras = new Function(
+      "barajaDe", "leeLista", "LOTERIA_HUECOS", "cuadroDe", "cuandoSale", "return " + figSrv
+    )(haz, leeL, 16, hazCuadro, new Function("return " + saleSrv)());
+    const enLaPag = new Function(
+      "barajaDe", "HUECOS", "cuadroDe", "cuandoSale", "FIGURAS", "return " + figPag
+    )(haz, 16, hazCuadro, new Function("return " + salePag)(),
+      [["chorro", "CHORRO"], ["esquinas", "4 ESQUINAS"], ["centro", "CENTRITO"]]);
+
+    const nums3 = Array.from({ length: 55 }, (_, i) => String(i + 1).padStart(3, "0"));
+    const sem3 = "figuras-de-prueba";
+    const b3 = haz(sem3, nums3);
+    // Uno con la baraja en orden: su primera fila se llena en el cante 3, el
+    // centrito en el 10 y llena entera en el 15.
+    const enOrden = b3.slice(0, 16);
+    // Y otro con las esquinas puestas en las cuatro primeras que se cantan.
+    const porEsquinas = new Array(16);
+    [0, 3, 12, 15].forEach((p, i) => { porEsquinas[p] = b3[i]; });
+    [5, 6, 9, 10].forEach((p, i) => { porEsquinas[p] = b3[4 + i]; });
+    [1, 2, 4, 7, 8, 11, 13, 14].forEach((p, i) => { porEsquinas[p] = b3[8 + i]; });
+    porEsquinas[14] = b3[40];
+    const mesa = [
+      { usuario: 1, tabla: JSON.stringify(enOrden) },
+      { usuario: 2, tabla: JSON.stringify(porEsquinas) },
+    ];
+    const f = figuras(sem3, nums3, mesa, 15);
+    vale(f.chorro && JSON.stringify(f.chorro.q) === "[1]" && f.chorro.c === 3,
+      "el chorro es del que llena una linea antes (" + JSON.stringify(f.chorro) + ")");
+    vale(f.esquinas && JSON.stringify(f.esquinas.q) === "[2]" && f.esquinas.c === 3,
+      "las esquinas, del que las tiene en las cuatro primeras (" + JSON.stringify(f.esquinas) + ")");
+    vale(f.centro && JSON.stringify(f.centro.q) === "[2]" && f.centro.c === 7,
+      "y el centrito igual, cada figura por su cuenta (" + JSON.stringify(f.centro) + ")");
+    const enPag = enLaPag({ semilla: sem3, monton: nums3, gente: mesa.map((d) => ({ id: d.usuario, tabla: JSON.parse(d.tabla) })) }, 15);
+    vale(JSON.stringify(enPag) === JSON.stringify(f),
+      "y la pagina saca EXACTAMENTE lo mismo con su propia copia");
+
+    // LA PARTIDA SE PARA DONDE ALGUIEN LLENA. Las esquinas del primero caen
+    // en el 15, que es justo cuando llena; un cante antes no han caido.
+    const corto = figuras(sem3, nums3, [mesa[0]], 14);
+    vale(corto.esquinas === null,
+      "una figura que caeria despues del final no se apunta, porque no paso");
+    vale(corto.chorro && corto.chorro.c === 3, "y las de antes del final si");
+
+    // Empatar una figura la gana los dos, igual que empatar la partida.
+    const gemelas = figuras(sem3, nums3, [
+      { usuario: 5, tabla: JSON.stringify(enOrden) },
+      { usuario: 3, tabla: JSON.stringify(enOrden.slice()) },
+    ], 15);
+    vale(gemelas.chorro && JSON.stringify(gemelas.chorro.q) === "[3,5]",
+      "dos tablas iguales hacen la figura a la vez y la ganan las dos, ordenadas (" +
+      JSON.stringify(gemelas.chorro.q) + ")");
+
+    // Una tabla con una carta que no se canta nunca no hace esa figura.
+    const rota = figuras(sem3, nums3, [
+      { usuario: 1, tabla: JSON.stringify(["999"].concat(enOrden.slice(1))) },
+    ], 40);
+    vale(rota.esquinas === null, "y una carta que no esta en el monton deja la figura sin hacer");
+  }
+
+  // --- QUE SE GUARDAN, Y EN LA MISMA ESCRITURA ---
+  //
+  // Toda la partida es UNA escritura, la que cierra la sala. Si las figuras
+  // fueran a otra, una partida podria quedarse con ganador y sin figuras.
+  vale(/figuras = figurasDe\(sala\.semilla, monton, dentro, fin\.cuando\);/.test(fuenteL),
+    "las figuras se sacan con el cante que acaba la partida");
+  vale(/SET estado = 'hecha', gana = \?, ganaron = \?, /.test(fuenteL) &&
+    /chorro = \?, esquinas = \?, centro = \?, movida = \?/.test(fuenteL),
+    "y se escriben en el MISMO update que el ganador, que corre una sola vez");
+  vale(/WHERE id = \? AND gana IS NULL/.test(fuenteL),
+    "y ese update sigue sin poder correr dos veces");
+  vale(/figuras: leeFigura\(sala\.chorro\)|chorro: leeFigura\(sala\.chorro\)/.test(fuenteL),
+    "una sala acabada devuelve las figuras que guardo");
+  {
+    const mig = readFileSync(join(RAIZ, "migraciones/2026-12-30-loteria-figuras.sql"), "utf8");
+    // schema.sql tiene finales de linea MEZCLADOS, asi que la columna se busca
+    // dentro del CREATE TABLE y no por el principio de una linea.
+    const esq = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+    const i = esq.indexOf("CREATE TABLE IF NOT EXISTS loteria_salas");
+    const bloque = i < 0 ? "" : esq.slice(i, esq.indexOf("\n);", i));
+    for (const col of ["ganaron", "chorro", "esquinas", "centro", "ronda"]) {
+      vale(new RegExp("ALTER TABLE loteria_salas ADD COLUMN\\s+" + col + "\\b").test(mig),
+        "la migracion anade " + col);
+      vale(new RegExp("\\s" + col + "\\s+(TEXT|INTEGER)").test(bloque),
+        "y schema.sql la trae tambien, para una base nueva (" + col + ")");
+    }
+  }
+
+  // --- OTRA RONDA EN LA MISMA SALA ---
+  //
+  // Acabar obligaba a cerrar, abrir otra, pasar un codigo nuevo y que los ocho
+  // volvieran a entrar, que es mas trabajo que la partida.
+  vale(/async function otraSala\(request, env\)/.test(fuenteL), "se puede empezar otra ronda");
+  vale(/if \(sala\.host !== usuario\.id\) return mal\('Solo quien abrio la sala puede empezar otra ronda\.'\);/.test(fuenteL),
+    "solo el host, como para empezar la primera");
+  vale(/if \(sala\.estado !== 'hecha'\) return mal\('Esa partida no ha acabado\.'\);/.test(fuenteL),
+    "y solo con la partida acabada, que si no se cortaria a media");
+  // La semilla NUEVA es lo que hace que sea otra partida: con la misma, la
+  // segunda ronda cantaria lo mismo en el mismo orden y ganaria el mismo.
+  vale(/SET estado = 'abierta', semilla = \?, arranca = NULL,/.test(fuenteL),
+    "la ronda nueva lleva semilla nueva");
+  vale(/gana = NULL, ganaron = NULL, chorro = NULL, esquinas = NULL, centro = NULL,/.test(fuenteL),
+    "y se limpia el resultado de la anterior, las figuras incluidas");
+  vale(/ronda = ronda \+ 1, movida = \? WHERE id = \? AND estado = 'hecha'/.test(fuenteL),
+    "la ronda sube, y el WHERE impide que dos toques del host partan la mesa");
+  // Lo que NO se toca: quien esta dentro. En una loteria la tabla es tuya para
+  // la noche, y ademas volver a comprobarla contra una coleccion que pudo
+  // cambiar por un trueque dejaria a alguien fuera a media mesa.
+  vale(!/DELETE FROM loteria_dentro/.test(fuenteL.slice(fuenteL.indexOf("async function otraSala"), fuenteL.indexOf("async function otraSala") + 2000)),
+    "y nadie se levanta de la mesa: la gente y sus tablas se quedan");
+  vale(/ruta === 'loteria-otra' && post/.test(fuenteL), "con su ruta");
+  vale(/manda\("loteria-otra", \{\}\)/.test(paginaL), "y el boton que la llama");
+  vale(/bot\("JUGAR OTRA"/.test(paginaL), "que dice JUGAR OTRA");
+  vale(/finVisto = null;/.test(paginaL) && /sonoFin = false;/.test(paginaL),
+    "y limpia los dos cerrojos del final, o la ronda nueva saldria muda");
 
   // Y la pantalla final tiene que PINTARLO. De poco sirve que el servidor
   // mande los dos ids si el final sigue buscando uno solo.
@@ -5088,8 +5276,11 @@ console.log("\n--- la loteria ---");
   vale(/s\.estado = 'hecha' AND s\.movida > \?/.test(fuenteL),
     "una sala recien acabada sigue siendo tuya un rato, para ver quien gano");
   vale(/const LOTERIA_RESULTADO = /.test(fuenteL), "y hay un plazo escrito para eso");
-  vale(/sala\.estado === 'hecha' && sala\.gana !== null && sala\.gana !== undefined\) \{\n\s+ganan = \[sala\.gana\];/.test(fuenteL),
-    "y si ya la resolvio otro, lo que quedo guardado vale de respaldo");
+  // Lo guardado ya no es un respaldo por si acaso: es LA respuesta. Lo de
+  // antes se lee mas arriba, donde se comprueba que una partida acabada no se
+  // vuelve a resolver.
+  vale(/ganan = \[sala\.gana\];/.test(fuenteL),
+    "y lo que quedo guardado es lo que se ensena");
   // Y VOLVER no se lo pide al servidor: la sala tiene que seguir ahi para los
   // demas, asi que pedir salir no la quitaba de tu pantalla y el boton no
   // hacia nada.

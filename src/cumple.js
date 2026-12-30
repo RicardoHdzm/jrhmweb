@@ -3046,6 +3046,99 @@ function resuelveSala(semilla, monton, dentro) {
   return { ganan, cuando };
 }
 
+// LAS TRES FIGURAS: el chorro (una linea llena en cualquier direccion), las
+// cuatro esquinas y el centrito. No ganan la partida ni dan sobres: quedan
+// escritas, que es todo lo que se les pide.
+//
+// Salen de lo mismo que el ganador —la baraja y las tablas, que quedaron
+// congeladas al entrar— asi que no hay nada que sondear y el navegador saca
+// lo mismo con su propia copia.
+//
+// Solo tienen sentido en una tabla cuadrada de lado par. Con dieciseis huecos
+// el lado son cuatro y el centrito son los cuatro de enmedio; con los doce de
+// antes no habia centrito que valiera, asi que estas figuras existen porque la
+// tabla paso a ser 4x4. Si alguien vuelve a cambiar el numero y deja de ser un
+// cuadrado par, esto devuelve null y no hay figuras, que es mejor que
+// inventarse unas esquinas que no estan en las esquinas.
+function cuadroDe(huecos) {
+  const lado = Math.round(Math.sqrt(huecos));
+  if (lado * lado !== huecos || lado % 2 !== 0) return null;
+  const lineas = [];
+  for (let f = 0; f < lado; f++) {
+    lineas.push(Array.from({ length: lado }, (_, c) => f * lado + c));
+    lineas.push(Array.from({ length: lado }, (_, c) => c * lado + f));
+  }
+  lineas.push(Array.from({ length: lado }, (_, i) => i * lado + i));
+  lineas.push(Array.from({ length: lado }, (_, i) => i * lado + (lado - 1 - i)));
+  const m = lado / 2 - 1;
+  return {
+    lado,
+    lineas,
+    esquinas: [0, lado - 1, lado * (lado - 1), lado * lado - 1],
+    centro: [m * lado + m, m * lado + m + 1, (m + 1) * lado + m, (m + 1) * lado + m + 1],
+  };
+}
+
+// En que cante se completa un grupo de huecos de una tabla. null si alguna de
+// esas cartas no esta en el monton: entonces no se completa nunca.
+function cuandoSale(tabla, donde, huecos) {
+  let peor = -1;
+  for (const h of huecos) {
+    const p = donde.get(tabla[h]);
+    if (p === undefined) return null;
+    if (p > peor) peor = p;
+  }
+  return peor;
+}
+
+// Quien hizo cada figura primero. hasta es el cante en que alguien lleno la
+// tabla: LA PARTIDA SE PARA AHI, asi que una figura que habria salido tres
+// cantes despues no salio nunca y no se apunta.
+function figurasDe(semilla, monton, dentro, hasta) {
+  const cuadro = cuadroDe(LOTERIA_HUECOS);
+  const sale = { chorro: null, esquinas: null, centro: null };
+  if (!cuadro) return sale;
+  const baraja = barajaDe(semilla, monton);
+  const donde = new Map();
+  baraja.forEach((n, i) => donde.set(n, i));
+  for (const d of dentro) {
+    const tabla = leeLista(d.tabla);
+    if (tabla.length !== LOTERIA_HUECOS) continue;
+    let chorro = null;
+    for (const linea of cuadro.lineas) {
+      const c = cuandoSale(tabla, donde, linea);
+      if (c !== null && (chorro === null || c < chorro)) chorro = c;
+    }
+    const suyas = {
+      chorro,
+      esquinas: cuandoSale(tabla, donde, cuadro.esquinas),
+      centro: cuandoSale(tabla, donde, cuadro.centro),
+    };
+    for (const cual of ['chorro', 'esquinas', 'centro']) {
+      const c = suyas[cual];
+      if (c === null || c > hasta) continue;
+      // Empatar una figura la gana los dos, igual que empatar la partida.
+      if (sale[cual] === null || c < sale[cual].c) sale[cual] = { q: [d.usuario], c };
+      else if (c === sale[cual].c) sale[cual].q.push(d.usuario);
+    }
+  }
+  for (const cual of ['chorro', 'esquinas', 'centro']) {
+    if (sale[cual]) sale[cual].q.sort((a, b) => a - b);
+  }
+  return sale;
+}
+
+// Una figura guardada vuelve a ser {q, c}, o null si no hay nada escrito o si
+// lo escrito no se entiende.
+function leeFigura(texto) {
+  if (!texto) return null;
+  try {
+    const v = JSON.parse(texto);
+    if (!v || !Array.isArray(v.q) || typeof v.c !== 'number') return null;
+    return { q: v.q, c: v.c };
+  } catch { return null; }
+}
+
 // Los numeros del monton abierto, en el orden del catalogo. El orden importa:
 // es la entrada de la baraja, y si cambiara cambiaria el resultado.
 function montonLoteria(ahora) {
@@ -3137,6 +3230,9 @@ async function pintaSala(db, sala, ahora) {
     codigo: sala.codigo,
     host: sala.host,
     estado: sala.estado,
+    // Por que ronda va la mesa. La primera no se ensena: decir "ronda 1"
+    // antes de que nadie haya jugado nada solo pide explicacion.
+    ronda: sala.ronda || 1,
     cante: LOTERIA_CANTE,
     huecos: LOTERIA_HUECOS,
     tope: LOTERIA_MAX,
@@ -3181,42 +3277,67 @@ async function loteria(request, env) {
   let sala = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
   let vista = null;
   let ganan = [];
+  let figuras = { chorro: null, esquinas: null, centro: null };
 
   if (sala) {
     vista = await pintaSala(db, sala, ahora);
-    // Si otro ya la resolvio, quien la cerro esta guardado. Es el respaldo
-    // por si la baraja no se pudiera rehacer; lo normal es recalcularla.
-    if (sala.estado === 'hecha' && sala.gana !== null && sala.gana !== undefined) {
-      ganan = [sala.gana];
-    }
 
-    if (sala.arranca && vista.semilla) {
+    if (sala.estado === 'hecha') {
+      // LO QUE PASO, PASO: UNA PARTIDA ACABADA SE LEE, NO SE VUELVE A JUGAR.
+      //
+      // Esto se recalculaba cada vez y el recalculo le ganaba a lo guardado.
+      // Parecia seguro —misma semilla, mismas tablas congeladas— pero faltaba
+      // una pieza: el monton no se guarda, se arma con las series ABIERTAS, y
+      // por eso crece cuando crece el catalogo. Al pasar la Expansion de 48
+      // cartas a 55 el 29 dic, las partidas de antes empezaron a resolverse
+      // con otra baraja: la numero 10, seis personas, ganada de verdad en el
+      // cante 38, pasaba a ensenarse como un triple empate en el 52. A sus
+      // seis jugadores les cambio el resultado tres dias despues.
+      //
+      // Las de antes del cambio solo tienen gana, un id, asi que de aquellas
+      // se pierde si alguna fue empate. Es lo unico que se pierde, y es mejor
+      // que un ganador inventado.
+      const lista = leeLista(sala.ganaron);
+      if (lista.length) ganan = lista;
+      else if (sala.gana !== null && sala.gana !== undefined) ganan = [sala.gana];
+      figuras = {
+        chorro: leeFigura(sala.chorro),
+        esquinas: leeFigura(sala.esquinas),
+        centro: leeFigura(sala.centro),
+      };
+    } else if (sala.estado === 'jugando' && sala.arranca && vista.semilla) {
       const monton = montonLoteria(sala.arranca);
       const dentro = vista.gente.map((g) => ({
         usuario: g.id,
         tabla: JSON.stringify(g.tabla || []),
       }));
       const fin = resuelveSala(sala.semilla, monton, dentro);
-      if (sala.estado === 'hecha') {
-        // La columna gana guarda UN id, asi que no puede decir si empataron.
-        // Quienes llenaron se vuelve a sacar de la baraja, que es lo unico
-        // que lo sabe. Sale lo mismo siempre: misma semilla, mismo monton y
-        // mismas tablas, que quedaron congeladas al entrar.
-        if (fin) ganan = fin.ganan;
-      } else if (sala.estado === 'jugando') {
-        // Se cierra cuando YA PASO el cante que la llena, no antes: si se
-        // escribiera al arrancar, el resultado existiria desde el primer
-        // segundo y una pestana curiosa lo veria antes que la mesa.
-        if (fin && ahora >= sala.arranca + (fin.cuando + 1) * LOTERIA_CANTE) {
-          if (sala.gana === null || sala.gana === undefined) {
-            await db
-              .prepare("UPDATE loteria_salas SET estado = 'hecha', gana = ?, movida = ? WHERE id = ? AND gana IS NULL")
-              .bind(fin.ganan[0], ahora, sala.id)
-              .run();
-          }
-          ganan = fin.ganan;
-          vista.estado = 'hecha';
+      // Se cierra cuando YA PASO el cante que la llena, no antes: si se
+      // escribiera al arrancar, el resultado existiria desde el primer
+      // segundo y una pestana curiosa lo veria antes que la mesa.
+      if (fin && ahora >= sala.arranca + (fin.cuando + 1) * LOTERIA_CANTE) {
+        figuras = figurasDe(sala.semilla, monton, dentro, fin.cuando);
+        if (sala.gana === null || sala.gana === undefined) {
+          // Las figuras se escriben en el MISMO update que el ganador, que es
+          // la unica escritura de toda la partida y corre una sola vez.
+          await db
+            .prepare(
+              "UPDATE loteria_salas SET estado = 'hecha', gana = ?, ganaron = ?, " +
+              'chorro = ?, esquinas = ?, centro = ?, movida = ? WHERE id = ? AND gana IS NULL'
+            )
+            .bind(
+              fin.ganan[0],
+              JSON.stringify(fin.ganan),
+              figuras.chorro ? JSON.stringify(figuras.chorro) : null,
+              figuras.esquinas ? JSON.stringify(figuras.esquinas) : null,
+              figuras.centro ? JSON.stringify(figuras.centro) : null,
+              ahora,
+              sala.id
+            )
+            .run();
         }
+        ganan = fin.ganan;
+        vista.estado = 'hecha';
       }
     }
   }
@@ -3226,6 +3347,7 @@ async function loteria(request, env) {
     huecos: LOTERIA_HUECOS,
     sala: vista,
     ganan,
+    figuras,
     // Para una pestana que lleve abierta desde antes de este cambio y siga
     // leyendo un solo ganador. Le toca el primero de la lista.
     gana: ganan.length ? ganan[0] : null,
@@ -3432,6 +3554,47 @@ async function empiezaSala(request, env) {
   if (!hecho.meta.changes) return mal('Esa sala ya habia empezado.', 409);
 
   return json({ ok: true, arranca });
+}
+
+// OTRA RONDA EN LA MISMA SALA. Acabar una partida obligaba a cerrar la sala,
+// abrir otra, pasar un codigo nuevo y que los ocho volvieran a entrar. En una
+// mesa de verdad nadie se levanta entre partida y partida: se recoge y se
+// vuelve a cantar. Asi que la sala deja de ser una partida y pasa a ser la
+// mesa, con sus rondas.
+//
+// Se queda TODO el mundo con su tabla, que es lo que se hace en una loteria:
+// la tabla es tuya para la noche. Y esto ademas evita el lio de volver a
+// comprobarla contra una coleccion que puede haber cambiado por un trueque a
+// media mesa.
+//
+// La semilla es nueva, claro, o la segunda ronda cantaria lo mismo que la
+// primera en el mismo orden. Y se borra el resultado de la anterior: una sala
+// guarda la ronda que esta jugando, no el historial.
+async function otraSala(request, env) {
+  const usuario = await quienEs(request, env);
+  if (!usuario) return mal('Entra primero.', 401);
+
+  const db = env.CUMPLE_DB;
+  const ahora = Date.now();
+  const sala = await caducaSala(db, await salaDe(db, usuario.id, ahora), ahora);
+  if (!sala) return mal('No hay sala.');
+  if (sala.host !== usuario.id) return mal('Solo quien abrio la sala puede empezar otra ronda.');
+  if (sala.estado !== 'hecha') return mal('Esa partida no ha acabado.');
+
+  // El WHERE repite el estado: dos toques del host, o el host y su propia
+  // pestana vieja, no pueden arrancar dos rondas y dejar a la mesa partida
+  // entre dos semillas. El segundo no cambia nada y se le contesta que si,
+  // porque para el la ronda nueva ya existe.
+  const hecho = await db
+    .prepare(
+      "UPDATE loteria_salas SET estado = 'abierta', semilla = ?, arranca = NULL, " +
+      'gana = NULL, ganaron = NULL, chorro = NULL, esquinas = NULL, centro = NULL, ' +
+      "ronda = ronda + 1, movida = ? WHERE id = ? AND estado = 'hecha'"
+    )
+    .bind(semillaNueva(), ahora, sala.id)
+    .run();
+
+  return json({ ok: true, ronda: (sala.ronda || 1) + (hecho.meta.changes ? 1 : 0) });
 }
 
 // INVITAR A UN AMIGO. Le llega el codigo al telefono. Solo a amigos
@@ -3899,6 +4062,7 @@ export async function atiende(request, env, ruta, ctx) {
   if (ruta === 'loteria-entrar' && post) return entraSala(request, env);
   if (ruta === 'loteria-fuera' && post) return dejaSala(request, env);
   if (ruta === 'loteria-empezar' && post) return empiezaSala(request, env);
+  if (ruta === 'loteria-otra' && post) return otraSala(request, env);
   if (ruta === 'loteria-invita' && post) return invitaSala(request, env, ctx);
 
   // El panel. Cada uno comprueba el admin por su cuenta.
