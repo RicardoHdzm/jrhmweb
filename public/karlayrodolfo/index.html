@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Boda de Karla y Rodolfo</title>
+<title>Karla &amp; Rodolfo - Nuestra Boda</title>
 <meta name="description" content="Sábado 30 de enero de 2027. Ceremonia a las 15:00 y recepción a las 17:00.">
 <!-- Es una invitación privada: se llega con la liga, no por un buscador. -->
 <meta name="robots" content="noindex,nofollow">
@@ -14,8 +14,8 @@
 <meta name="chrome" content="nointentdetection">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_MX">
-<meta property="og:title" content="Karla & Rodolfo · 30 de enero de 2027">
-<meta property="og:description" content="Queremos que nos acompañes en nuestra boda. Toca para abrir la invitación.">
+<meta property="og:title" content="Karla &amp; Rodolfo - Nuestra Boda">
+<meta property="og:description" content="Queremos compartir contigo el día más importante de nuestras vidas. 30 de enero de 2027.">
 <meta property="og:image" content="https://jrhm.studio/karlayrodolfo/img/compartir-papel.jpg?v=4">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -71,7 +71,8 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .novios .nombre{display:block;font-size:clamp(68px,22.5vw,112px)}
 .novios .ap{display:block;font-size:clamp(16px,4.6vw,21px);color:#6b5d61;margin-top:-4px}
 .novios .y{display:block;font-size:30px;margin:0;color:#a88557}
-.portada .fecha{position:relative;margin-top:16px;font-size:20px}
+.portada .fecha{position:relative;margin-top:16px;font-size:20px;line-height:1.45}
+.portada .fecha span{display:block;font-size:.85em;color:#6b5d61}
 @keyframes brisa{from{transform:rotate(-.7deg)}to{transform:rotate(1deg)}}
 
 .padres{text-align:center;padding-top:clamp(230px,62vw,300px);overflow:hidden}
@@ -205,18 +206,19 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 }
 @media(min-width:900px){
  .puerta img{width:184%}
- .portada{flex-direction:row;padding:0;text-align:left}
+ .portada{isolation:isolate;flex-direction:row;padding:0;text-align:left}
  .cielo{position:absolute;right:0;top:0;width:100%;height:100%}
  .hoja{top:0;right:auto;width:52%}
  .hoja .orilla{left:100%;right:auto;top:0;bottom:0;width:131px;height:100%;margin:0 0 0 -2px;background:url(img/borde-v.webp?v=2) 0 0/131px 1400px repeat-y}
  .portada .rama,.portada .sombra{width:min(60vw,116vh)}
  .portada .sombra{top:40px;right:-22px}
  .portada .oro{width:min(60vw,900px)}
- .novios{padding:0 0 0 8vw;margin:0}
- .novios .nombre{font-size:clamp(104px,min(11.5vw,21vh),184px)}
+ .novios{padding:0 0 11vh 8vw;margin:0}
+ .novios .nombre{font-size:clamp(104px,min(11.5vw,20vh),184px)}
  .novios .ap{font-size:24px}
  .novios .y{font-size:44px;padding-left:1.6em}
- .portada .relieve{position:absolute;left:auto;right:13vw;bottom:13vh;width:min(15vw,28vh);height:min(17vw,32vh);margin:0}
+ /* Marcado en el papel: la rama y su sombra le pasan por encima */
+ .portada .relieve{z-index:-1;position:absolute;left:auto;right:16vw;bottom:13vh;width:min(15vw,28vh);height:min(17vw,32vh);margin:0}
  .portada .cara{fill:#ecd0ce}
  .portada .fecha{position:absolute;left:8vw;bottom:7vh;font-size:24px}
  .despedida .relieve{bottom:140px;margin-left:-42px}
@@ -256,7 +258,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
   <span class="y">&amp;</span>
   <span class="nombre">Rodolfo</span> <span class="ap may">Zavala Díaz</span>
  </h1>
- <p class="fecha">30 de enero de 2027</p>
+ <p class="fecha">30 de enero de 2027 <span>Culiacán, Sinaloa</span></p>
 </section>
 
 <section class="padres">
