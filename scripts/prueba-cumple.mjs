@@ -4771,6 +4771,35 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
 }
 
 
+// UNA SOLA PINTADA MANDA. El panel de intercambios se pinta dos veces a
+// proposito —una al abrirlo y otra cuando llegan los amigos—, y pintar pide
+// /trueques y /gente. La primera no se esperaba, asi que cedia, la segunda
+// entraba, y las dos acababan añadiendo sus cuatro secciones al mismo cuerpo:
+// salian OCHO encabezados. Esto se vio a ojo, no lo cazo ninguna prueba.
+console.log("\n--- una sola pintada manda ---");
+vale(/var pintada = 0;/.test(pagina), "cada pintada del panel de trueques se numera");
+vale(/async function pinta\(\)\{\r?\n\s*var mia = \+\+pintada;/.test(pagina),
+  "y se lleva su numero desde que empieza");
+{
+  const g = pagina.indexOf('fetch("/api/cumple/gente")');
+  const f = pagina.indexOf("if(mia !== pintada) return;");
+  vale(f > 0 && g > 0 && f > g,
+    "y al volver de la red, si ya empezo otra, la vieja se retira sin tocar nada");
+  // Que la comprobacion vaya DESPUES de donde se cede es lo unico que la hace
+  // servir de algo: puesta antes, no se entera de la que entro mientras.
+  const sig = pagina.slice(f).indexOf("cuerpo.appendChild");
+  vale(sig > 0, "y lo hace antes de volver a añadir nada al cuerpo");
+
+  // Y LO SUTIL: el recado de la coleccion ("abre el trueque con ESTA carta")
+  // se recoge vaciandolo, asi que tiene que recogerlo la pintada que manda.
+  // Recogido arriba, la que se retira se lo llevaba consigo y la buena
+  // encontraba el hueco vacio: entrar al trueque desde un hueco de la
+  // coleccion, o desde el perfil de un amigo, dejaba de traer la carta.
+  const recado = pagina.indexOf("var vengoDeColeccion = pedidaDesdeColeccion;");
+  vale(recado > f,
+    "el recado de la coleccion lo recoge la pintada que manda, no la que se retira");
+}
+
 console.log("\n--- el tema claro ---");
 {
   // EL BOTON, DONDE SE PIDIO: arriba, con musica y cerrar sesion.

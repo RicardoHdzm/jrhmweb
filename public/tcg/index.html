@@ -5154,6 +5154,20 @@ var pideEsta = null;
       (j.amigos || []).forEach(function(q){ amigos[q.id] = true; });
     } catch(e){ /* sin amigos se pinta la lista de siempre */ }
   }
+  // CUAL DE LAS PINTADAS MANDA.
+  //
+  // El panel se pinta dos veces a proposito: una al abrirlo, para que no
+  // salga en blanco, y otra en cuanto llegan los amigos, que van arriba. Pero
+  // pintar es async —pide /trueques y /gente— y la primera no se esperaba, ni
+  // aqui ni al entrar desde la coleccion. Asi que cedia en su peticion, la
+  // segunda entraba y limpiaba, y al volver cada una añadia sus cuatro
+  // secciones al mismo cuerpo: salian OCHO.
+  //
+  // Cada pintada se lleva un numero. Al volver de la red mira si entretanto
+  // ha empezado otra; si ha empezado, esta ya no manda y se retira sin tocar
+  // nada. Va aqui dentro y no en los dos sitios que llaman, porque asi queda
+  // cubierto tambien el que llame manaña, y los clics seguidos.
+  var pintada = 0;
   var cuerpo = document.getElementById("tru-cuerpo");
   var cuenta = document.getElementById("tru-num");
   var estado = document.getElementById("tru-estado");
@@ -5536,13 +5550,8 @@ var pideEsta = null;
   }
 
   async function pinta(){
+    var mia = ++pintada;
     cuerpo.textContent = "";
-    // El recado se recoge aqui y se vacia: si se quedara puesto, cada vez que
-    // se repinta el panel volveria a saltar a esa carta.
-    var vengoDeColeccion = pedidaDesdeColeccion;
-    pedidaDesdeColeccion = null;
-    var vengoPara = pedidaParaId;
-    pedidaParaId = null;
     // Cada seccion se pliega, y la cabecera dice cuantas cosas guarda. Antes
     // estaban las cuatro abiertas a la vez: con dos ofertas, una propuesta
     // tuya y dos en el historial eso ya era mas largo que la pantalla de un
@@ -5591,6 +5600,23 @@ var pideEsta = null;
       mios = await (await fetch("/api/cumple/trueques")).json();
       lista = await (await fetch("/api/cumple/gente")).json();
     }catch(e){ dilo("Sin conexion."); return; }
+
+    // Aqui es donde se cedio. Si mientras tanto empezo otra pintada, lo que
+    // viene es lo que ella ya esta poniendo: esta se retira callando.
+    if(mia !== pintada) return;
+
+    // EL RECADO SE RECOGE AQUI, Y NO ARRIBA.
+    //
+    // Se recoge y se vacia: si se quedara puesto, cada vez que se repinta el
+    // panel volveria a saltar a esa carta. Pero tiene que recogerlo la
+    // pintada que MANDA, no la que se retira. Recogiendolo arriba, la
+    // primera se lo llevaba consigo al retirarse y la segunda encontraba el
+    // hueco vacio: entrar al trueque desde un hueco de la coleccion, o desde
+    // el perfil de un amigo, dejaba de traer la carta elegida.
+    var vengoDeColeccion = pedidaDesdeColeccion;
+    pedidaDesdeColeccion = null;
+    var vengoPara = pedidaParaId;
+    pedidaParaId = null;
 
     // Solo se abre una sola, y es la que tiene algo que hacer: si te esperan
     // ofertas, esas; si no te espera ninguna, el sitio para proponer una.
