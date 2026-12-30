@@ -7788,7 +7788,12 @@ var pideEsta = null;
         // final esta en la lista de ganadores y sale por el return de arriba.
         // El caso se deja escrito igual, porque un "le faltaban 0" seria lo
         // unico que no se entenderia de esta pantalla.
-        e.textContent = faltaban === 0 ? "tambien llena" : "le faltaban " + faltaban;
+        //
+        // Y uno se dice en singular. Es justo el numero que mas sale, porque
+        // quedarse a una es lo normal en una loteria: el unico caso mal
+        // escrito era el que mas se leia.
+        e.textContent = faltaban === 0 ? "tambien llena"
+          : faltaban === 1 ? "le faltaba 1" : "le faltaban " + faltaban;
       });
       cuerpo.appendChild(tiraFin);
     }

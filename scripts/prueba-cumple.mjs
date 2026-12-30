@@ -5380,6 +5380,11 @@ console.log("\n--- la loteria ---");
   // dos segundos y medio hasta que llegase la respuesta.
   vale(/if\(tope === ultimoTope\) return;/.test(paginaL) && !/ultimoCante/.test(paginaL),
     "y el corte mira el tope, no el cante, que si no repetiria carta");
+  // Y la tira del final decia "le faltaban 1". Uno se dice en singular, y es
+  // justo el numero que mas sale: quedarse a una es lo normal en una loteria,
+  // asi que el unico caso mal escrito era el que mas se leia.
+  vale(/faltaban === 1 \? "le faltaba 1" : "le faltaban " \+ faltaban/.test(paginaL),
+    "a quien se queda a una le falta UNA, en singular");
 
   // La cuenta atras se repinta por SEGUNDOS. Iba detras del corte de arriba,
   // y k vale -1 los cuatro segundos enteros: el numero se quedaba clavado en
