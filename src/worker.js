@@ -265,6 +265,19 @@ export default {
       return confirmaBoda(request, env);
     }
 
+    // La invitacion con acompañante es la misma pagina que /karlayrodolfo/: ella
+    // mira la direccion y cambia los textos y el formulario. Sin diagonal al
+    // final, que sus imagenes son relativas.
+    if (/^\/karlayrodolfo\/mas1\/?$/i.test(pathname)) {
+      const url = new URL(request.url);
+      if (pathname.endsWith('/')) {
+        url.pathname = pathname.slice(0, -1);
+        return Response.redirect(url.toString(), 302);
+      }
+      url.pathname = '/karlayrodolfo/';
+      return env.ASSETS.fetch(new Request(url, request));
+    }
+
     // El juego vivia en /cumple/ y se mudo a /tcg/ el 24 de diciembre de
     // 2026. No se puede cortar por lo sano: las ligas de acceso que ya
     // salieron por correo apuntan ahi, y tambien los iconos que la gente se

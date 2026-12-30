@@ -28,9 +28,18 @@ export async function confirmaBoda(request, env) {
   if (nombre.length < 3 || nombre.length > 100) return responde({ error: 'Escribe tu nombre completo.' }, 400);
   if (typeof d.asiste !== 'boolean') return responde({ error: 'Dinos si nos acompañas.' }, 400);
   const personas = d.asiste ? d.personas : 0;
-  if (d.asiste && !(Number.isInteger(personas) && personas >= 1 && personas <= 10)) {
-    return responde({ error: 'Indica cuántas personas vienen, de 1 a 10.' }, 400);
+  if (d.asiste && !(Number.isInteger(personas) && personas >= 1 && personas <= 2)) {
+    return responde({ error: 'La invitación es para una o dos personas.' }, 400);
   }
+
+  const acompanante = typeof d.acompanante === 'string' ? d.acompanante.replace(/\s+/g, ' ').trim() : '';
+  if (personas === 2 && (acompanante.length < 3 || acompanante.length > 100)) {
+    return responde({ error: 'Escribe el nombre completo de tu acompañante.' }, 400);
+  }
+  // Los dos en la misma celda, para no tener que tocar el script de la hoja, que
+  // corta el nombre a 100 letras.
+  const enHoja = personas === 2 ? `${nombre} (con ${acompanante})` : nombre;
+  if (enHoja.length > 100) return responde({ error: 'Los nombres son muy largos. Escríbelos más cortos.' }, 400);
 
   const falla = 'No pudimos guardar tu respuesta. Intenta de nuevo en un momento.';
   if (!env.BODA_HOJA_URL) {
@@ -47,7 +56,7 @@ export async function confirmaBoda(request, env) {
     const r = await fetch(env.BODA_HOJA_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre, asiste: d.asiste, personas }),
+      body: JSON.stringify({ nombre: enHoja, asiste: d.asiste, personas }),
       signal: AbortSignal.timeout(20000),
     });
     // Apps Script contesta 200 hasta cuando truena (con una página HTML), así
