@@ -73,6 +73,13 @@ h1{font-size:11px;color:var(--hot);letter-spacing:.14em;line-height:2.2;text-ali
 /* El contador de correos se pone en rojo cuando queda poco margen: es el dato
    por el que existe medio panel. */
 .dato.apretado b{color:var(--mal)}
+/* En el telefono caben tres, y eran cinco: se partian 3 y 2. Al irse el de
+   CONFIRMAN quedaron cuatro, que se parten 3 y 1 y dejan el ultimo solo en
+   mitad del renglon. De dos en dos se lee como una tabla. */
+@media (max-width:460px){
+  .marcador{display:grid;grid-template-columns:1fr 1fr}
+  .dato{min-width:0}
+}
 
 /* El buscador se queda pegado arriba: con 37 filas, al desplazarse hacia
    abajo se perdia de vista justo cuando hace falta. */
@@ -80,15 +87,6 @@ h1{font-size:11px;color:var(--hot);letter-spacing:.14em;line-height:2.2;text-ali
   padding:10px 0;display:grid;gap:7px}
 .buscador input{width:100%;font-size:8px;padding:12px 13px}
 .cuantos{font-size:6px;color:var(--dim2);letter-spacing:.1em;line-height:2}
-/* Las pestañas de respuesta. Van dentro del buscador porque hacen lo mismo
-   que el: recortar la lista. Una sola a la vez, que combinar "confirman" con
-   "no pueden" no significa nada. */
-.pestanas{display:flex;flex-wrap:wrap;gap:6px}
-.pestana{font-family:var(--pix);font-size:6px;letter-spacing:.08em;line-height:1;
-  padding:8px 9px;background:#0b0b0b;border:1px solid var(--line);color:var(--dim2);
-  cursor:pointer}
-.pestana:hover{background:#141414}
-.pestana.activa{color:#000;background:var(--hot);border-color:var(--hot)}
 
 ul{list-style:none;display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
 ul:empty{display:none}
@@ -107,32 +105,10 @@ li{background:#0b0b0b}
 .cuenta{font-size:6px;color:var(--dim);white-space:nowrap;letter-spacing:.06em;
   flex:0 0 auto}
 .cuenta b{color:var(--hot);font-weight:400}
-.rsvp{font-size:6px;letter-spacing:.08em;white-space:nowrap;flex:0 0 auto}
 /* La cruz dice que la fila se abre. Sin ella no habia nada que lo insinuara. */
 .mas-menos{font-size:8px;color:var(--dim2);flex:0 0 auto;width:12px;text-align:center}
 .abierta .mas-menos{color:var(--hot)}
 .abierta .cab{background:#121212}
-.rsvp.si{color:var(--hot)}
-.rsvp.no{color:var(--mal)}
-.rsvp.quiza{color:var(--dim2)}
-/* Confirmo pero todavia no ha dicho de comer. Va en rojo flojo y no en rojo
-   del malo: no es un error suyo, es que confirmo antes de que hubiera menu. */
-.rsvp.falta{color:var(--mal);opacity:.75}
-
-/* El pedido entero, que es lo que se le dice al salon. Cuenta personas y no
-   cuentas: un invitado con +1 son dos platos. */
-.pedido{border:1px solid var(--line);padding:11px 13px;display:grid;gap:7px}
-.pedido h2{font-size:7px;color:var(--dim);letter-spacing:.14em;line-height:2.2;margin:0}
-.pedido-f{display:flex;gap:9px;align-items:baseline}
-.pedido-n{font-size:6.5px;color:var(--ink);letter-spacing:.06em;line-height:2.2;flex:1 1 auto}
-.pedido-c{font-size:9px;color:var(--hot);flex:0 0 auto}
-.pedido-f.pendiente .pedido-n,.pedido-f.pendiente .pedido-c{color:var(--mal)}
-/* Cada linea del pedido filtra la lista. Es la pregunta que viene sola al
-   leer un numero: "tres angus, ¿y quienes son?". El recuadro marca cual esta
-   puesta; va por fuera para no mover nada al encenderse. */
-.pedido-f{cursor:pointer}
-.pedido-f:hover{background:#161616}
-.pedido-f.activa{outline:1px solid var(--hot);outline-offset:2px}
 
 /* Las acciones aparecen al tocar la fila: con 37 invitados, enseñarlas todas a
    la vez convierte la lista en un muro y deja de poder leerse. */
@@ -191,26 +167,15 @@ a:hover{color:var(--hot)}
 
   <div class="marcador" id="marcador" hidden>
     <div class="dato"><b id="m-gente">0</b><span>INVITADOS</span></div>
-    <div class="dato"><b id="m-vienen">0</b><span>CONFIRMAN</span></div>
     <div class="dato"><b id="m-sobres">0</b><span>SOBRES ABIERTOS</span></div>
     <div class="dato" id="d-correos"><b id="m-correos">0</b><span>CORREOS HOY</span></div>
     <div class="dato" id="d-dia"><b id="m-dia">0</b><span>EN 24 HORAS</span></div>
   </div>
 
-  <div class="pedido" id="pedido" hidden>
-    <h2>EL PEDIDO</h2>
-    <div id="pedido-lista"></div>
-  </div>
 
   <div class="buscador" id="buscador" hidden>
     <input id="filtro" type="search" placeholder="Buscar por nombre o correo"
            autocomplete="off" aria-label="Filtrar invitados">
-    <div class="pestanas" id="pestanas">
-      <button type="button" class="pestana activa" data-rsvp="">TODOS</button>
-      <button type="button" class="pestana" data-rsvp="si">CONFIRMAN</button>
-      <button type="button" class="pestana" data-rsvp="no">NO PUEDEN</button>
-      <button type="button" class="pestana" data-rsvp="sin">SIN RESPONDER</button>
-    </div>
     <p class="cuantos" id="cuantos"></p>
   </div>
 
@@ -246,10 +211,6 @@ a:hover{color:var(--hot)}
   // recarga la lista entera, y sin esto la lista de cartas se cerraba justo
   // despues de quitar la primera de tres.
   var cartasDe = null;
-  // El menu lo manda el worker, asi que los nombres salen del mismo sitio que
-  // los que vio el invitado.
-  var MENU = {};
-  function nombrePlato(c){ return MENU[c] || c; }
 
   // Sin acentos y en minusculas: tecleando "sofia" deprisa tiene que salir
   // "Sofia Alejandra", y al reves tambien.
@@ -292,25 +253,21 @@ a:hover{color:var(--hot)}
     return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   }
 
-  // Las tres cosas por las que se puede recortar la lista. Se combinan: se
-  // puede pedir "los que confirmaron, piden boneless y se llaman Luis".
-  var fRsvp = "";     // "", "si", "no", "sin"
-  var fPlato = null;  // una clave del menu, o "falta"
-
+  // Recortar la lista es ya solo lo que este escrito en el buscador. Hubo dos
+  // recortes mas, por la respuesta a la invitacion y por el platillo, y se
+  // fueron con la fiesta: ver quien venia a una comida del 23 de diciembre de
+  // 2026 ya no le sirve a nadie, y dejarlo ahi era pedir que se filtrara por
+  // ello sin querer.
   function filtra(){
     var q = plano(filtro.value.trim());
     var vistos = 0, total = 0;
     [].forEach.call(lista.children, function(li){
       total++;
-      var cabe = (!q || li.dataset.busca.indexOf(q) >= 0) &&
-        (!fRsvp || li.dataset.asiste === fRsvp) &&
-        (!fPlato || (fPlato === "falta"
-          ? li.dataset.falta === "1"
-          : li.dataset.platos.split(" ").indexOf(fPlato) >= 0));
+      var cabe = !q || li.dataset.busca.indexOf(q) >= 0;
       li.hidden = !cabe;
       if(cabe) vistos++;
     });
-    var hayFiltro = q || fRsvp || fPlato;
+    var hayFiltro = q;
     cuantos.textContent = !hayFiltro ? total + (total === 1 ? " invitado" : " invitados")
       : vistos === 0 ? "Nadie coincide con eso."
       : vistos + " de " + total;
@@ -358,26 +315,14 @@ a:hover{color:var(--hot)}
     var li = document.createElement("li");
     // Por nombre y por correo: a veces lo que tienes a mano es la direccion.
     li.dataset.busca = plano(u.nombre + " " + u.correo);
-    // Lo que hace falta para filtrar, puesto en la fila: asi filtrar es mirar
-    // atributos y no volver a pedir nada ni rehacer la lista.
-    li.dataset.asiste = u.asiste === 1 ? "si" : u.asiste === 0 ? "no" : "sin";
-    // Los dos platillos, el suyo y el de su acompañante: quien filtra por
-    // boneless quiere ver tambien al que lo pidio para su +1.
-    li.dataset.platos = [u.plato || "", u.plato2 || ""].join(" ");
-    li.dataset.falta = (u.asiste === 1 && (!u.plato || (u.acomp && !u.plato2))) ? "1" : "";
 
     var cab = document.createElement("div");
     cab.className = "cab";
 
-    // Arriba: quien es y si viene. Abajo: el correo y lo que lleva jugado.
+    // Arriba: quien es. Abajo: el correo y lo que lleva jugado.
     var l1 = document.createElement("div");
     l1.className = "l1";
     pon(l1, "quien", u.nombre);
-    var r = u.asiste === 1 ? ["si", "VIENE" + (u.acomp ? " +" + u.acomp : "")]
-          : u.asiste === 0 ? ["no", "NO PUEDE"]
-          : ["quiza", "SIN RESPONDER"];
-    pon(l1, "rsvp " + r[0], r[1]);
-    if(u.asiste === 1 && (!u.plato || (u.acomp && !u.plato2))) pon(l1, "rsvp falta", "SIN PLATILLO");
     var cruz = pon(l1, "mas-menos", "+");
     cab.appendChild(l1);
 
@@ -471,14 +416,6 @@ a:hover{color:var(--hot)}
     // --- las cartas que tiene ---
     // Se piden solo cuando se piden: la lista de invitados ya trae mucho, y
     // de cuarenta y tantas fichas casi ninguna se abre por las cartas.
-    if(u.asiste === 1){
-      var lp = document.createElement("div");
-      lp.className = "linea";
-      pon(lp, "nota", u.plato ? nombrePlato(u.plato) : "sin elegir");
-      if(u.acomp) pon(lp, "nota", "+1: " + (u.plato2 ? nombrePlato(u.plato2) : "sin elegir"));
-      acc.appendChild(lp);
-    }
-
     var l5 = document.createElement("div");
     l5.className = "linea";
     var bCartas = boton("VER CARTAS");
@@ -607,50 +544,6 @@ a:hover{color:var(--hot)}
     return li;
   }
 
-  // Lo que hay que encargar. Se cuentan personas: el invitado y, si trae a
-  // alguien, tambien ese. Lo que falta por elegir va aparte y en rojo, porque
-  // mientras no sea cero el pedido no esta cerrado.
-  function pintaPedido(d){
-    var caja = document.getElementById("pedido-lista");
-    caja.textContent = "";
-    var cuenta = {}, faltan = 0;
-    Object.keys(MENU).forEach(function(k){ cuenta[k] = 0; });
-    d.gente.forEach(function(u){
-      if(u.asiste !== 1) return;
-      if(u.plato && cuenta[u.plato] != null) cuenta[u.plato]++; else faltan++;
-      if(u.acomp){
-        if(u.plato2 && cuenta[u.plato2] != null){ cuenta[u.plato2]++; faltan += u.acomp - 1; }
-        else faltan += u.acomp;
-      }
-    });
-    // Cada linea recorta la lista a quien pidio eso. Tocar la que ya esta
-    // puesta la quita, igual que las pestañas.
-    function renglon(clave, texto, cuantos, clase){
-      var f = document.createElement("div");
-      f.className = "pedido-f" + (clase ? " " + clase : "") +
-        (fPlato === clave ? " activa" : "");
-      pon(f, "pedido-n", texto);
-      pon(f, "pedido-c", String(cuantos));
-      if(clave){
-        f.addEventListener("click", function(){
-          blip("tic");
-          fPlato = fPlato === clave ? null : clave;
-          pintaPedido(d);
-          filtra();
-        });
-      }
-      caja.appendChild(f);
-      return f;
-    }
-    Object.keys(MENU).forEach(function(k){ renglon(k, MENU[k], cuenta[k]); });
-    // Sin nadie a quien reclamarle no hay a quien filtrar, asi que esa no se
-    // puede tocar.
-    renglon(faltan ? "falta" : null,
-      faltan ? "Falta por elegir" : "Ya eligieron todos",
-      faltan, faltan ? "pendiente" : "");
-    document.getElementById("pedido").hidden = false;
-  }
-
 
   async function carga(){
     var r;
@@ -667,14 +560,10 @@ a:hover{color:var(--hot)}
     var d = await r.json();
     if(!d || !d.gente){ aviso.textContent = "Respuesta rara."; return; }
 
-    MENU = d.menu || {};
     sub.textContent = "Hola " + d.yo + ".";
     document.getElementById("m-gente").textContent = d.gente.length;
-    document.getElementById("m-vienen").textContent =
-      d.gente.filter(function(u){ return u.asiste === 1; }).length;
     document.getElementById("m-sobres").textContent =
       d.gente.reduce(function(a, u){ return a + u.abiertos; }, 0);
-    pintaPedido(d);
     document.getElementById("m-correos").textContent = d.correos.hoy;
     document.getElementById("m-dia").textContent = d.correos.dia;
     TOPE = d.correos.tope || 100;
@@ -693,22 +582,6 @@ a:hover{color:var(--hot)}
     // 37 de golpe.
     buscador.hidden = d.gente.length === 0;
     filtra();
-  }
-
-  // Una sola pestaña encendida. Volver a tocar la que ya esta puesta la
-  // apaga, que si no hay que ir a buscar "TODOS" para deshacer.
-  [].forEach.call(document.getElementById("pestanas").children, function(b){
-    b.addEventListener("click", function(){
-      blip("tic");
-      fRsvp = (b.dataset.rsvp && fRsvp === b.dataset.rsvp) ? "" : b.dataset.rsvp;
-      pintaPestanas();
-      filtra();
-    });
-  });
-  function pintaPestanas(){
-    [].forEach.call(document.getElementById("pestanas").children, function(b){
-      b.classList.toggle("activa", b.dataset.rsvp === fRsvp);
-    });
   }
 
   filtro.addEventListener("input", filtra);

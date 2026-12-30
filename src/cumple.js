@@ -1142,12 +1142,12 @@ const COLORES = [
   '#8fd44a', '#55b8f0', '#6ee7a0', '#e06c6c',
 ];
 
-// Desde que el nombre es unico hay cuatro sitios que lo escriben, y no todos
+// Desde que el nombre es unico hay tres sitios que lo escriben, y no todos
 // pueden fallar igual:
 //
 //  - Donde la persona esta escribiendo su nombre a proposito (al pedir la
-//    liga, al confirmar asistencia, al cambiarlo en su perfil, y el panel),
-//    se RECHAZA y se le dice. Es lo unico honesto: eligio ese nombre.
+//    liga, al cambiarlo en su perfil, y el panel), se RECHAZA y se le dice.
+//    Es lo unico honesto: eligio ese nombre.
 //  - Donde el nombre llega solo (al canjear la liga, que puede ser horas
 //    despues), se busca hueco con un numero detras. Fallar ahi dejaria a un
 //    invitado sin entrar por algo que no puede ver ni arreglar, y eso es peor
@@ -3479,8 +3479,11 @@ async function adminGente(request, env) {
 
   const [filas, correos] = await db.batch([
     db.prepare(
-      `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.asiste, u.acomp, u.visto, u.creado,
-              u.platillo, u.platillo2,
+      // asiste, acomp, platillo y platillo2 ya no se piden: el panel no los
+      // enseña desde que la fiesta paso. Las COLUMNAS se quedan, que son el
+      // registro de quien vino y que comio; lo que se fue es traerselas en
+      // cada carga del panel para no enseñarlas.
+      `SELECT u.id, u.correo, u.nombre, u.alta, u.regalo, u.visto, u.creado,
               (SELECT COUNT(*) FROM sobres  s WHERE s.usuario = u.id) AS abiertos,
               (SELECT COUNT(DISTINCT c.num) FROM cartas c WHERE c.usuario = u.id) AS distintas,
               (SELECT COUNT(*) FROM ligas   l WHERE l.correo = u.correo) AS ligas,
@@ -3504,17 +3507,11 @@ async function adminGente(request, env) {
   return json({
     yo: jefe.nombre,
     ahora,
-    // El menu viaja al panel para que los nombres salgan de un solo sitio.
-    menu: PLATILLOS,
     correos: { hoy: c.hoy || 0, dia: c.dia || 0, tope: TOPE_CORREOS },
     gente: filas.results.map((u) => ({
       id: u.id,
       nombre: u.nombre,
       correo: u.correo,
-      asiste: u.asiste,
-      acomp: u.acomp,
-      plato: u.platillo || null,
-      plato2: u.platillo2 || null,
       visto: u.visto,
       abiertos: u.abiertos,
       distintas: u.distintas,
@@ -3611,28 +3608,17 @@ async function adminNombre(request, env) {
   return json({ nombre });
 }
 
-// Que cartas tiene alguien. Una fila por copia en la tabla, asi que aqui se
-// agrupan: lo que se quiere ver es "tres del 002", no tres renglones iguales.
-// El nombre y la rareza salen del catalogo del worker y no de otra peticion:
-// el panel no carga cartas.json, y pedirselo aparte seria un viaje mas para
-// repetir datos que aqui ya estan.
-// El menu de la fiesta del 23 de diciembre de 2026. Ya no se pide a nadie: el
-// formulario se fue con la fiesta. Esto se queda porque el panel traduce con
-// el las claves guardadas en la base, que son el registro de que comio cada
-// quien. Sin el, 'angus' se quedaria en 'angus'.
 // El tope diario de Resend. Ahora solo se ENSEÑA: el panel pone cuantos van
 // de los cien, para que Rick lo sepa antes de reenviar una liga. Quien lo
 // hacia cumplir era el envio en lote, que se fue con la fiesta; las ligas
 // sueltas nunca lo comprobaron, y como la liga ya no vence casi no se piden.
 const TOPE_CORREOS = 100;
 
-const PLATILLOS = {
-  angus: 'Hamburguesa Angus con Papas $150',
-  costilla: 'Sandwich de Costilla BBQ $140',
-  boneless: 'Boneless BBQ/Buffalo $160',
-  nada: 'Sin Platillo',
-};
-
+// Que cartas tiene alguien. Una fila por copia en la tabla, asi que aqui se
+// agrupan: lo que se quiere ver es "tres del 002", no tres renglones iguales.
+// El nombre y la rareza salen del catalogo del worker y no de otra peticion:
+// el panel no carga cartas.json, y pedirselo aparte seria un viaje mas para
+// repetir datos que aqui ya estan.
 async function adminCartas(request, env) {
   const jefe = await quienAdmin(request, env);
   if (!jefe) return mal('No existe esa ruta.', 404);

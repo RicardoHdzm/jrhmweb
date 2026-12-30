@@ -451,8 +451,9 @@ const sinSesion = cliente();
 // La fiesta fue el 23 de diciembre de 2026 y el formulario se fue con ella.
 // Lo que se vigila es que la ruta NO CONTESTE, no solo que nadie la enlace:
 // mientras contestara seguiria escribiendo en las cuatro columnas de la
-// asistencia por una fiesta que ya paso. Las columnas se quedan, que son el
-// registro de quien vino y que comio, y el panel las sigue leyendo.
+// asistencia por una fiesta que ya paso. Las columnas se quedan en la base,
+// que son el registro de quien vino y que comio, pero ya no las lee nadie:
+// el panel dejo de enseñarlas seis dias despues de la fiesta.
 vale(!("rsvp" in (await lia("yo")).datos), "/yo ya no manda la respuesta de la asistencia");
 vale((await lia("rsvp", { nombre: "Lia", asiste: true, acomp: 2, plato: "angus" })).status === 404,
   "y la ruta que la guardaba ya no responde");
@@ -2051,9 +2052,28 @@ for (const [donde, texto] of [["el juego", pagina], ["el panel", panel]]) {
 }
 
 
-// --- y Rick puede leer el pedido ---
-vale(fuente.includes("menu: PLATILLOS,"), "el panel recibe el menu del worker");
-vale(fuente.includes("plato: u.platillo || null,"), "y lo que pidio cada quien");
+// --- el pedido y la asistencia ya no salen del worker ---
+// La fiesta fue el 23 de diciembre de 2026 y el panel enseñaba hasta el 29
+// quien venia, con quien y que iba a comer. Rick pidio quitarlo. Lo que se
+// vigila aqui es que no viaje: mientras el worker lo mandara, daria igual que
+// el panel no lo pinte, porque sigue yendo en la respuesta y cualquiera con la
+// sesion del admin lo ve en la red.
+vale(!fuente.includes("PLATILLOS"), "el menu de la fiesta ya no existe en el worker");
+vale(!/plato2?: u\.platillo/.test(fuente) && !/asiste: u\.asiste/.test(fuente) &&
+     !/acomp: u\.acomp/.test(fuente),
+  "y el panel no recibe ni la respuesta ni el platillo de nadie");
+// Ni se piden a la base, que es una columna menos por invitado en la consulta
+// mas gorda del panel.
+vale(!/u\.asiste|u\.acomp|u\.platillo/.test(fuente),
+  "ni se leen de la base para armar la lista");
+// Pero las COLUMNAS siguen ahi: son el registro de quien vino y que comio, y
+// eso no se borra por dejar de enseñarlo. Si alguien las quita, salta aqui.
+{
+  const esqRsvp = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+  vale(["asiste  INTEGER", "acomp   INTEGER", "platillo  TEXT", "platillo2 TEXT"]
+    .every((c) => esqRsvp.includes(c)),
+    "pero la base conserva lo que contesto cada quien");
+}
 // --- el tope de sobres acumulados ---
 // Se prueba con la funcion de verdad recortada del worker, no buscando
 // numeros en el texto: lo que importa es lo que calcula.
@@ -2114,54 +2134,45 @@ vale(pagina.includes('" SOBRES, EL TOPE"'),
 
 
 // --- recortar la lista del panel ---
-// Tres cosas que se combinan: lo escrito en el buscador, la respuesta y el
-// platillo. Combinarse es el punto; por separado ya se podia antes.
+// Queda una sola cosa: lo que este escrito en el buscador. Eran tres, y las
+// otras dos —la respuesta a la invitacion y el platillo— se fueron con la
+// fiesta.
 {
   const i = panel.indexOf("function filtra(){");
   const cuerpo = i >= 0 ? panel.slice(i, panel.indexOf("\n  }", i)) : "";
   vale(i > 0, "el panel recorta la lista");
-  vale(cuerpo.includes("li.dataset.busca.indexOf(q) >= 0") &&
-       cuerpo.includes("li.dataset.asiste === fRsvp") &&
-       cuerpo.includes("li.dataset.platos.split"),
-    "y mira a la vez lo escrito, la respuesta y el platillo");
-  // Y que van unidos por "&&" y no por "||": con un "||" el filtro deja de
-  // combinar y saca gente de mas, que es lo que no se ve revisando por
-  // encima. Se mira la forma de cada trozo, no se cuentan operadores.
-  vale(cuerpo.includes("var cabe = (!q || li.dataset.busca.indexOf(q) >= 0) &&"),
-    "lo escrito se suma a lo demas, no lo sustituye");
-  vale(cuerpo.includes("(!fRsvp || li.dataset.asiste === fRsvp) &&"),
-    "y la respuesta tambien");
-  vale(cuerpo.includes('fPlato === "falta"'),
-    "y los que faltan por elegir son otro recorte mas");
+  vale(cuerpo.includes("var cabe = !q || li.dataset.busca.indexOf(q) >= 0;"),
+    "por lo escrito en el buscador, y ya");
+  vale(!/fRsvp|fPlato|dataset\.(asiste|platos|falta)/.test(cuerpo),
+    "sin rastro de los recortes por respuesta ni por platillo");
 }
 {
   const i = panel.indexOf("li.dataset.busca = ");
   const cuerpo = i >= 0 ? panel.slice(i, i + 700) : "";
-  vale(cuerpo.includes('li.dataset.asiste = u.asiste === 1 ? "si" : u.asiste === 0 ? "no" : "sin"'),
-    "cada fila lleva su respuesta encima");
-  // Quien pide boneless para su +1 tambien cuenta como boneless: si solo se
-  // mirara el primer platillo, al filtrar faltaria gente del pedido.
-  vale(cuerpo.includes('[u.plato || "", u.plato2 || ""]'),
-    "y los dos platillos, el suyo y el de su acompañante");
-  vale(cuerpo.includes("li.dataset.falta ="), "y si le falta elegir");
+  vale(i > 0 && cuerpo.includes('plano(u.nombre + " " + u.correo)'),
+    "cada fila lleva por que se la puede buscar: nombre y correo");
+  vale(!/dataset\.(asiste|platos|falta)/.test(cuerpo),
+    "y ya no lleva encima lo que contesto a la invitacion");
+}
+// Y que no quede el hueco: ni las pestañas de respuesta, ni la caja del
+// pedido, ni la marca de VIENE en cada fila, ni el contador de arriba. Esto
+// es una lista: lo que no este aqui es lo que se volvio a colar.
+for (const rastro of ['data-rsvp="', 'class="pestanas"', 'id="pedido"', "pintaPedido",
+  "pintaPestanas", "nombrePlato", "pedido-f", "m-vienen", '"rsvp '
+]) {
+  vale(!panel.includes(rastro), "en el panel ya no queda " + rastro);
 }
 {
-  const i = panel.indexOf('<div class="pestanas"');
-  const trozo = i >= 0 ? panel.slice(i, panel.indexOf("</div>", i)) : "";
-  for (const v of ["", "si", "no", "sin"]) {
-    vale(trozo.includes('data-rsvp="' + v + '"'),
-      'hay pestaña para data-rsvp="' + v + '"');
-  }
-}
-vale(panel.includes('fRsvp = (b.dataset.rsvp && fRsvp === b.dataset.rsvp) ? "" : b.dataset.rsvp;'),
-  "tocar la pestaña que ya estaba puesta la apaga");
-vale(panel.includes("fPlato = fPlato === clave ? null : clave;"),
-  "y lo mismo la linea del pedido");
-{
-  const i = panel.indexOf("function renglon(");
-  const cuerpo = i >= 0 ? panel.slice(i, panel.indexOf("\n    }", i)) : "";
-  vale(i > 0 && cuerpo.includes("if(clave){"),
-    "la linea sin nadie detras no se puede tocar, que no habria a quien enseñar");
+  // Eran cinco y son cuatro. El numero importa por como se parten en el
+  // telefono: con cinco iban 3 y 2, con cuatro irian 3 y 1 y el ultimo se
+  // queda solo en medio del renglon, asi que de 460px para abajo van de dos
+  // en dos. Si alguien mete o quita un dato, aqui se entera.
+  const i = panel.indexOf('<div class="marcador"');
+  const trozo = i >= 0 ? panel.slice(i, panel.indexOf("</div>\r\n\r\n", i)) : "";
+  const datos = (trozo.match(/class="dato"|class="dato" id=/g) || []).length;
+  vale(datos === 4, "el marcador del panel tiene cuatro datos (son " + datos + ")");
+  vale(/@media \(max-width:460px\)\{\s*\.marcador\{display:grid;grid-template-columns:1fr 1fr\}/
+    .test(panel), "y en el telefono se parten de dos en dos, no 3 y 1");
 }
 
 
@@ -3639,10 +3650,8 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   vale(pagina.includes("if(mios.maquina){"),
     "que solo sale si el servidor dice quien es la maquina");
 
-  // Y fuera del panel de admin: ahi se cuentan cabezas para la comida, y un
-  // invitado de mentira sin confirmar en esa lista es un numero mal el dia de
-  // la fiesta. Ya no hay envio masivo que la pudiera alcanzar, y sus columnas de
-  // asistencia estan en NULL, asi que tampoco sale en el pedido.
+  // Y fuera del panel de admin: ahi se cuentan invitados, y uno de mentira en
+  // esa lista es un numero mal. Ya no hay envio masivo que la pudiera alcanzar.
   vale(/FROM usuarios u\s*\n\s*WHERE u\.correo <> \?\s*\n\s*ORDER BY u\.creado DESC/.test(fuente),
     "la maquina tampoco sale en el panel de admin");
   // Sin este indice el panel de admin se recorre las ligas enteras una vez
@@ -4863,15 +4872,22 @@ console.log("\n--- la loteria ---");
     const cu = sala.gente
       .map((g) => ({ id: g.id, c: Math.max(...g.tabla.map((x) => donde.get(x))) }))
       .sort((x, y) => x.c - y.c || x.id - y.id);
-    const atras = Date.now() - (cu[0].c + 1) * sala.cante - 2000;
+    // Quienes llenan en ese mismo cante, no "el primero de la lista": la
+    // sala es de verdad y la baraja sale de una semilla al azar, asi que una
+    // de cada siete veces las dos tablas se llenan a la vez. Dando por hecho
+    // que gana uno solo, esta prueba fallaba sola una vez por cada siete que
+    // se corria y no decia nada de lo que estaba probando.
+    const tope = cu[0].c;
+    const ganadores = cu.filter((x) => x.c === tope).map((x) => x.id).sort((a, b) => a - b);
+    const atras = Date.now() - (tope + 1) * sala.cante - 2000;
     sql(`UPDATE loteria_salas SET arranca = ${atras}, movida = ${Date.now()} WHERE codigo = '${codigo}'`);
     const vistaDos = await dos("loteria");
     const vistaUno = await uno("loteria");
-    vale(JSON.stringify(vistaDos.datos.ganan) === JSON.stringify([cu[0].id]),
-      "el que pregunta primero ve al ganador que toca, y a el solo");
-    vale(JSON.stringify(vistaUno.datos.ganan) === JSON.stringify([cu[0].id]),
+    vale(JSON.stringify(vistaDos.datos.ganan) === JSON.stringify(ganadores),
+      "el que pregunta primero ve a quien gana, y a nadie mas (" + ganadores.length + ")");
+    vale(JSON.stringify(vistaUno.datos.ganan) === JSON.stringify(ganadores),
       "y el otro ve EXACTAMENTE lo mismo, no una pantalla vacia");
-    vale(vistaUno.datos.gana === cu[0].id,
+    vale(vistaUno.datos.gana === ganadores[0],
       "y sigue viajando el ganador suelto, por si alguna pestana vieja lo lee");
     vale(vistaUno.datos.sala && vistaUno.datos.sala.estado === "hecha",
       "y la sala queda marcada como acabada");
