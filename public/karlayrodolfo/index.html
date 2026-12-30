@@ -128,7 +128,8 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .acciones{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:28px}
 .asistencia{padding-top:180px;padding-bottom:190px}
 .asistencia h2{text-align:center;font-size:clamp(25px,6.6vw,34px);margin-bottom:8px}
-.asistencia .pase{text-align:center;margin-bottom:34px}
+.asistencia .pase,.asistencia .limite{text-align:center}
+.asistencia .limite{margin:4px 0 34px;color:var(--beni)}
 .asistencia form{max-width:440px;margin:0 auto;display:grid;gap:26px}
 .asistencia fieldset{border:0;padding:0}
 .asistencia label,.asistencia legend{display:block;padding:0;margin-bottom:8px;font-size:18px}
@@ -330,6 +331,7 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
  <h2 class="may">Confirmar asistencia</h2>
  <p class="pase para-solo">Tu invitación es para una persona.</p>
  <p class="pase para-dos">Tu invitación es para ti y un acompañante.</p>
+ <p class="limite">Confirma a más tardar el 15 de enero.</p>
  <form id="asistencia" novalidate>
   <div><label for="nombre">Nombre completo</label><input type="text" id="nombre" autocomplete="name" maxlength="45" required></div>
   <fieldset><legend>¿Nos acompañas?</legend>
