@@ -195,6 +195,9 @@ a:hover{color:var(--hot)}
   var sub = document.getElementById("sub");
   var marcador = document.getElementById("marcador");
   var TOPE = 100;
+  // Cuantas cartas se pueden tener hoy. La manda el worker con la lista: aqui
+  // estuvo escrito un 31 a mano y se quedo viejo en cuanto salio la Expansion.
+  var TOTAL = 0;
   var filtro = document.getElementById("filtro");
   var cuantos = document.getElementById("cuantos");
   var buscador = document.getElementById("buscador");
@@ -333,7 +336,7 @@ a:hover{color:var(--hot)}
     c.className = "cuenta";
     var b1 = document.createElement("b"); b1.textContent = u.distintas;
     var b2 = document.createElement("b"); b2.textContent = u.listos;
-    c.appendChild(b1); c.appendChild(document.createTextNode("/31 cartas · "));
+    c.appendChild(b1); c.appendChild(document.createTextNode("/" + TOTAL + " cartas · "));
     c.appendChild(b2); c.appendChild(document.createTextNode(" por abrir"));
     l2.appendChild(c);
     cab.appendChild(l2);
@@ -567,6 +570,7 @@ a:hover{color:var(--hot)}
     document.getElementById("m-correos").textContent = d.correos.hoy;
     document.getElementById("m-dia").textContent = d.correos.dia;
     TOPE = d.correos.tope || 100;
+    TOTAL = d.total || 0;
     // Se avisa a partir de tres cuartos del tope, que es donde ya conviene
     // mirar antes de reenviar nada.
     document.getElementById("d-correos").classList.toggle("apretado", d.correos.hoy >= TOPE * 0.75);

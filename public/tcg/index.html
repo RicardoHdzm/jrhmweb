@@ -37,7 +37,7 @@
      el navegador, y no tiene contra que resolver una relativa. -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="RICKSTAR TRADING CARD GAME">
-<meta property="og:description" content="Cartas coleccionables, trueques y batallas · 48 cartas en dos series">
+<meta property="og:description" content="Cartas coleccionables, trueques y batallas · 55 cartas en dos series">
 <meta property="og:url" content="https://jrhm.studio/tcg/">
 <meta property="og:locale" content="es_MX">
 <meta property="og:image" content="https://jrhm.studio/tcg/og.png">
@@ -47,7 +47,7 @@
 <meta property="og:image:alt" content="Logo de JRHM.STUDIO">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RICKSTAR TRADING CARD GAME">
-<meta name="twitter:description" content="Cartas coleccionables, trueques y batallas · 48 cartas en dos series">
+<meta name="twitter:description" content="Cartas coleccionables, trueques y batallas · 55 cartas en dos series">
 <meta name="twitter:image" content="https://jrhm.studio/tcg/og.png">
 
 <link rel="preload" href="/fonts/press-start-2p-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -434,7 +434,7 @@ p{margin:0}
   -webkit-mask-size:100% 100%;mask-size:100% 100%}
 
 /* ---------------- el dorso ----------------
-   La cara de atras, y es IGUAL en las 48 cartas. Eso no es pereza: un dorso
+   La cara de atras, y es IGUAL en las 55 cartas. Eso no es pereza: un dorso
    distinto por carta no es un dorso, es otro frente. Lo que hace que un
    monton de cartas se lea como una baraja es justo que por detras no se
    distingan, asi que aqui no va el numero, ni el nombre, ni las estrellas de
@@ -1866,7 +1866,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
         </div>
 
         <!-- ---------- dorso ---------- -->
-        <!-- Igual en las 48 cartas, a proposito: el porque, en el CSS.
+        <!-- Igual en las 55 cartas, a proposito: el porque, en el CSS.
              Las estrellas son las mismas del rotulo de la entrada, el
              mismo dibujo del mismo sitio. -->
         <div class="cara dorso" id="dorso">
@@ -2226,7 +2226,7 @@ function guardaCatalogo(lista){
 // por rareza, la Expansion se reparte entre las de Serie 31: la 032, que es de
 // una estrella, cae entre la 001 y la 031, y la numeracion deja de poderse
 // seguir. Con la serie delante, la coleccion se lee como esta numerada —
-// primero las treinta y una, luego las diecisiete— y dentro de cada bloque las
+// primero las treinta y una, luego las veinticuatro— y dentro de cada bloque las
 // estrellas siguen haciendo de separador, que es lo que hacia que no hiciera
 // falta poner titulos.
 function porSerieYRareza(x, y){
@@ -2421,7 +2421,7 @@ function blip(cual){
     for(var i = 0; i < 14; i++) tono(1800 - i * 95 + Math.random() * 260, t + i * .012, .035, .18);
   }
   // Los cuatro de la loteria. El cante va bajo y flojo a proposito: suenan
-  // cuarenta y ocho seguidos, uno cada dos segundos y medio, y al volumen
+  // cincuenta y cinco seguidos, uno cada dos segundos y medio, y al volumen
   // de los botones cansarian antes de la mitad. Los otros tres van por
   // encima, que son los que de verdad te estan diciendo algo.
   else if(cual === "canta") tono(440, t, .045, .22);

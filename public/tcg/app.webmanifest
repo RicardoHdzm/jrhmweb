@@ -1,7 +1,7 @@
 {
   "name": "Rickstar Trading Card Game",
   "short_name": "RICKSTAR TCG",
-  "description": "48 cartas en dos series, un sobre cada cuatro horas, trueques y batallas.",
+  "description": "55 cartas en dos series, un sobre cada cuatro horas, trueques y batallas.",
   "start_url": "/tcg/",
   "scope": "/tcg/",
   "display": "standalone",

@@ -261,11 +261,15 @@ function estadoSobres(alta, abiertos, ahora, regalo = 0) {
 // el resto del reparto.
 //
 // No suman 100 ni tienen por que: el sorteo reparte sobre la suma que haya,
-// sea cual sea. Con el set de hoy suman 187, asi que una de cinco estrellas
-// sale el 2.67% de las veces, justo la mitad que antes, y una concreta el
-// 0.53%. Las demas se mueven menos de punto y medio: una estrella pasa de
-// 26.0% a 26.7%, dos de 37.5% a 38.5%, tres de 18.8% a 19.3% y cuatro de
-// 12.5% a 12.8%. Mover una rareza en el catalogo cambia estos numeros solo.
+// sea cual sea. En la Serie 31 suman 187, asi que una de cinco estrellas sale
+// el 2.67% de las veces, justo la mitad que antes, y una concreta el 0.53%.
+// Las demas se mueven menos de punto y medio: una estrella pasa de 26.0% a
+// 26.7%, dos de 37.5% a 38.5%, tres de 18.8% a 19.3% y cuatro de 12.5% a
+// 12.8%. Mover una rareza en el catalogo cambia estos numeros solo.
+//
+// La suma de aqui abajo es la de las 55 juntas, 312, y el sorteo no la usa:
+// cada sobre reparte dentro de su serie. Se queda porque la prueba la mide
+// para ver que ninguna carta se haya quedado sin peso.
 const PESOS = CARTAS.map((c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza)));
 const PESO_TOTAL = PESOS.reduce((a, b) => a + b, 0);
 
@@ -278,10 +282,22 @@ const PESO_TOTAL = PESOS.reduce((a, b) => a + b, 0);
 // no hay nada que elegir.
 //
 // El peso se vuelve a sumar por serie y no se reaprovecha el total de arriba:
-// cada sobre sortea dentro de su propio monton. En la Expansion suman 103, asi
-// que una de cinco estrellas sale el 2.9% (en la Serie 31 es el 2.7%), pero una
-// CONCRETA sale el 0.97% contra el 0.53%, que es lo que tiene un set chico:
-// se completa antes, y eso es a proposito.
+// cada sobre sortea dentro de su propio monton. En la Expansion suman 125.
+//
+// Y ahi la Expansion dejo de parecerse a la Serie 31 en una cosa. Rick quiso
+// de cinco estrellas al motociclista, al fugitivo, al justiciero y al piloto,
+// asi que la Expansion tiene SIETE de cinco contra las cinco de la Serie 31, y
+// encima en 24 cartas y no en 31. Una de cinco sale el 5.60% en la Expansion
+// contra el 2.67% en la Serie 31: el doble. Una CONCRETA, el 0.80% contra el
+// 0.53%.
+//
+// No hay forma de cuadrar eso. Con siete cartas de peso 1 dentro, para bajar
+// el 5.60% al 2.67% harian falta 255 puntos de peso en las otras diecisiete, y
+// diecisiete cartas de UNA estrella solo dan 170. Las otras cuatro rarezas si
+// se cuadraron: las tres cartas nuevas que no son de cinco se repartieron una
+// de dos, una de tres y una de cuatro, que de los veinte repartos que caben es
+// el unico que las deja a menos de tres puntos de la Serie 31. Por eso la 049
+// no es de una estrella aunque se llame Resfriado Comun.
 const SERIES = CATALOGO.series;
 const POR_SERIE = new Map();
 for (const s of SERIES) {
@@ -321,9 +337,9 @@ function seriesAbiertas(ahora) {
     .map((s) => ({ id: s.id, nombre: s.nombre, color: s.color, cartas: POR_SERIE.get(s.id).cartas.length }));
 }
 
-// De cuantas cartas se habla ahora mismo. NUNCA CARTAS.length: eso diria 48
-// desde el dia que se sube esto, y la coleccion se veria con diecisiete huecos
-// que nadie puede llenar hasta el 24.
+// De cuantas cartas se habla ahora mismo. NUNCA CARTAS.length: eso cuenta
+// tambien las series que no han abierto, y la coleccion se veria con huecos
+// que nadie puede llenar. Paso con la Expansion, subida el 23 y abierta el 24.
 function cuantasHay(ahora) {
   return CARTAS.filter((c) => serieAbierta(c.serie, ahora)).length;
 }
@@ -358,11 +374,12 @@ function sorteaDe(m) {
 // batalla— y no se piden de ningun escaparate, asi que no hay sobre del que
 // decir de que serie es: el monton es todo lo que existe ese dia.
 //
-// Y sale igual de caro que un sobre normal, que es lo que importa: pegando los
-// dos montones, una de cinco estrellas sale el 2.76% de las veces, entre el
-// 2.67% de la Serie 31 y el 2.92% de la Expansion. Lo que si cambia es UNA
-// CONCRETA, que se diluye entre cuarenta y ocho en vez de entre treinta y una:
-// estos sobres dan variedad, no atajos.
+// Pegando los dos montones, una de cinco estrellas sale el 3.85% de las veces,
+// entre el 2.67% de la Serie 31 y el 5.60% de la Expansion. Eso es lo unico
+// que se le pide: que quede entre los dos. Si cayera por encima del mas facil
+// de los dos sobres, pegar los montones seria un atajo, y no lo es. Lo que si
+// cambia seguro es UNA CONCRETA, que se diluye entre cincuenta y cinco en vez
+// de entre treinta y una: estos sobres dan variedad, no atajos.
 //
 // Se guarda armado porque esto corre en cada sobre que se abre, y la clave es
 // que series habia abiertas: el dia que abra una nueva, el monton se rehace
@@ -881,8 +898,8 @@ async function yo(request, env) {
     // viene una sola y la pagina se comporta igual que siempre.
     series: abiertas,
     // De cuantas cartas se habla. Cuenta SOLO las de las series abiertas: si
-    // dijera CARTAS.length diria 48 desde el dia que se sube esto, y la coleccion
-    // se veria con diecisiete huecos que nadie puede llenar todavia.
+    // dijera CARTAS.length contaria tambien las series que no han abierto, y la
+    // coleccion se veria con huecos que nadie puede llenar todavia.
     total: abiertas.reduce((n, s) => n + s.cartas, 0),
     // Los de regalo que le quedan por abrir. La pagina solo mira si es
     // mayor que cero, para pintar el sobre de otro color.
@@ -1192,7 +1209,7 @@ const LOGROS = [
   { id: 'abridor',  nombre: 'Abridor',            pista: 'Abre veinticinco sobres.' },
   { id: 'media',    nombre: 'Media Serie 31',     pista: 'Dieciseis cartas de la Serie 31.' },
   { id: 'serie31',  nombre: 'Serie 31 completa',  pista: 'Las treinta y una.' },
-  { id: 'exp1',     nombre: 'Expansion completa', pista: 'Las diecisiete.', serie: 'exp1' },
+  { id: 'exp1',     nombre: 'Expansion completa', pista: 'Las veinticuatro.', serie: 'exp1' },
   { id: 'stricke',  nombre: 'Primera STRICKE',    pista: 'Consigue una carta dorada.' },
   { id: 'forjador', nombre: 'Forjador',           pista: 'Funde once copias en una STRICKE.' },
   { id: 'tratante', nombre: 'Tratante',           pista: 'Cierra un trueque.' },
@@ -3507,6 +3524,10 @@ async function adminGente(request, env) {
   return json({
     yo: jefe.nombre,
     ahora,
+    // Cuantas cartas se pueden tener hoy, para el "14/55 cartas" de cada fila.
+    // Va desde aqui y no escrita en el panel porque el numero cambia cada vez
+    // que se añade una serie, y un panel que dice 31 habiendo 55 no se nota.
+    total: cuantasHay(ahora),
     correos: { hoy: c.hoy || 0, dia: c.dia || 0, tope: TOPE_CORREOS },
     gente: filas.results.map((u) => ({
       id: u.id,
