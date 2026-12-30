@@ -467,7 +467,7 @@
     },
     {
       "num": "051",
-      "nombre": "Jinete de Sabana",
+      "nombre": "Safari",
       "rareza": 3,
       "elemento": "PLANTA",
       "serie": "exp1",
@@ -476,7 +476,7 @@
     },
     {
       "num": "052",
-      "nombre": "Sidecar",
+      "nombre": "Trotamundos",
       "rareza": 5,
       "elemento": "AGUA",
       "serie": "exp1",
@@ -485,7 +485,7 @@
     },
     {
       "num": "053",
-      "nombre": "Se Busca",
+      "nombre": "Fugitivo",
       "rareza": 5,
       "elemento": "FUEGO",
       "serie": "exp1",
@@ -503,7 +503,7 @@
     },
     {
       "num": "055",
-      "nombre": "Velocidad Luz",
+      "nombre": "Milenario",
       "rareza": 5,
       "elemento": "AGUA",
       "serie": "exp1",

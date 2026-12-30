@@ -1418,11 +1418,11 @@ vale(cat.every((c) => c.serie === "base" || c.serie === "exp1"), "y ninguna sin 
   const ultimas = {
     "049": ["Resfriado Comun", 1, "AGUA", "resfriado"],
     "050": ["Bola Ocho", 2, "PLANTA", "billar"],
-    "051": ["Jinete de Sabana", 3, "PLANTA", "safari"],
-    "052": ["Sidecar", 5, "AGUA", "motociclista"],
-    "053": ["Se Busca", 5, "FUEGO", "fugitivo"],
+    "051": ["Safari", 3, "PLANTA", "safari"],
+    "052": ["Trotamundos", 5, "AGUA", "motociclista"],
+    "053": ["Fugitivo", 5, "FUEGO", "fugitivo"],
     "054": ["Dios del Nuevo Mundo", 5, "FUEGO", "justiciero"],
-    "055": ["Velocidad Luz", 5, "AGUA", "piloto"],
+    "055": ["Milenario", 5, "AGUA", "piloto"],
   };
   for (const [num, [nombre, rareza, elemento, archivo]] of Object.entries(ultimas)) {
     const c = cat.find((x) => x.num === num);
