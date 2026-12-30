@@ -147,6 +147,10 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
 .asistencia .mal{color:#8b1f3f;text-align:center}
 .gracias{max-width:22em;margin:0 auto;text-align:center;font-size:22px}
 .gracias:focus{outline:0}
+.otra{display:flex;flex-wrap:wrap;justify-content:center;gap:0 26px;margin-top:18px}
+.asistencia .liga{min-height:44px;padding:0 4px;border:0;background:none;color:var(--beni);font:17px 'Shippori Mincho',Georgia,serif;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;cursor:pointer}
+.liga:focus-visible{outline:2px solid var(--beni);outline-offset:2px}
+.asistencia form .liga{justify-self:center;margin-top:-12px}
 .despedida{min-height:560px;padding-top:180px;padding-bottom:300px;text-align:center;overflow:hidden}
 .despedida>*{position:relative}
 .despedida .rama{position:absolute;left:0;bottom:0;width:min(74vw,440px)}
@@ -372,8 +376,15 @@ section,footer{position:relative;padding:clamp(72px,11vw,136px) max(24px,6vw)}
   </div>
   <p class="mal" id="mal" role="alert" hidden></p>
   <button class="boton lleno" id="enviar" type="submit">Enviar confirmación</button>
+  <button class="liga" id="volver" type="button" hidden>Volver sin cambios</button>
  </form>
- <p class="gracias" id="gracias" tabindex="-1" hidden></p>
+ <div id="listo" hidden>
+  <p class="gracias" id="gracias" tabindex="-1"></p>
+  <div class="otra">
+   <button class="liga" id="cambiar" type="button">Cambiar mi respuesta</button>
+   <button class="liga" id="otra" type="button">Confirmar a otra persona</button>
+  </div>
+ </div>
 </section>
 
 <section class="regalo">
@@ -494,7 +505,36 @@ if(/Android/i.test(navigator.userAgent))
   $('calendario').href='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Boda de Karla y Rodolfo')+'&dates=20270130T150000/20270130T170000&location='+encodeURIComponent('Parroquia Santa Rosa de Lima, Río Mocorito, Rosales, 80230 Culiacán, Sinaloa')+'&ctz=America/Mazatlan&details='+encodeURIComponent('Ceremonia 15:00, Parroquia Santa Rosa de Lima. Recepción 17:00, Salón Las Dalias, Country Club.');
 
 const forma=$('asistencia');
-forma.addEventListener('change',()=>{$('lleva').hidden=!dos||!$('asiste-si').checked;$('quien').hidden=!$('con-si').checked});
+const ajusta=()=>{$('lleva').hidden=!dos||!$('asiste-si').checked;$('quien').hidden=!$('con-si').checked};
+forma.addEventListener('change',ajusta);
+
+// La última respuesta se queda en este navegador, una por invitación. Es solo para
+// mostrarla: la que vale es la de la hoja. Sin almacenamiento, todo sigue igual.
+const LLAVE='boda-kr-'+(dos?'dos':'solo');
+let dada=null;
+try{const v=JSON.parse(localStorage.getItem(LLAVE));if(v&&typeof v.nombre==='string'&&typeof v.si==='boolean')dada=v}catch{}
+function confirmada(recien){
+  const {nombre,si,van}=dada;
+  forma.hidden=true;$('listo').hidden=false;
+  $('gracias').textContent=si?(recien?'Gracias, ':nombre+', ')+(van?'sus lugares están confirmados.':'tu lugar está confirmado.')+' Nos vemos el 30 de enero.'
+    :'Gracias por avisarnos'+(recien?'':', '+nombre)+'. Te vamos a extrañar.';
+}
+function abre(v){
+  forma.reset();$('mal').hidden=true;
+  if(v){
+    $('nombre').value=v.nombre;$(v.si?'asiste-si':'asiste-no').checked=true;
+    if(dos&&v.si){$(v.van?'con-si':'con-no').checked=true;$('acompanante').value=v.acompanante||''}
+  }
+  ajusta();$('enviar').disabled=false;$('enviar').textContent='Enviar confirmación';
+  $('listo').hidden=true;forma.hidden=false;$('volver').hidden=false;
+  // Al cambiar no se abre el teclado: casi siempre lo que cambia es el sí o el no
+  $(v?(v.si?'asiste-si':'asiste-no'):'nombre').focus();
+}
+$('cambiar').addEventListener('click',()=>abre(dada));
+$('otra').addEventListener('click',()=>abre());
+$('volver').addEventListener('click',()=>{confirmada();$('gracias').focus()});
+if(dada)confirmada();
+
 forma.addEventListener('submit',async e=>{
   e.preventDefault();
   const mal=t=>{$('mal').textContent=t;$('mal').hidden=!t};
@@ -504,17 +544,17 @@ forma.addEventListener('submit',async e=>{
   const lleva=dos&&si;
   if(lleva&&!$('con-si').checked&&!$('con-no').checked){mal('Dinos si vienes con acompañante.');$('con-si').focus();return}
   const van=lleva&&$('con-si').checked,acompanante=van?$('acompanante').value.trim():'';
-  mal('');$('enviar').disabled=true;$('enviar').textContent='Enviando…';
+  mal('');$('volver').hidden=true;$('enviar').disabled=true;$('enviar').textContent='Enviando…';
   try{
     const r=await fetch('/api/boda/confirmar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre,asiste:si,personas:si?(van?2:1):0,acompanante})});
     const d=await r.json();
     if(!r.ok)throw d.error;
-    forma.hidden=true;$('gracias').hidden=false;
-    $('gracias').textContent=si?(van?'Gracias, sus lugares están confirmados.':'Gracias, tu lugar está confirmado.')+' Nos vemos el 30 de enero.':'Gracias por avisarnos. Te vamos a extrañar.';
-    $('gracias').focus();
+    dada={nombre,si,van,acompanante};
+    try{localStorage.setItem(LLAVE,JSON.stringify(dada))}catch{}
+    confirmada(true);$('gracias').focus();
   }catch(x){
     mal(typeof x==='string'?x:'No pudimos enviar tu respuesta. Revisa tu conexión e intenta de nuevo.');
-    $('enviar').disabled=false;$('enviar').textContent='Enviar confirmación';
+    $('enviar').disabled=false;$('enviar').textContent='Enviar confirmación';$('volver').hidden=!dada;
   }
 });
 
