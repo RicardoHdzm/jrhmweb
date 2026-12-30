@@ -481,7 +481,7 @@
       "elemento": "AGUA",
       "serie": "exp1",
       "img": "img/motociclista.webp?v=7bd332ba",
-      "alt": "Rick en una moto con el perro en el sidecar junto al rio"
+      "alt": "Rick en una moto con Chopper en el sidecar junto al rio"
     },
     {
       "num": "053",
@@ -490,16 +490,16 @@
       "elemento": "FUEGO",
       "serie": "exp1",
       "img": "img/fugitivo.webp?v=ae3ce83b",
-      "alt": "Rick con metralleta junto a un coche antiguo y un saco de dinero"
+      "alt": "Rick con metralleta junto Bonnie en un coche antiguo y un saco de dinero"
     },
     {
       "num": "054",
-      "nombre": "Dios del Nuevo Mundo",
+      "nombre": "Justiciero",
       "rareza": 5,
       "elemento": "FUEGO",
       "serie": "exp1",
       "img": "img/justiciero.webp?v=20fbb29b",
-      "alt": "Rick escribiendo de noche en un cuaderno con el perro mirando"
+      "alt": "Rick escribiendo de noche en un cuaderno con Kira mirando"
     },
     {
       "num": "055",
@@ -508,7 +508,7 @@
       "elemento": "AGUA",
       "serie": "exp1",
       "img": "img/piloto.webp?v=16fc49e2",
-      "alt": "Rick a los mandos de una nave con el perro de copiloto"
+      "alt": "Rick a los mandos de una nave con Chewbie de copiloto"
     }
   ]
 }
