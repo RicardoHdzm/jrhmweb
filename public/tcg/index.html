@@ -183,8 +183,8 @@ try{ if(localStorage.getItem("rickstar.tema") === "claro") document.documentElem
    grita de la pantalla —justo al reves de lo que debe ser un hueco—. Por eso
    el marco solo se fija cuando de verdad hay algo que enseñar. Lo mismo para
    el retrato de un perfil sin carta (.perf-r.no). */
-.flip, .sobre, .mini-c:not(.falta) .mini-v, .capa, .perf-art, .perf-r:not(.no), .perf-e, .ami-cara, .due-tapada,
-.perf-carta{
+.flip, .sobre, .mini-c:not(.falta) .mini-v, .capa, .perf-art, .perf-r:not(.no), .perf-e, .ami-cara,
+.due-tapada{
   --bg:#060606;
   --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
   --hot:#ffffff;
@@ -393,6 +393,12 @@ html.claro .mini-c.falta .mini-v::after{opacity:.3}
    ilustracion de la que despegarse, y sobre claro esas sombras lo convierten
    en un borron oscuro. */
 html.claro .mini-c.falta .mini-el{filter:none}
+/* De los dos dibujos del boton del tema solo se ve uno: el del tema en el
+   que estas. Se cambia en el CSS y no en JS para que salga bien ya en la
+   primera pintada, que la clase .claro se pone antes de dibujar nada. */
+#tema .es-claro{display:none}
+html.claro #tema .es-oscuro{display:none}
+html.claro #tema .es-claro{display:inline}
 @keyframes guina{50%{opacity:0}}
 
 /* al rasgar: la tira sale volando y al cuerpo le queda el borde roto */
@@ -1190,7 +1196,23 @@ html.claro .serie-b[aria-pressed="true"]{
    Escrito aqui en el panel, el var(--oro) daba el dorado del tema de fuera:
    en claro, #8a6a00 sobre la tarjeta negra, que no se lee. Puesto en la
    tarjeta, que no se aclara, sale el dorado de siempre. */
-.perf-carta{--acento:var(--oro)}
+/* EL ACENTO, EN DOS VERSIONES.
+
+   El color del perfil lo elige su dueño de una lista pensada para fondo
+   oscuro. Sobre la ilustracion sigue yendo asi, crudo, porque ahi el fondo
+   es el dibujo y es oscuro en los dos temas. Pero la tarjeta ya es blanca en
+   claro, y ese mismo rosa palido sobre blanco no se ve: su borde, su barra y
+   sus medallas desapareceran. Asi que ahi va la version oscurecida, la misma
+   que calcula paraClaro() para los colores de serie.
+
+   Las dos se escriben en la tarjeta y se eligen aqui, no en JS: el tema se
+   puede cambiar con el perfil abierto, y nadie vuelve a pintarlo. */
+.perf-carta{--acento:var(--acento-crudo,var(--oro))}
+html.claro .perf-carta{--acento:var(--acento-claro,var(--oro))}
+/* Dentro de la ilustracion, y en las cartas que se eligen de avatar, manda
+   el crudo: una propiedad se resuelve donde se escribe, asi que escrita aqui
+   gana para estos y los suyos aunque la tarjeta diga otra cosa. */
+.perf-art, .perf-e{--acento:var(--acento-crudo,var(--oro))}
 /* La coleccion cuelga del panel dentro de una caja propia, un nivel mas abajo
    que antes. .col-in separa a sus hijos con rejilla, y esa caja es ahora UN
    solo hijo, asi que la separacion de dentro hay que devolverla aqui. */
@@ -1230,7 +1252,7 @@ html.claro .serie-b[aria-pressed="true"]{
   .perf-flip{transition:none}
   .perf-flip > *{transition:none}
 }
-.perf-carta{border:2px solid var(--acento);background:#0a0a0a;margin:0}
+.perf-carta{border:2px solid var(--acento);background:var(--panel);margin:0}
 /* Arrimado arriba y NO centrado. Centrado quedaba mejor cuando detras solo
    habia el nombre y los colores, pero ahora hay cuatro cosas: si no caben
    —un perfil sin avatar tiene el frente mas corto, y el alto lo manda el
@@ -1367,7 +1389,9 @@ html.claro .serie-b[aria-pressed="true"]{
 .perf-tono{width:21px;height:21px;padding:0;cursor:pointer;background:var(--c);
   border:1px solid rgba(0,0,0,.45);box-shadow:0 0 0 1px var(--toque)}
 .perf-tono:hover,.perf-tono:focus-visible{outline:none;box-shadow:0 0 0 2px var(--ink)}
-.perf-tono[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
+/* El anillo se abre sobre la tarjeta, que no es del color de la pagina:
+   con --bg quedaba un cerco crema sobre el blanco de la tarjeta. */
+.perf-tono[aria-pressed="true"]{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c)}
 
 .perf-tit{font-family:var(--pix);font-size:7px;letter-spacing:.12em;color:var(--dim);
   margin:20px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
@@ -2120,14 +2144,33 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <rect x="3" y="5" width="3" height="1"/><rect x="4" y="6" width="1" height="1"/>
     <rect x="1" y="8" width="7" height="1"/>
   </g>
-  <!-- EL TEMA: un cuadrado con la mitad llena, el simbolo de contraste de
-       toda la vida. Lo que importa aqui es que es todo recto: a 11px no se
-       puede dibujar ni un sol ni una luna, que son redondos, y con el de
-       actualizar ya se aprendio que a este tamaño lo redondo no se lee. -->
-  <g id="ico-tema">
-    <rect x="0" y="0" width="9" height="1"/><rect x="0" y="8" width="9" height="1"/>
-    <rect x="0" y="1" width="1" height="7"/><rect x="8" y="1" width="1" height="7"/>
-    <rect x="1" y="1" width="4" height="7"/>
+  <!-- EL TEMA: luna de noche, sol de dia. El icono dice en que tema ESTAS;
+       la etiqueta del boton sigue diciendo a donde vas, que es lo que hace
+       un boton al pulsarlo.
+
+       Antes habia aqui un cuadrado a medias, y escrito que a 11px no cabe
+       ni un sol ni una luna por ser redondos. Eso vale para una curva, que
+       a este tamaño se deshace, pero no para esto: los dos van a bloques
+       sobre la rejilla de 9x9, sin una sola curva, como los demas iconos.
+       Lo que no se lee a 11px es lo redondo, no lo redondeado. -->
+  <g id="ico-luna">
+    <rect x="3" y="0" width="3" height="1"/>
+    <rect x="2" y="1" width="3" height="1"/>
+    <rect x="1" y="2" width="3" height="2"/>
+    <rect x="0" y="4" width="4" height="1"/>
+    <rect x="1" y="5" width="3" height="2"/>
+    <rect x="2" y="7" width="3" height="1"/>
+    <rect x="3" y="8" width="3" height="1"/>
+  </g>
+  <g id="ico-sol">
+    <rect x="4" y="0" width="1" height="1"/>
+    <rect x="1" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/>
+    <rect x="3" y="2" width="3" height="1"/>
+    <rect x="2" y="3" width="5" height="3"/>
+    <rect x="3" y="6" width="3" height="1"/>
+    <rect x="0" y="4" width="1" height="1"/><rect x="8" y="4" width="1" height="1"/>
+    <rect x="1" y="7" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/>
+    <rect x="4" y="8" width="1" height="1"/>
   </g>
   <g id="ico-sal">
     <rect x="4" y="0" width="1" height="3"/>
@@ -2185,7 +2228,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
   <span class="barra-utiles">
     <button class="icono" id="son" type="button" aria-pressed="false" aria-label="Poner musica" title="Musica"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#ico-son"/></svg></button>
     <button class="icono" id="refresca" type="button" aria-label="Actualizar la pagina" title="Actualizar"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#ico-act"/></svg></button>
-    <button class="icono" id="tema" type="button" aria-pressed="false" aria-label="Cambiar a tema claro" title="Tema"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#ico-tema"/></svg></button>
+    <button class="icono" id="tema" type="button" aria-pressed="false" aria-label="Cambiar a tema claro" title="Tema"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use class="es-oscuro" href="#ico-luna"/><use class="es-claro" href="#ico-sol"/></svg></button>
     <button class="icono icono-sal" id="salir" type="button" aria-label="Cerrar sesion" title="Cerrar sesion"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><use href="#ico-sal"/></svg></button>
   </span>
 </div>
@@ -3825,7 +3868,8 @@ var pedirGato = null;
     // alguien eligio color propio es uno pensado para fondo oscuro, asi que
     // tambien va bien ahi.
     var tarjeta = cuerpo.querySelector(".perf-carta") || cuerpo;
-    tarjeta.style.setProperty("--acento", p.color || "var(--oro)");
+    tarjeta.style.setProperty("--acento-crudo", p.color || "var(--oro)");
+    tarjeta.style.setProperty("--acento-claro", p.color ? paraClaro(p.color) : "var(--oro)");
 
       // DOS CARAS. El frente es la carta de siempre; el dorso, lo que se puede
       // cambiar. Se apilan en la misma celda de una rejilla en vez de ir
@@ -3968,8 +4012,9 @@ var pedirGato = null;
               // En la tarjeta, por lo mismo que arriba: la tarjeta tiene su propio
               // --acento y el suyo gana sobre el que heredaria del panel, asi que
               // escrito en el panel esto ya no se veria.
-              (cuerpo.querySelector(".perf-carta") || cuerpo)
-                .style.setProperty("--acento", c);
+              var cual = cuerpo.querySelector(".perf-carta") || cuerpo;
+              cual.style.setProperty("--acento-crudo", c);
+              cual.style.setProperty("--acento-claro", paraClaro(c));
               [].forEach.call(tonos.querySelectorAll(".perf-tono"), function(o){
                 o.setAttribute("aria-pressed", o === b ? "true" : "false");
               });

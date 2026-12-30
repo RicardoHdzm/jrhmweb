@@ -1030,7 +1030,7 @@ console.log("\n--- el perfil ---");
     "y en el de otra persona ni la coleccion ni el boton de compartir");
 
   // --- el color ---
-  vale(/\.perf-carta\{--acento:var\(--oro\)\}/.test(paginaP),
+  vale(/\.perf-carta\{--acento:var\(--acento-crudo,var\(--oro\)\)\}/.test(paginaP),
     "el acento del perfil es una variable con el dorado por defecto");
   // En el cuerpo del perfil y NO en :root: fuera de aqui --oro significa
   // STRICKE, no "el color de fulano". La coleccion cuelga del panel pero fuera
@@ -4807,9 +4807,21 @@ console.log("\n--- el tema claro ---");
   vale(pagina.indexOf('id="tema"') > pagina.indexOf('id="refresca"') &&
     pagina.indexOf('id="tema"') < pagina.indexOf('id="salir"'),
     "y esta entre actualizar y cerrar sesion, no en un menu aparte");
-  vale(/<g id="ico-tema">[\s\S]{0,400}?<\/g>/.test(pagina) &&
-    !/<g id="ico-tema">[\s\S]{0,400}?<(circle|ellipse|path)/.test(pagina),
-    "su icono es de rectangulos: a 11px lo redondo no se lee");
+  // DOS DIBUJOS: luna de noche, sol de dia. Los dos a bloques —ni una curva—,
+  // que a 11px una curva se deshace. Lo que no se lee es lo redondo, no lo
+  // redondeado: un sol de cuadrados si se lee.
+  for (const q of ["ico-luna", "ico-sol"]) {
+    const g = new RegExp('<g id="' + q + '">[\\s\\S]{0,700}?</g>');
+    const m = pagina.match(g);
+    vale(!!m, "existe el dibujo de " + q);
+    if (m) vale(!/<(circle|ellipse|path|polygon)/.test(m[0]),
+      "y " + q + " es solo de rectangulos: a 11px lo redondo no se lee");
+  }
+  vale(/<use class="es-oscuro" href="#ico-luna"\/><use class="es-claro" href="#ico-sol"\/>/.test(pagina),
+    "el boton lleva los dos, y no se cambian en JS: en la primera pintada ya sale el bueno");
+  vale(/#tema \.es-claro\{display:none\}/.test(pagina) &&
+    /html\.claro #tema \.es-oscuro\{display:none\}/.test(pagina),
+    "y solo se ve el del tema en el que estas");
 
   // SE APLICA ANTES DE PINTAR. Si esto baja al final de la pagina, quien lo
   // tenga en claro ve el fogonazo negro entero antes de que se aclare.
@@ -4828,9 +4840,17 @@ console.log("\n--- el tema claro ---");
       "--panel:#0b0b0b", "--pluma:255,255,255", "--campo:#000", "color-scheme:dark"]) {
       vale(pin[1].indexOf(v) >= 0, "y le fija " + v);
     }
-    for (const q of [".flip", ".sobre", ".mini-v", ".capa", ".perf-carta", ".due-tapada"]) {
+    for (const q of [".flip", ".sobre", ".mini-v", ".capa", ".due-tapada"]) {
       vale(pin[0].indexOf(q) >= 0, "y alcanza a " + q);
     }
+    // PERO NO A LA TARJETA DE PERFIL. Una carta del juego se queda oscura
+    // porque su dibujo esta pensado sobre negro; la tarjeta de perfil no es
+    // una carta del juego, es una ficha, y en claro va clara. Lo que sigue
+    // oscuro ahi dentro es solo el marco de la ilustracion (.perf-art).
+    vale(!/[^-]\.perf-carta\b/.test(pin[0]),
+      "y NO a la tarjeta de perfil, que en claro va clara");
+    vale(pin[0].indexOf(".perf-art") >= 0,
+      "aunque su ilustracion siga oscura, que el dibujo lo es en los dos temas");
   }
 
   // NINGUN COLOR SUELTO EN LAS REGLAS DE FUERA. Un gris escrito a mano es un
@@ -4847,7 +4867,7 @@ console.log("\n--- el tema claro ---");
     // porque un filtro ancho acabaria tapando justo lo que esto busca: el
     // nombre y la fecha del perfil, por ejemplo, entran porque se pintan
     // SOBRE la ilustracion, y su sombra tiene que ser negra en los dos temas.
-    if (/\.(flip|cara|frente|dorso|sobre|tira|cuerpo|sello|cuantas|agujero|reflejo|ventana|xp|mini-v|mini-el|capa|perf-art|perf-r|perf-e|perf-carta|perf-nom|perf-desde|ami-cara|due-tapada|gold|oro|entra|abriendo|abierto|ruido|pide|el-)/.test(sel)) continue;
+    if (/\.(flip|cara|frente|dorso|sobre|tira|cuerpo|sello|cuantas|agujero|reflejo|ventana|xp|mini-v|mini-el|capa|perf-art|perf-r|perf-e|perf-nom|perf-desde|ami-cara|due-tapada|gold|oro|entra|abriendo|abierto|ruido|pide|el-)/.test(sel)) continue;
     for (const c of (m[2].match(/#[0-9a-fA-F]{3,6}\b/g) || [])) sueltos.push(sel.slice(0, 30) + " " + c);
   }
   vale(sueltos.length === 0,
@@ -4866,11 +4886,26 @@ console.log("\n--- el tema claro ---");
   // EL ACENTO DEL PERFIL. Una propiedad personalizada se resuelve DONDE SE
   // ESCRIBE: puesta en el panel, el var(--oro) daba el dorado del tema de
   // fuera y en claro salia #8a6a00 sobre la tarjeta negra.
-  vale(/\.perf-carta\{--acento:var\(--oro\)\}/.test(pagina),
+  vale(/\.perf-carta\{--acento:var\(--acento-crudo,var\(--oro\)\)\}/.test(pagina),
     "el acento por defecto se escribe en la tarjeta, no en el panel");
-  vale(/tarjeta\.style\.setProperty\("--acento"/.test(pagina) &&
-    !/^\s*cuerpo\.style\.setProperty\("--acento"/m.test(pagina),
+  vale(/tarjeta\.style\.setProperty\("--acento-crudo"/.test(pagina) &&
+    !/^\s*cuerpo\.style\.setProperty\("--acento/m.test(pagina),
     "y el elegido tambien");
+
+  // EL MISMO COLOR, DOS TRATOS. El color del perfil lo elige su dueño de una
+  // lista pensada para fondo oscuro. Sobre la ilustracion sigue yendo crudo,
+  // que ahi el fondo es el dibujo; sobre la tarjeta, que en claro es blanca,
+  // va oscurecido, o un rosa palido desaparece.
+  vale(/html\.claro \.perf-carta\{--acento:var\(--acento-claro,var\(--oro\)\)\}/.test(pagina),
+    "en claro la tarjeta usa el acento oscurecido");
+  vale(/\.perf-art, \.perf-e\{--acento:var\(--acento-crudo,var\(--oro\)\)\}/.test(pagina),
+    "y sobre la ilustracion manda el crudo, pase lo que pase con el tema");
+  for (const q of ["--acento-crudo", "--acento-claro"]) {
+    vale((pagina.match(new RegExp('setProperty\\("' + q + '"', "g")) || []).length === 2,
+      "los dos sitios que escriben el color escriben " + q);
+  }
+  vale(/\.perf-carta\{border:2px solid var\(--acento\);background:var\(--panel\)/.test(pagina),
+    "y el fondo de la tarjeta sale de la paleta, no de un negro escrito a mano");
 
   // LOS HALOS. El tema oscuro marca con LUZ: un resplandor blanco dice 'esta
   // la tienes'. Invertido no es un resplandor, es una mancha oscura alrededor.
