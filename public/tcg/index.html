@@ -645,11 +645,16 @@ p{margin:0}
 
 /* ---------------- la coleccion ---------------- */
 /* Estas ventanas (coleccion, reglas, intercambiar, compartir) solo se
-   cierran con su boton CERRAR. Antes se cerraban tambien tocando fuera, y
+   cierran con su boton VOLVER. Antes se cerraban tambien tocando fuera, y
    en el telefono eso es un accidente constante: el panel ocupa casi toda
    la pantalla, el dedo roza el borde y pierdes donde estabas, a media
-   propuesta de trueque o a medio leer las reglas. Cerrar es una decision
+   propuesta de trueque o a medio leer las reglas. Salirse es una decision
    y tiene su boton.
+
+   El boton dijo CERRAR hasta el 30 de diciembre de 2026. En un telefono
+   CERRAR se entiende como cerrar la aplicacion, y no cierra nada: te
+   devuelve al inicio, que es de donde veniste. CERRAR se queda solo donde
+   de verdad se cierra algo: la sesion, y la sala de la loteria.
 
    La tecla Escape sigue cerrando, que esa no se pulsa sin querer y en el
    telefono no existe. Si alguna vez vuelve a aparecer un listener de click
@@ -664,7 +669,7 @@ p{margin:0}
 .col-num{font-size:7px;color:var(--dim);letter-spacing:.1em;margin-right:auto}
 /* Los dos botones de la coleccion van en un grupo y no sueltos en la fila:
    en un telefono de 375 no caben en la misma linea que el titulo, y sueltos
-   se partian dejando CERRAR solo y pegado a la izquierda. Asi bajan los dos
+   se partian dejando VOLVER solo y pegado a la izquierda. Asi bajan los dos
    juntos, y el margen automatico los deja a la derecha tambien cuando bajan. */
 .col-bots{display:flex;gap:9px;margin-left:auto}
 .col-pie{font-size:7px;color:var(--dim2);line-height:2;text-align:center}
@@ -2093,7 +2098,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <div class="col-cab">
       <p class="col-tit">AMIGOS</p>
       <p class="col-num" id="ami-num"></p>
-      <button class="btn" id="ami-cerrar" type="button">CERRAR</button>
+      <button class="btn" id="ami-cerrar" type="button">VOLVER</button>
     </div>
     <div id="ami-cuerpo"></div>
   </div>
@@ -2106,7 +2111,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <p class="col-num" id="perf-num"></p>
       <div class="col-bots">
         <button class="btn" id="col-share" type="button" hidden>COMPARTIR</button>
-        <button class="btn" id="perf-cerrar" type="button">CERRAR</button>
+        <button class="btn" id="perf-cerrar" type="button">VOLVER</button>
       </div>
     </div>
     <div id="perf-cuerpo"></div>
@@ -2134,7 +2139,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <div class="col-cab">
       <p class="col-tit">COMO SE JUEGA</p>
       <p class="col-num" id="reglas-num"></p>
-      <button class="btn" id="reglas-cerrar" type="button">CERRAR</button>
+      <button class="btn" id="reglas-cerrar" type="button">VOLVER</button>
     </div>
     <ol class="reglas-lista">
       <li><b>Los sobres.</b> Nuevo sobre cada cuatro horas, siempre en punto: 2:00,
@@ -2180,7 +2185,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <div class="col-cab">
       <p class="col-tit">INTERCAMBIOS</p>
       <p class="col-num" id="tru-num"></p>
-      <button class="btn" id="tru-cerrar" type="button">CERRAR</button>
+      <button class="btn" id="tru-cerrar" type="button">VOLVER</button>
     </div>
     <div id="tru-cuerpo"></div>
     <p class="estado" id="tru-estado" role="status"></p>
@@ -2194,7 +2199,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
   <div class="col-in" role="dialog" aria-labelledby="tru-elige-tit">
     <div class="col-cab">
       <p class="col-tit" id="tru-elige-tit"></p>
-      <button class="btn" id="tru-elige-cerrar" type="button">CERRAR</button>
+      <button class="btn" id="tru-elige-cerrar" type="button">VOLVER</button>
     </div>
     <p class="tru-vacio" id="tru-elige-pie"></p>
     <div class="tru-rej" id="tru-elige-rej"></div>
@@ -2224,7 +2229,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <div class="col-cab">
       <p class="col-tit">MODO BATALLA</p>
       <p class="col-num" id="due-num"></p>
-      <button class="btn" id="due-cerrar" type="button">CERRAR</button>
+      <button class="btn" id="due-cerrar" type="button">VOLVER</button>
     </div>
     <div id="due-cuerpo"></div>
     <p class="estado" id="due-estado" role="status"></p>
@@ -2255,7 +2260,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <div class="col-cab">
       <p class="col-tit">LOTERIA (BETA)</p>
       <p class="col-num" id="lot-num"></p>
-      <button class="btn" id="lot-cerrar" type="button">CERRAR</button>
+      <button class="btn" id="lot-cerrar" type="button">VOLVER</button>
     </div>
     <div id="lot-cuerpo"></div>
     <p class="estado" id="lot-estado" role="status"></p>
@@ -2325,7 +2330,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <p class="capa-txt" id="capa-txt"></p>
     <div class="capa-btns">
       <a class="btn lleno" id="capa-baja" download="carta-de-rick.png">DESCARGAR</a>
-      <button class="btn" id="capa-cerrar" type="button">CERRAR</button>
+      <button class="btn" id="capa-cerrar" type="button">VOLVER</button>
     </div>
   </div>
 </div>

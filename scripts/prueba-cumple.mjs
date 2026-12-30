@@ -3358,6 +3358,21 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // click sobre la capa.
   vale(!/capa\.addEventListener\("click"/.test(pagina),
     "ninguna ventana se cierra tocando fuera");
+  // Y se salen con VOLVER, no con CERRAR. Decia CERRAR, y en un telefono eso
+  // se entiende como cerrar la aplicacion: no cierra nada, te devuelve al
+  // inicio. Lo conto Rick el 30 dic 2026.
+  //
+  // Lo que NO cambia es lo que si cierra algo: CERRAR SESION, que te saca, y
+  // CERRAR LA SALA de la loteria, que la cierra para todos los que estan
+  // dentro. Si algun dia esos dos acaban diciendo VOLVER, esto salta.
+  const vuelven = (pagina.match(/-cerrar" type="button">VOLVER<\/button>/g) || []).length;
+  vale(vuelven === 8, "y se salen con VOLVER, que es lo que hacen (" + vuelven + ")");
+  vale(!/-cerrar" type="button">CERRAR</.test(pagina),
+    "ninguna dice ya CERRAR, que sonaba a cerrar la aplicacion");
+  vale(pagina.includes('id="salir-si" type="button">CERRAR SESION<'),
+    "pero cerrar la sesion si cierra algo, y lo sigue diciendo");
+  vale(pagina.includes('"CERRAR LA SALA"'),
+    "y cerrar la sala de la loteria tambien");
   // Ocho: reglas, compartir, intercambiar, elegir carta, duelo, perfil, amigos
   // y la loteria. La coleccion tuvo ventana propia hasta que se metio dentro
   // del perfil. El numero cambia cuando se añade o se quita un panel, y esa
