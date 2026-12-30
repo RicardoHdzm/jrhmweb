@@ -3128,6 +3128,50 @@ function figurasDe(semilla, monton, dentro, hasta) {
   return sale;
 }
 
+// EL MARCADOR DE LA MESA. Suma una ronda a lo que lleva cada quien en esta
+// sala. No baja nunca y no se borra al empezar otra ronda: eso es lo que lo
+// hace el marcador de la noche y no el resultado de la ultima partida.
+//
+// Una sentencia por persona con algo que sumar —ocho como mucho, y casi
+// siempre tres o cuatro— todas en el mismo batch. Solo la llama quien cerro
+// la sala de verdad; de eso se encarga el gana IS NULL de arriba.
+async function sumaMarcador(db, sala, ganan, figuras) {
+  const suma = new Map();
+  const apunta = (id, que) => {
+    if (!suma.has(id)) suma.set(id, { loterias: 0, chorros: 0, esquinas: 0, centros: 0 });
+    suma.get(id)[que]++;
+  };
+  for (const id of ganan) apunta(id, 'loterias');
+  if (figuras.chorro) for (const id of figuras.chorro.q) apunta(id, 'chorros');
+  if (figuras.esquinas) for (const id of figuras.esquinas.q) apunta(id, 'esquinas');
+  if (figuras.centro) for (const id of figuras.centro.q) apunta(id, 'centros');
+  if (!suma.size) return suma;
+  const q = db.prepare(
+    'UPDATE loteria_dentro SET loterias = loterias + ?, chorros = chorros + ?, ' +
+    'esquinas = esquinas + ?, centros = centros + ? WHERE sala = ? AND usuario = ?'
+  );
+  await db.batch(
+    [...suma].map(([id, c]) => q.bind(c.loterias, c.chorros, c.esquinas, c.centros, sala, id))
+  );
+  return suma;
+}
+
+// La gente de la sala se lee ANTES de que se cierre la ronda, asi que lo que
+// se acaba de sumar no esta en lo leido. Sin esto, justo a quien le toco
+// cerrar la sala le saldria el marcador de la ronda anterior, y solo se le
+// arreglaria al siguiente refresco: el unico que no ve su propia lotería
+// contada. Se suma aqui en vez de volver a leer la tabla, que serian ocho
+// filas mas de lectura por partida.
+function sumaALaVista(gente, suma) {
+  for (const g of gente) {
+    const c = suma.get(g.id);
+    if (!c) continue;
+    for (const k of ['loterias', 'chorros', 'esquinas', 'centros']) {
+      g.marca[k] = (g.marca[k] || 0) + c[k];
+    }
+  }
+}
+
 // Una figura guardada vuelve a ser {q, c}, o null si no hay nada escrito o si
 // lo escrito no se entiende.
 function leeFigura(texto) {
@@ -3217,7 +3261,8 @@ async function caducaSala(db, sala, ahora) {
 async function pintaSala(db, sala, ahora) {
   const { results } = await db
     .prepare(
-      'SELECT d.usuario, d.tabla, u.nombre, u.avatar FROM loteria_dentro d ' +
+      'SELECT d.usuario, d.tabla, d.loterias, d.chorros, d.esquinas, d.centros, ' +
+      'u.nombre, u.avatar FROM loteria_dentro d ' +
       'JOIN usuarios u ON u.id = d.usuario WHERE d.sala = ? ORDER BY d.entrado'
     )
     .bind(sala.id)
@@ -3244,6 +3289,15 @@ async function pintaSala(db, sala, ahora) {
       // La tabla de los demas solo viaja con la partida ya arrancada, que es
       // cuando hace falta para resolverla en el telefono.
       tabla: jugando ? leeLista(f.tabla) : null,
+      // Lo que lleva en esta mesa. No es secreto —es un marcador— y viaja
+      // siempre, tambien en la antesala, que es donde se mira entre ronda y
+      // ronda.
+      marca: {
+        loterias: f.loterias || 0,
+        chorros: f.chorros || 0,
+        esquinas: f.esquinas || 0,
+        centros: f.centros || 0,
+      },
     })),
   };
 
@@ -3320,7 +3374,7 @@ async function loteria(request, env) {
         if (sala.gana === null || sala.gana === undefined) {
           // Las figuras se escriben en el MISMO update que el ganador, que es
           // la unica escritura de toda la partida y corre una sola vez.
-          await db
+          const cerro = await db
             .prepare(
               "UPDATE loteria_salas SET estado = 'hecha', gana = ?, ganaron = ?, " +
               'chorro = ?, esquinas = ?, centro = ?, movida = ? WHERE id = ? AND gana IS NULL'
@@ -3335,6 +3389,16 @@ async function loteria(request, env) {
               sala.id
             )
             .run();
+          // Y EL MARCADOR LO SUMA QUIEN CERRO DE VERDAD, NADIE MAS. Los ocho
+          // telefonos preguntan a la vez al acabarse la partida y los ocho
+          // entran en este if, porque todos leyeron la sala con gana a NULL.
+          // El unico que cambia algo es el primero: el gana IS NULL del
+          // update deja fuera a los otros siete. Sin mirar si cambio algo, una
+          // partida sumaria ocho loterias en vez de una.
+          if (cerro.meta.changes) {
+            const suma = await sumaMarcador(db, sala.id, fin.ganan, figuras);
+            sumaALaVista(vista.gente, suma);
+          }
         }
         ganan = fin.ganan;
         vista.estado = 'hecha';

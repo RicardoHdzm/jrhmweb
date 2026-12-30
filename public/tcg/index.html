@@ -1740,6 +1740,24 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
    hizo a la derecha, que es lo unico que se pregunta de ellas. Las que
    todavia no ha hecho nadie se quedan puestas con una raya, en vez de
    aparecer de la nada: asi durante la partida se ve lo que queda por caer. */
+/* EL MARCADOR DE LA MESA, contando todas las rondas. Las cuatro columnas
+   llevan anchos distintos y a mano: la fuente es monoespaciada, asi que
+   cada cabecera mide sus letras por 6.48px y o le das el ancho que pide o
+   se sale. LOTERIA pide 45, CHORRO 39, y ESQUINAS y CENTRITO 52. Lo que
+   sobra se lo queda el nombre, que es lo unico que puede partirse en dos
+   lineas sin que se lea mal. */
+.lot-marca{display:grid;grid-template-columns:1fr 50px 44px 56px 56px;
+  gap:2px 4px;align-items:center;margin:8px 0 12px}
+.lot-marca-c{font-family:var(--pix);font-size:6px;color:var(--dim2);
+  letter-spacing:.08em;text-align:center;align-self:end;line-height:1.4}
+.lot-marca-n{font-family:var(--pix);font-size:8px;color:var(--ink);
+  line-height:1.5;overflow-wrap:anywhere}
+.lot-marca-v{font-family:var(--pix);font-size:9px;color:var(--ink);text-align:center}
+/* Un cero no es un dato, es ruido: en una mesa de ocho casi todo son ceros
+   y los numeros que importan se perdian entre ellos. */
+.lot-marca-v.cero{color:var(--dim2)}
+.lot-marca-f{grid-column:1/-1;border-top:1px solid var(--line);margin:2px 0}
+.lot-marca-n.es-tuyo{color:var(--bien)}
 .lot-figs{display:grid;gap:4px;margin:8px 0 12px}
 .lot-fig{display:flex;gap:10px;align-items:baseline;justify-content:space-between;
   border:1px solid var(--line);padding:7px 9px;background:#0b0b0b}
@@ -7063,6 +7081,60 @@ var pideEsta = null;
     return caja;
   }
 
+  // EL MARCADOR DE LA MESA. Lo que lleva cada quien en esta sala contando
+  // todas las rondas, que es lo que se pregunta en una loteria de verdad
+  // cuando ya van tres partidas. Viene del servidor con la gente, asi que no
+  // cuesta ninguna peticion.
+  //
+  // Ordenado por loterias y luego por figuras: es un marcador, y un marcador
+  // que no ordena no es un marcador. Las filas se mueven entre ronda y ronda,
+  // que es justo la gracia.
+  var COLUMNAS = [['loterias', 'LOTERIA'], ['chorros', 'CHORRO'],
+    ['esquinas', 'ESQUINAS'], ['centros', 'CENTRITO']];
+  function rejillaMarcador(sala){
+    var caja = document.createElement('div');
+    caja.className = 'lot-marca';
+    var hueco = document.createElement('span');
+    caja.appendChild(hueco);
+    COLUMNAS.forEach(function(col){
+      var c = document.createElement('span');
+      c.className = 'lot-marca-c';
+      c.textContent = col[1];
+      caja.appendChild(c);
+    });
+    var linea = document.createElement('span');
+    linea.className = 'lot-marca-f';
+    caja.appendChild(linea);
+
+    var gente = (sala.gente || []).slice().sort(function(a, b){
+      var ma = a.marca || {}, mb = b.marca || {};
+      var fa = (ma.chorros || 0) + (ma.esquinas || 0) + (ma.centros || 0);
+      var fb = (mb.chorros || 0) + (mb.esquinas || 0) + (mb.centros || 0);
+      return (mb.loterias || 0) - (ma.loterias || 0) || fb - fa ||
+        String(a.nombre).localeCompare(String(b.nombre));
+    });
+    gente.forEach(function(g){
+      var n = document.createElement('span');
+      n.className = 'lot-marca-n' + (g.id === miId() ? ' es-tuyo' : '');
+      // textContent y no innerHTML: el nombre lo escribe cada quien.
+      n.textContent = g.nombre;
+      caja.appendChild(n);
+      COLUMNAS.forEach(function(col){
+        var v = (g.marca || {})[col[0]] || 0;
+        var e = document.createElement('span');
+        e.className = 'lot-marca-v' + (v ? '' : ' cero');
+        e.textContent = String(v);
+        e.setAttribute('aria-label', v + ' ' + col[1] + ' de ' + g.nombre);
+        caja.appendChild(e);
+      });
+    });
+    return caja;
+  }
+
+  // Solo de la segunda ronda en adelante. En la primera el marcador repetiria
+  // palabra por palabra lo que acaba de decir el final de la partida.
+  function hayMesa(sala){ return (sala.ronda || 1) > 1; }
+
   // Los nombres de una lista de ids, puestos como se dicen en una frase.
   function nombresDe(sala, ids){
     var ns = [];
@@ -7376,6 +7448,12 @@ var pideEsta = null;
       (soyHost ? "PASALES ESTE CODIGO" : "ESTAS DENTRO");
     cuerpo.appendChild(ct);
 
+    // Entre ronda y ronda la antesala es donde se mira el marcador, que es
+    // justo cuando a alguien le interesa saber como va la noche.
+    if(hayMesa(sala)){
+      cuerpo.appendChild(titulo("LA MESA, EN " + (sala.ronda - 1) + " RONDAS"));
+      cuerpo.appendChild(rejillaMarcador(sala));
+    }
     cuerpo.appendChild(titulo("DENTRO " + (sala.gente || []).length + " DE " + sala.tope));
     var tira = tiraGente(sala, null);
     [].forEach.call(tira.querySelectorAll(".lot-g-f"), function(e){ e.textContent = "listo"; });
@@ -7676,6 +7754,10 @@ var pideEsta = null;
     }
     cuerpo.appendChild(titulo("LAS FIGURAS"));
     cuerpo.appendChild(rejillaFiguras(sala, figs));
+    if(hayMesa(sala)){
+      cuerpo.appendChild(titulo("LA MESA, EN " + sala.ronda + " RONDAS"));
+      cuerpo.appendChild(rejillaMarcador(sala));
+    }
 
     if(sala.semilla){
       var baraja = barajaDe(sala.semilla, sala.monton);

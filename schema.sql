@@ -315,6 +315,15 @@ CREATE TABLE IF NOT EXISTS loteria_dentro (
   sala    INTEGER NOT NULL REFERENCES loteria_salas(id) ON DELETE CASCADE,
   usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
   tabla   TEXT    NOT NULL,
+  -- EL MARCADOR DE LA MESA: cuantas lleva cada quien en esta sala, contando
+  -- todas las rondas. Van AQUI y no en su propia tabla porque esta ya se lee
+  -- entera en cada vista de la sala, asi que el marcador no cuesta ninguna
+  -- lectura mas. No bajan nunca ni se borran entre rondas: es el marcador de
+  -- la noche, no el resultado de la ultima partida.
+  loterias INTEGER NOT NULL DEFAULT 0,
+  chorros  INTEGER NOT NULL DEFAULT 0,
+  esquinas INTEGER NOT NULL DEFAULT 0,
+  centros  INTEGER NOT NULL DEFAULT 0,
   entrado INTEGER NOT NULL,
   PRIMARY KEY (sala, usuario)
 );

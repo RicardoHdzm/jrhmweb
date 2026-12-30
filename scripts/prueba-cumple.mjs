@@ -5183,6 +5183,128 @@ console.log("\n--- la loteria ---");
   vale(/finVisto = null;/.test(paginaL) && /sonoFin = false;/.test(paginaL),
     "y limpia los dos cerrojos del final, o la ronda nueva saldria muda");
 
+  // --- EL MARCADOR DE LA MESA ---
+  //
+  // Lo que lleva cada quien en la sala contando todas las rondas. Lo caro de
+  // un marcador es leerlo, no escribirlo: va en loteria_dentro, que ya se lee
+  // entera en cada vista de la sala, asi que no cuesta NINGUNA lectura mas.
+  // En su propia tabla costaria una consulta por refresco de antesala, con
+  // ocho filas cada vez, y la base anda al 78% de su tope de lecturas al dia.
+  {
+    const mig = readFileSync(join(RAIZ, "migraciones/2026-12-30-loteria-marcador.sql"), "utf8");
+    const esq = readFileSync(join(RAIZ, "schema.sql"), "utf8");
+    const i = esq.indexOf("CREATE TABLE IF NOT EXISTS loteria_dentro");
+    const bloque = i < 0 ? "" : esq.slice(i, esq.indexOf("\n);", i));
+    for (const col of ["loterias", "chorros", "esquinas", "centros"]) {
+      vale(new RegExp("ALTER TABLE loteria_dentro ADD COLUMN\\s+" + col + "\\b").test(mig),
+        "la migracion del marcador anade " + col);
+      vale(new RegExp("\\s" + col + "\\s+INTEGER NOT NULL DEFAULT 0").test(bloque),
+        "y schema.sql la trae, a cero y sin nulos (" + col + ")");
+    }
+    // Van en loteria_dentro y no en una tabla aparte: eso es lo que las hace
+    // gratis de leer. Si alguien las mueve, esto se entera.
+    vale(!/CREATE TABLE[^;]*loteria_marcador/.test(esq),
+      "y no hay una tabla aparte para el marcador, que seria una lectura por refresco");
+    vale(/SELECT d\.usuario, d\.tabla, d\.loterias, d\.chorros, d\.esquinas, d\.centros, /.test(fuenteL),
+      "el marcador viene en la consulta que ya se hacia");
+  }
+
+  // Y SE SUMA UNA SOLA VEZ. Al acabarse la partida preguntan los ocho a la
+  // vez y los ocho leyeron la sala sin cerrar, asi que los ocho entran en el
+  // if. El unico que cambia algo es el primero, por el gana IS NULL. Sin mirar
+  // si cambio algo, una sola lotería se apuntaria ocho veces.
+  vale(/const cerro = await db/.test(fuenteL), "se mira si el cierre cambio algo de verdad");
+  vale(/if \(cerro\.meta\.changes\) \{/.test(fuenteL),
+    "y solo quien cerro suma al marcador");
+  vale(/const suma = await sumaMarcador\(db, sala\.id, fin\.ganan, figuras\);/.test(fuenteL),
+    "con los que llenaron y las figuras de esa ronda");
+  vale(/sumaALaVista\(vista\.gente, suma\);/.test(fuenteL),
+    "y lo sumado entra tambien en la respuesta, que se armo ANTES de sumar");
+  // Nunca bajan y no se borran al empezar otra ronda: eso es justo lo que las
+  // hace el marcador de la noche y no el resultado de la ultima partida.
+  vale(!/loterias = 0|chorros = 0|esquinas = 0|centros = 0/.test(fuenteL),
+    "el marcador no se pone a cero en ningun sitio del worker");
+  vale(!/loterias = loterias -|chorros = chorros -/.test(fuenteL), "y no baja nunca");
+
+  // --- Y LAS CUENTAS, CORRIDAS DE VERDAD ---
+  {
+    const sacaFn = (t, firma) => {
+      const i = t.indexOf(firma);
+      if (i < 0) return null;
+      let n = 0;
+      for (let j = t.indexOf("{", i); j < t.length; j++) {
+        if (t[j] === "{") n++;
+        else if (t[j] === "}") { n--; if (n === 0) return t.slice(i, j + 1); }
+      }
+      return null;
+    };
+    const src = sacaFn(fuenteL, "async function sumaMarcador(db, sala, ganan, figuras)");
+    vale(!!src, "se puede sacar el que suma y correrlo");
+    const suma = new Function("return " + src)();
+    // Una base de mentira que solo apunta lo que se le manda escribir.
+    const apuntes = [];
+    const db = {
+      prepare: () => ({ bind: (...a) => a }),
+      batch: (qs) => { apuntes.push(...qs); return Promise.resolve([]); },
+    };
+    const corre = async (ganan, figuras) => {
+      apuntes.length = 0;
+      await suma(db, 7, ganan, figuras);
+      // [loterias, chorros, esquinas, centros, sala, usuario]
+      return apuntes.map((a) => a[5] + ":" + a.slice(0, 4).join("")).sort().join(" ");
+    };
+    const nada = { chorro: null, esquinas: null, centro: null };
+
+    vale(await corre([3], nada) === "3:1000",
+      "quien llena la tabla suma una loteria y nada mas");
+    vale(await corre([3], { chorro: { q: [4], c: 2 }, esquinas: { q: [3], c: 9 }, centro: null }) ===
+      "3:1010 4:0100",
+      "cada figura va a quien la hizo, y en la misma escritura");
+    // Empatar suma a los dos: si no, el empate le quitaria la lotería a uno.
+    vale(await corre([3, 4], { chorro: { q: [3, 4], c: 2 }, esquinas: null, centro: null }) ===
+      "3:1100 4:1100",
+      "un empate lo suman los dos, tanto la partida como la figura");
+    // Una figura que no cayo no suma a nadie.
+    vale(await corre([3], { chorro: null, esquinas: null, centro: { q: [3], c: 5 } }) === "3:1001",
+      "y una figura que no se hizo no suma a nadie");
+    // Una sola escritura por persona, aunque se lleve las cuatro cosas.
+    vale(await corre([3], { chorro: { q: [3], c: 1 }, esquinas: { q: [3], c: 2 }, centro: { q: [3], c: 3 } }) ===
+      "3:1111",
+      "y quien se lleva las cuatro se escribe UNA vez, no cuatro");
+    apuntes.length = 0;
+    await suma(db, 7, [], nada);
+    vale(apuntes.length === 0, "una ronda sin nada que apuntar no escribe nada");
+  }
+
+  // --- EN PANTALLA ---
+  vale(/function rejillaMarcador\(sala\)/.test(paginaL), "el marcador se pinta");
+  vale(/\[.loterias., .LOTERIA.\], \[.chorros., .CHORRO.\]/.test(paginaL) &&
+    /\[.esquinas., .ESQUINAS.\], \[.centros., .CENTRITO.\]/.test(paginaL),
+    "con las cuatro columnas y su nombre entero");
+  // Las cabeceras no caben solas: la fuente es monoespaciada y cada una mide
+  // sus letras por 6.48px. Medido en el navegador: LOTERIA 45.4, CHORRO 38.9,
+  // ESQUINAS y CENTRITO 51.8. Si alguien estrecha una columna, se sale.
+  {
+    const anchos = (paginaL.match(/\.lot-marca\{display:grid;grid-template-columns:1fr ([^;]+);/) || [])[1];
+    vale(!!anchos, "y las columnas llevan ancho a mano (" + anchos + ")");
+    const px = (anchos || "").split(" ").map((t) => Number(t.replace("px", "")));
+    const pide = [45.4, 38.9, 51.8, 51.8];
+    vale(px.length === 4 && px.every((w, i) => w >= pide[i]),
+      "y cada una cabe su palabra sin partirla (" + px.join("/") + " para " + pide.join("/") + ")");
+  }
+  vale(/n\.textContent = g\.nombre;/.test(paginaL),
+    "los nombres con textContent, que los escribe cada quien");
+  vale(/return \(mb\.loterias \|\| 0\) - \(ma\.loterias \|\| 0\) \|\| fb - fa \|\|/.test(paginaL),
+    "ordenado por loterias y luego por figuras, que para eso es un marcador");
+  // En la primera ronda el marcador repetiria palabra por palabra lo que acaba
+  // de decir el final de la partida.
+  vale(/function hayMesa\(sala\)\{ return \(sala\.ronda \|\| 1\) > 1; \}/.test(paginaL),
+    "y no sale hasta la segunda ronda");
+  vale(/titulo\("LA MESA, EN " \+ sala\.ronda \+ " RONDAS"\)/.test(paginaL),
+    "al final de la partida");
+  vale(/titulo\("LA MESA, EN " \+ \(sala\.ronda - 1\) \+ " RONDAS"\)/.test(paginaL),
+    "y en la antesala, donde cuentan las rondas YA jugadas, que es una menos");
+
   // Y la pantalla final tiene que PINTARLO. De poco sirve que el servidor
   // mande los dos ids si el final sigue buscando uno solo.
   vale(/var mia = ganan\.indexOf\(miId\(\)\) >= 0;/.test(paginaL),
