@@ -1941,6 +1941,27 @@ vale(!/\.botonera\{[^}]*flex-wrap/.test(pagina), "y no en una fila flexible, que
 // nada al darles. Ahora cuelgan de ella tres botones, no solo texto.
 vale(pagina.includes(".barra > *{pointer-events:auto}"),
   "los iconos de la barra se dejan tocar");
+// Y pegados al canto derecho, no detras del nombre. Sin el margin-left:auto
+// los tres se iban con la cuenta de cartas, y quien tiene un nombre corto
+// acababa con CERRAR SESION a dos dedos de su propio nombre.
+vale(/\.barra-utiles\{[^}]*margin-left:auto/.test(pagina),
+  "y van pegados al canto derecho, no al nombre");
+// El dibujo de actualizar puede cambiar; lo que no puede es volver a ser dos
+// barras de lado a lado con un tope encima de cada una. Eso no son flechas,
+// son dos faders, que es el icono de ajustes de toda la vida, y asi lo leyo
+// Rick nada mas verlo. Las dos de ancho 9 son justo las que lo delataban.
+{
+  const i = pagina.indexOf('<g id="ico-act">');
+  const dib = i > 0 ? pagina.slice(i, pagina.indexOf("</g>", i)) : "";
+  const cajas = [...dib.matchAll(/width="(\d+)" height="(\d+)"/g)].map((m) => [+m[1], +m[2]]);
+  vale(cajas.length > 0, "el icono de actualizar esta dibujado");
+  vale(cajas.filter(([w, h]) => w >= 9 && h === 1).length < 2,
+    "y no son dos barras de lado a lado, que serian dos faders");
+  // A once pixeles, que es como se ve de verdad, lo unico que se lee son
+  // manchas: una linea de un pixel con un travesaño es un fader de pie.
+  vale(cajas.some(([w, h]) => w >= 3 && h >= 3),
+    "sino una mancha maciza, que es lo unico que aguanta once pixeles");
+}
 // Dibujados y no escritos con un caracter: esta fuente no trae ni la nota ni el
 // simbolo de encendido, y saldrian con otra tipografia.
 for(const ico of ["ico-son", "ico-act", "ico-sal"]){
@@ -1962,8 +1983,8 @@ vale(/\.botonera \.btn\{[^}]*min-height:44px/.test(pagina),
 // Con el aire de siempre a los costados, LOTERIA (BETA) no cabia de una linea.
 vale(/\.botonera \.btn\{[^}]*padding-left:clamp\(8px,2vw,10px\)/.test(pagina),
   "y los costados dejan sitio al nombre mas largo");
-vale(pagina.includes("@media (min-width:940px){ .mandos{width:920px} }"),
-  "que es el ancho con el que esta medido");
+vale(/\.botonera \.btn\{[^}]*padding-right:clamp\(8px,2vw,10px\)/.test(pagina),
+  "por los dos costados");
 // La loteria se abrio a todos sin haberla jugado nunca ocho personas a la vez:
 // el (BETA) lo dice en el unico sitio donde se ve antes de entrar.
 vale(pagina.includes('id="ver-lot" type="button">LOTERIA (BETA)<') &&
@@ -2042,11 +2063,33 @@ vale(pagina.includes(".abriendo:not(.abierto) .botonera{opacity:0}"),
 }
 
 // --- que no quede un boton suelto abajo ---
-// Son seis: en cinco columnas reparten 5+1. La caja se para en 730, que da
-// cuatro como mucho, y solo se abre a 920 cuando caben los seis en una fila.
-vale(pagina.includes("width:min(100%,715px)") &&
-     pagina.includes("@media (min-width:940px){ .mandos{width:920px} }"),
-  "la caja salta de cuatro columnas a seis, sin pasar por cinco");
+// Son seis: en cinco columnas reparten 5+1, y uno suelto abajo es la unica
+// reparticion fea. La caja se para en 715, que da cuatro como mucho (cinco de
+// 136 con sus huecos piden 716). De 940 para arriba el problema no existe: los
+// mandos se van al lado del sobre y los seis van uno por fila.
+vale(pagina.includes("width:min(100%,715px)"),
+  "por debajo de 940 la caja se para en cuatro columnas, sin pasar por cinco");
+
+// --- escritorio: el sobre y los mandos, al lado ---
+// Uno debajo del otro dejaban 250px de negro a cada costado del sobre y, aun
+// asi, los botones caian por debajo del canto y habia que bajar. Es el unico
+// sitio del juego donde sobra ancho y falta alto a la vez.
+{
+  const i = pagina.indexOf("@media (min-width:940px){");
+  // pagina se lee en crudo: el salto es \r\n.
+  const bloque = i > 0 ? pagina.slice(i, pagina.indexOf("\r\n}", i)) : "";
+  vale(/grid-template-columns:auto 300px/.test(bloque),
+    "en escritorio la escena se parte en dos columnas");
+  vale(/\.mandos\{grid-area:1\/2;width:300px\}/.test(bloque),
+    "y los mandos se van a la derecha, a la altura del sobre");
+  vale(/\.botonera\{grid-template-columns:1fr\}/.test(bloque),
+    "donde los seis botones van uno por fila");
+}
+// Y por debajo de 940 no cambia nada: el sobre arriba, los mandos debajo.
+vale(/\.mandos\{grid-area:2\/1;/.test(pagina),
+  "en telefono y tablet siguen siendo una sola columna");
+vale(!pagina.includes("@media (min-width:940px){ .mandos{width:920px} }"),
+  "y ya no hay un ancho de 920 que estirar");
 // --- aire por debajo de los botones ---
 // En el telefono el ultimo boton quedaba pegado al canto de la pantalla y
 // parecia que la pagina se cortaba ahi.
@@ -2055,6 +2098,72 @@ vale(pagina.includes("width:min(100%,715px)") &&
   const regla = i >= 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
   vale(i > 0 && regla.includes("padding-bottom:28px"),
     "la escena deja aire por debajo del ultimo boton");
+}
+
+// --- el selector de que sobre abrir ---
+// No es un adorno: elige QUE sobre abres, cambia el color de toda la pantalla
+// y lo que te va a tocar. Estuvo en 6px de letra y 27 de alto, mas chico que
+// cualquier otra cosa que se toque en el inicio, y se quedo asi cuando los
+// botones de abajo subieron a 44.
+{
+  const i = pagina.indexOf(".serie-b{");
+  const regla = i > 0 ? pagina.slice(i, pagina.indexOf("}", i)) : "";
+  vale(/font-size:8px/.test(regla), "el selector de serie se lee del tamaño de los botones");
+  vale(/min-height:44px/.test(regla), "y llega al minimo que se toca con el dedo");
+  // Los dos del mismo ancho aunque Expansion 1 sea mas largo que Serie 31: son
+  // las dos caras de una misma eleccion, y con anchos distintos el nombre mas
+  // largo parecia el importante.
+  vale(/min-width:136px/.test(regla), "y los dos miden lo mismo aunque los nombres no");
+}
+// El color sale del catalogo y no de la pagina: una serie nueva lo trae puesto
+// sin tocar nada aqui, y la que no trae se queda con el blanco de siempre.
+vale(/if\(s\.color\) b\.style\.setProperty\("--c", s\.color\);/.test(pagina),
+  "cada serie pinta su boton de su color");
+vale(pagina.includes('.serie-b[aria-pressed="true"]{border-color:var(--c,var(--hot));color:var(--c,var(--hot))}'),
+  "y el elegido lo usa, con el blanco de reserva");
+vale(CATALOGO_ENTERO.series.some((s) => s.id === "exp1" && s.color === "#45f3ff"),
+  "y la Expansion 1 trae el suyo en el catalogo");
+
+// --- lo que cuentan las reglas ---
+// El panel se quedo contando el juego de la fiesta: un set, "31 cartas"
+// escrito a mano, y una de cinco estrellas "cada diecinueve sobres", que era
+// de un reparto cambiado dos veces desde entonces. Un texto asi no falla, solo
+// miente, y nadie lo mira. Por eso lo que se comprueba aqui son los numeros, y
+// contra el catalogo de verdad, no contra otra copia escrita a mano.
+{
+  const i = pagina.indexOf('<ol class="reglas-lista">');
+  const lista = i > 0 ? pagina.slice(i, pagina.indexOf("</ol>", i)) : "";
+  vale(i > 0, "el panel de reglas sigue en su sitio");
+  vale(!/diecinueve sobres/.test(lista), "ya no dice el 19 de un reparto viejo");
+  vale(!/dia del evento|ultimo, a las 23:00/.test(lista),
+    "ni acaba el 23, que paso hace rato");
+  vale(!/31 cartas<\/p>/.test(pagina),
+    "ni lleva el total escrito a mano: lo pone el servidor, que sabe que series hay");
+  for(const trozo of ["Las dos series", "Los amigos", "MODO BATALLA", "LOTERIA (BETA)"]){
+    vale(lista.includes("<b>" + trozo + ".</b>"), "las reglas cuentan " + trozo);
+  }
+  // Los tres numeros que de verdad envejecen, cada uno contra su fuente.
+  const peso = (c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza));
+  const cadaCinco = (serie) => {
+    const cs = CATALOGO_ENTERO.cartas.filter((c) => c.serie === serie);
+    const todo = cs.reduce((a, c) => a + peso(c), 0);
+    const cinco = cs.filter((c) => c.rareza === 5).reduce((a, c) => a + peso(c), 0);
+    return Math.round(todo / cinco);
+  };
+  vale(cadaCinco("base") === 37 && /cada treinta y siete sobres/.test(lista),
+    "una de cinco estrellas cuesta 37 sobres en la Serie 31, y eso es lo que dice");
+  vale(cadaCinco("exp1") === 27 && /cada veintisiete en la Expansion/.test(lista),
+    "y 27 en la Expansion");
+  // El de las STRICKES sale de dos sitios: la tabla del worker y el catalogo.
+  const tabla = fuente.match(/const GOLD = \{ 1: (\d+), 2: (\d+), 3: (\d+), 4: (\d+), 5: (\d+) \};/);
+  vale(!!tabla, "la tabla de lo que cuesta una STRICKE sigue donde se la busca");
+  if(tabla){
+    const cada = { 1: +tabla[1], 2: +tabla[2], 3: +tabla[3], 4: +tabla[4], 5: +tabla[5] };
+    const todo = CATALOGO_ENTERO.cartas.reduce((a, c) => a + peso(c), 0);
+    const oro = CATALOGO_ENTERO.cartas.reduce((a, c) => a + (peso(c) / todo) / cada[c.rareza], 0);
+    vale(Math.round(1 / oro) === 147 && /ciento cuarenta y siete/.test(lista),
+      "y una de cada 147 cartas sale dorada, que es lo que dice");
+  }
 }
 
 // --- el rotulo del juego a la izquierda, el jugador a la derecha ---

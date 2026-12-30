@@ -564,12 +564,11 @@ p{margin:0}
    no se desvanece con ellos: es un dato, y se quiere leer desde el principio. */
 /* La caja da un salto a proposito. Seis botones en cinco columnas reparten
    5+1 y dejan uno suelto abajo, que es la unica reparticion fea. Se para en
-   715, que da cuatro como mucho (cinco de 136 con sus huecos piden 716), y
-   solo se abre a 920 cuando ya caben los seis en una fila. Asi nunca hay
-   cinco columnas. */
+   715, que da cuatro como mucho (cinco de 136 con sus huecos piden 716). De
+   940 para arriba ya no se ensancha: se va al lado del sobre, en columna, y
+   ahi los seis van uno por fila. Asi nunca hay cinco columnas. */
 .mandos{grid-area:2/1;display:grid;gap:9px;justify-items:center;
   width:min(100%,715px)}
-@media (min-width:940px){ .mandos{width:920px} }
 /* Todos del mismo ancho, que es lo que pidio Rick, y asi no parece que unos
    pesen mas que otros. Rejilla y no flex: con flex el ancho lo decidia el
    texto de cada uno. Las columnas caben enteras a 760, y por debajo se van
@@ -584,6 +583,29 @@ p{margin:0}
 .botonera{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));
   gap:9px;width:100%;margin-top:13px;
   transition:opacity .4s ease .75s}
+/* Escritorio: el sobre a la izquierda y los mandos en columna a la derecha.
+
+   Uno debajo del otro desaprovechaban la pantalla por los dos lados: a 1024
+   quedaban 250px de negro a cada costado del sobre y, aun asi, los botones
+   caian por debajo del canto y habia que bajar para verlos. Es el unico sitio
+   del juego donde sobra ancho y falta alto a la vez. Puestos al lado dejan de
+   estorbarse: 462px de sobre contra unos 440 de mandos, y no hay que bajar.
+
+   El 940 es el mismo corte que ya habia y por debajo no cambia nada: el
+   telefono y la tablet siguen siendo una columna, con el sobre arriba.
+
+   Va aqui abajo, y no junto a .mandos, porque la regla de .botonera que
+   deshace esta escrita mas adelante: puesta antes, ganaba la otra y los
+   botones se quedaban en dos columnas. */
+@media (min-width:940px){
+  .escena{grid-template-columns:auto 300px;grid-template-rows:auto;
+    column-gap:52px;align-content:center}
+  .mandos{grid-area:1/2;width:300px}
+  /* Uno por fila. En 300px, dos columnas darian botones de 145, que es justo
+     el ancho donde los nombres largos se parten en dos lineas, y ademas
+     dejarian la columna mas baja que el sobre, con el hueco a la vista. */
+  .botonera{grid-template-columns:1fr}
+}
 /* Los botones se ven siempre, tambien mirando el sobre sin abrir. Antes
    estaban ocultos hasta que salia una carta, y daba igual porque cerrar
    sesion vivia arriba en la barra; ahora que esta aqui, con ellos ocultos no
@@ -610,11 +632,12 @@ p{margin:0}
    que se toca con el dedo; los de dentro de los paneles se quedan como
    estaban, que ahi se lee antes de tocar. El position es para la insignia.
 
-   Y los costados van mas estrechos que en el .btn de siempre (14px) porque
-   .mandos se queda clavado en 920px en escritorio: ahi caben los seis en una
-   fila de 146px cada uno, y con 14px de aire a cada lado el nombre mas largo,
-   LOTERIA (BETA), se partia en dos lineas mientras los otros cinco seguian en
-   una. Si algun dia un boton se llama algo mas largo que eso, volvera a pasar. */
+   Y los costados van mas estrechos que en el .btn de siempre (14px). La
+   rejilla tiene el suelo en 136px, y cuando una columna cae justo ahi el
+   nombre mas largo, LOTERIA (BETA), se parte en dos lineas mientras los otros
+   cinco siguen en una. Con 14px de aire a cada lado pasaba en mas anchos; con
+   estos queda en una franja estrecha de tablet. No lo arregla del todo, y si
+   algun dia un boton se llama algo mas largo que eso, volvera a pasar. */
 .botonera .btn{min-height:44px;display:flex;align-items:center;
   justify-content:center;position:relative;
   padding-left:clamp(8px,2vw,10px);padding-right:clamp(8px,2vw,10px)}
@@ -865,14 +888,20 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
    que un hijo de flex pueda encogerse por debajo de su texto. */
 .barra-yo{font-size:6.5px;color:var(--hot);letter-spacing:.08em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
-/* El margin-right:auto empujaba el boton de cerrar sesion al otro extremo.
-   Ya no hay boton: se fue con los demas, debajo de la carta. */
 .barra-n{font-size:6.5px;color:var(--dim);letter-spacing:.08em;
   white-space:nowrap;flex:0 0 auto}
-/* Los ajustes, a la derecha del todo. Que se dejen tocar lo da la regla de
-   .barra > * de ahi arriba: la barra entera es pointer-events:none para no
-   tapar el sobre, y son sus hijos los que lo recuperan. */
-.barra-utiles{display:flex;gap:5px;flex:0 0 auto}
+/* Los ajustes, pegados al canto derecho. El margin-left:auto es lo que los
+   despega del nombre: sin el, los tres iban detras de la cuenta de cartas,
+   y quien tiene un nombre corto acababa con el boton de cerrar sesion a dos
+   dedos de su propio nombre. Con este y el margin-right:auto del rotulo la
+   barra queda en tres sitios fijos: el juego a la izquierda, tu en medio y
+   los ajustes a la derecha. En telefono el rotulo no se pinta, asi que
+   quedan dos: tu a la izquierda y los ajustes a la derecha.
+
+   Que se dejen tocar lo da la regla de .barra > * de ahi arriba: la barra
+   entera es pointer-events:none para no tapar el sobre, y son sus hijos los
+   que lo recuperan. */
+.barra-utiles{display:flex;gap:5px;flex:0 0 auto;margin-left:auto}
 .icono{width:20px;height:20px;display:grid;place-items:center;cursor:pointer;
   padding:0;background:transparent;border:1px solid var(--line);color:var(--dim)}
 .icono svg{width:11px;height:11px;display:block;fill:currentColor}
@@ -907,10 +936,22 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 /* El selector de serie. Va encima del sobre y solo sale cuando hay mas de una.
    Cada boton se tiñe del color de su serie con --c, que lo pone la pagina desde
    lo que diga el catalogo: aqui no hay ningun color escrito a mano. */
-.series{display:flex;gap:6px;justify-content:center;margin:0 0 10px;flex-wrap:wrap}
+/* El mismo hueco que entre los botones de abajo: son dos filas de lo mismo,
+   cosas que se tocan, y con 6px aqui y 9 alli no parecian de la misma casa. */
+.series{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+/* Esto elige QUE sobre abres: cambia el color de toda la pantalla y lo que
+   te va a tocar. Estuvo en 6px y 27px de alto, mas chico que cualquier otra
+   cosa que se toque en el inicio, justo cuando los botones de abajo subieron
+   a 44. Ahora va a 8px, el mismo de .btn, y a 44 de alto.
+
+   Los dos del mismo ancho aunque los nombres midan distinto: son las dos
+   caras de una misma eleccion, y con anchos distintos el mas largo parecia
+   el importante. El 136 es el mismo suelo que usa la rejilla de .botonera. */
 .serie-b{background:#0b0b0b;border:1px solid var(--line);color:var(--dim);
-  font-family:var(--pix);font-size:6px;letter-spacing:.08em;padding:7px 10px;
-  cursor:pointer;line-height:1.8}
+  font-family:var(--pix);font-size:8px;letter-spacing:.08em;
+  min-width:136px;min-height:44px;padding:8px 12px;
+  display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;line-height:1.5}
 .serie-b:hover,.serie-b:focus-visible{outline:none;border-color:var(--c,var(--hot));color:var(--c,var(--hot))}
 .serie-b[aria-pressed="true"]{border-color:var(--c,var(--hot));color:var(--c,var(--hot))}
 /* ===== el perfil ===== */
@@ -1296,9 +1337,10 @@ button.perf-r:hover,button.perf-r:focus-visible{outline:none;border-color:var(--
    hayas abierto el panel (de eso se encarga pintaAviso). */
 .btn.avisa{border-color:var(--hot);color:var(--hot)}
 /* En la esquina y no al lado del texto: puesta en linea le robaba ancho, y en
-   escritorio MODO BATALLA, que es el nombre mas largo, se partia en dos lineas
-   mientras los otros cinco se quedaban en una. Ahi arriba no le quita sitio a
-   nadie y se lee igual. El -1px la monta sobre el borde, como un sello. */
+   una columna estrecha MODO BATALLA, que es el nombre mas largo de los tres
+   que la llevan, se partia en dos lineas mientras los otros se quedaban en
+   una. Ahi arriba no le quita sitio a nadie y se lee igual. El -1px la monta
+   sobre el borde, como un sello. */
 .chapa{position:absolute;top:-1px;right:-1px;display:grid;place-items:center;
   min-width:15px;height:15px;padding:0 3px;
   background:var(--hot);color:#070707;font-size:8px;line-height:1}
@@ -1808,14 +1850,29 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
     <rect x="5" y="3" width="2" height="2"/>
     <rect x="1" y="5" width="6" height="2"/><rect x="1" y="7" width="5" height="1"/>
   </g>
-  <!-- Actualizar son dos flechas opuestas y no el circulo con punta de siempre:
-       a nueve pixeles de lado el circulo se come el hueco y la punta, y acaba
-       pareciendo un aro sin mas. -->
+  <!-- Actualizar: una flecha gorda bajando sobre una raya.
+
+       No es el circulo con punta de siempre, y no por gusto. A once pixeles,
+       que es el tamaño al que esto se ve de verdad, el aro se come el hueco y
+       la punta y queda una O abollada: se probaron ocho dibujos, cuatro de
+       ellos redondos, y ninguno redondo se lee. El aro empieza a funcionar a
+       dieciocho, y dieciocho no caben en esta barra.
+
+       Tampoco son flechas finas. Estuvieron aqui dos barras horizontales con
+       un tope encima de cada una, y eso no son flechas: son dos faders, el
+       icono de ajustes de toda la vida. Rick lo leyo asi nada mas verlo. En
+       vertical pasaba igual, porque una raya con un travesaño es un fader
+       puesto de pie. Lo unico que aguanta este tamaño son las manchas:
+       triangulos macizos, sin linea de un pixel que se pueda confundir.
+
+       Dice "traete lo nuevo" y no "da la vuelta", que es lo que el boton
+       hace de verdad: pedir la pagina otra vez para quedarte con la ultima
+       version. La raya de abajo es la que lo separa de una descarga a secas. -->
   <g id="ico-act">
-    <rect x="6" y="1" width="2" height="1"/><rect x="0" y="2" width="9" height="1"/>
-    <rect x="6" y="3" width="2" height="1"/>
-    <rect x="1" y="5" width="2" height="1"/><rect x="0" y="6" width="9" height="1"/>
-    <rect x="1" y="7" width="2" height="1"/>
+    <rect x="3" y="0" width="3" height="3"/>
+    <rect x="1" y="3" width="7" height="1"/><rect x="2" y="4" width="5" height="1"/>
+    <rect x="3" y="5" width="3" height="1"/><rect x="4" y="6" width="1" height="1"/>
+    <rect x="1" y="8" width="7" height="1"/>
   </g>
   <g id="ico-sal">
     <rect x="4" y="0" width="1" height="3"/>
@@ -2076,29 +2133,44 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
   <div class="col-in" role="dialog" aria-label="Como se juega">
     <div class="col-cab">
       <p class="col-tit">COMO SE JUEGA</p>
-      <p class="col-num" id="reglas-num">31 cartas</p>
+      <p class="col-num" id="reglas-num"></p>
       <button class="btn" id="reglas-cerrar" type="button">CERRAR</button>
     </div>
     <ol class="reglas-lista">
-      <li><b>Los sobres.</b> Nuevo sobre disponible cada cuatro horas, siempre en punto: 2:00,
-        6:00, 10:00, 14:00, 18:00 y 22:00. Si no entras no pierdes ninguno: se
-        te van guardando y los abres todos juntos cuando vuelvas.</li>
+      <li><b>Los sobres.</b> Nuevo sobre cada cuatro horas, siempre en punto: 2:00,
+        6:00, 10:00, 14:00, 18:00 y 22:00. Si no entras no pierdes ninguno: se te
+        van guardando hasta veinticinco y los abres todos juntos cuando vuelvas.</li>
+      <li><b>Las dos series.</b> La Serie 31 y la Expansion 1. Antes de abrir
+        eliges de cual lo quieres, y se queda puesta la que elegiste la ultima
+        vez. Los sobres de regalo y los de BATALLA no dejan elegir: esos
+        reparten de las dos.</li>
       <li><b>Las cartas.</b> Cada sobre trae una carta de su serie, al azar.</li>
       <li><b>Las estrellas.</b> De una a cinco, y dicen lo dificil que es que
-        salga. Una de cinco estrellas aparece una vez cada diecinueve sobres.</li>
+        salga. Una de cinco estrellas sale una vez cada treinta y siete sobres
+        de la Serie 31, y una de cada veintisiete en la Expansion.</li>
       <li><b>Los cambios.</b> Cualquier carta tuya se cambia con los demas
-        invitados desde INTERCAMBIOS, una por una. No hace falta que la
+        jugadores desde INTERCAMBIOS, una por una. No hace falta que la
         tengas repetida, asi que mira bien antes de dar tu unica copia.</li>
       <li id="regla-kit" hidden><b>El kit.</b> A una semana del evento todos
         recibieron cinco sobres de golpe, y quien entra ahora arranca con
         ellos.</li>
+      <li><b>Los amigos.</b> Desde AMIGOS mandas y aceptas solicitudes. De un
+        amigo ves cuantas copias tiene de cada carta, le retas sin buscarlo en
+        la lista entera y le puedes invitar a una loteria.</li>
+      <li><b>MODO BATALLA.</b> Cinco cartas en la mano, contra otro jugador o
+        contra la maquina. Manda el elemento: planta gana a agua, agua a fuego
+        y fuego a planta; si los dos son el mismo, gana la de mas estrellas.
+        Se lleva la partida quien junte tres rondas que cierren, y eso es tres
+        del mismo elemento o una de cada uno. A un mismo rival le puedes retar
+        tres veces al dia, y cada tres victorias te ganas un sobre.</li>
+      <li><b>LOTERIA (BETA).</b> Armas tu tabla con doce cartas de tu propia
+        coleccion, invitas a tus amigos a una sala de dos a ocho y gana quien
+        la llene primero. Si dos la llenan en el mismo canto, ganan las dos.</li>
       <li><b>Las STRICKES.</b> Una de cada ciento cuarenta y siete cartas sale
         dorada. Vale cinco estrellas mas que la normal y vive en su propia
         pestaña: no cuenta para la coleccion, y solo se cambia por otra STRICKE.</li>
       <li><b>La forja.</b> Once copias de una misma carta se funden en una
         STRICKE: te quedas con la tuya y las otras diez se doran.</li>
-      <li><b>El final.</b> El 23, dia del evento, caen cada hora. El
-        ultimo, a las 23:00.</li>
     </ol>
   </div>
 </div>
