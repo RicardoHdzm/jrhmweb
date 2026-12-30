@@ -4842,6 +4842,42 @@ console.log("\n--- el tema claro ---");
   vale(/tarjeta\.style\.setProperty\("--acento"/.test(pagina) &&
     !/^\s*cuerpo\.style\.setProperty\("--acento"/m.test(pagina),
     "y el elegido tambien");
+
+  // LOS HALOS. El tema oscuro marca con LUZ: un resplandor blanco dice 'esta
+  // la tienes'. Invertido no es un resplandor, es una mancha oscura alrededor.
+  // En claro se marca con peso —una sombra de las que levantan— y los
+  // resplandores de texto se quitan.
+  for (const v of ["--halo", "--halo-fuerte", "--halo-texto", "--halo-oro", "--oro-tenue"]) {
+    vale((pagina.match(new RegExp(v + ':', 'g')) || []).length >= 3,
+      v + " esta en las tres paletas");
+  }
+  {
+    const claro = pagina.slice(pagina.indexOf("html.claro{"));
+    vale(/--halo-texto:none;/.test(claro),
+      "en claro un resplandor de texto no existe, que sobre blanco no aporta nada");
+    vale(/--halo:0 1px 3px rgba\(0,0,0,/.test(claro),
+      "y el de una ficha es una sombra que la levanta, con desplazamiento");
+  }
+  vale(/\.mini-c\.tengo\{border-color:var\(--hot\);box-shadow:var\(--halo\)\}/.test(pagina),
+    "la casilla que ya tienes usa el halo y no un resplandor escrito a mano");
+  
+  // UN HUECO VACIO NO ES UNA ILUSTRACION. El marco se queda oscuro porque la
+  // ilustracion lo es; la carta que NO tienes no lleva nada dentro, y en claro
+  // un cuadrado negro macizo pasa a ser lo que mas grita de la pantalla.
+  vale(/\.mini-c:not\(\.falta\) \.mini-v/.test(pagina),
+    "el marco solo se fija oscuro cuando de verdad hay algo que enseñar");
+  vale(/\.perf-r:not\(\.no\)/.test(pagina), "y lo mismo el retrato de un perfil sin carta");
+  vale(!/\.mini-v\{[^}]*background:#000/.test(pagina),
+    "y su fondo sale de la paleta que le toque, no de un negro escrito a mano");
+  vale(/html\.claro \.mini-c\.falta \.mini-v::after\{opacity:/.test(pagina),
+    "las rayas de un hueco vacio se quedan tenues: no hay nada que texturizar");
+  vale(/html\.claro \.mini-c\.falta \.mini-el\{filter:none\}/.test(pagina),
+    "y su icono pierde la sombra, que estaba para despegarlo de una ilustracion");
+  
+  // El dorado de claro. #8a6a00 pasaba el contraste pero leia a verde oliva.
+  vale(/--oro:#8a6000;/.test(pagina), "el dorado de claro es el calido, no el oliva");
+  // Y el canal de una barra a cero tiene que seguir viendose como una barra.
+  vale(/--surco:#d5d1c7;/.test(pagina), "el canal de las barras se ve aunque esten a cero");
 }
 
 console.log("\n--- los avisos al telefono ---");
