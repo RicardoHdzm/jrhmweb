@@ -863,8 +863,8 @@ console.log("\n--- el perfil ---");
   vale(JSON.stringify(suyo).indexOf("@") < 0, "sin el correo de nadie");
   vale(suyo.sobres === undefined, "ni cuantos sobres ha abierto");
 
-  // La maquina no es una persona: tiene todas las cartas y ganaria cualquier
-  // comparacion que se mire.
+  // La maquina no es una persona: no colecciona ni abre sobres, asi que un
+  // perfil suyo estaria vacio.
   const maq = sql("SELECT id FROM usuarios WHERE correo = 'maquina@jrhm.local'")[0];
   if (maq) vale((await unoP("perfil?id=" + maq.id)).status === 404, "la maquina no tiene perfil");
 
@@ -1362,6 +1362,101 @@ console.log("\n--- los amigos ---");
     "y la lista de amigos de detras se refresca");
 
   sql("DELETE FROM amigos");
+}
+
+console.log("\n--- la maquina juega con lo tuyo ---");
+{
+  // EL UNICO TEST QUE JUEGA UNA BATALLA DE VERDAD.
+  //
+  // Todo el modo batalla estaba cubierto solo por guardas de codigo: se
+  // comprobaba que las lineas pusieran lo que tenian que poner, nunca que al
+  // jugar saliera lo que tenia que salir. Por eso lo de las series cerradas lo
+  // encontro la gente jugando el dia de la fiesta y no la suite.
+  //
+  // Aqui se le dan a una persona TRES cartas contadas, se reta a la maquina y
+  // se mira que de su mano no salga ni una que no sea de esas tres. Antes
+  // habria salido casi seguro: repartia de las 55 del catalogo, asi que con
+  // tres cartas tuyas la probabilidad de que sus cinco cayeran dentro de las
+  // tuyas era practicamente cero.
+  for (const t of TABLAS) sql("DELETE FROM " + t);
+  // El borrado de tablas se lleva tambien a la maquina, que la siembra
+  // schema.sql. Se vuelve a poner aqui en vez de saltarse la prueba: una
+  // prueba que se salta sola cuando falta algo no prueba nada el dia que ese
+  // algo falte de verdad.
+  sql(
+    "INSERT INTO usuarios (correo, nombre, alta, creado) SELECT 'maquina@jrhm.local', 'LA MAQUINA', 0, 0 " +
+      "WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE correo = 'maquina@jrhm.local')"
+  );
+  const yo = await entra("maqa@ejemplo.test", "Retadora", 0);
+  // QUIEN ES LA MAQUINA SE LE PREGUNTA AL SERVIDOR, igual que hace la pagina:
+  // viene en duelos.maquina. Leerlo de la base no vale, y costo entenderlo:
+  // el worker se guarda el id en memoria para ahorrarse una lectura por
+  // peticion, y esta suite vacia usuarios antes de empezar, asi que la maquina
+  // renace con otro id y el worker sigue con el de antes. Preguntandoselo a el
+  // los dos hablan del mismo, que es lo unico que importa aqui.
+  let maqD = (await yo("duelos")).datos.maquina;
+  vale(!!maqD && !!maqD.id, "el servidor dice contra quien se juega el VS CPU");
+
+  // Y AQUI SE PRUEBA QUE SE CURA SOLO.
+  //
+  // Al vaciar usuarios la maquina renace con otro id, y el worker sigue con el
+  // que tenia guardado: manda a todo el mundo a retar a una fila que ya no
+  // existe. Antes se quedaba asi hasta que el worker se reciclara por su
+  // cuenta, y el VS CPU contestaba "Ese invitado no existe" sin arreglo
+  // posible desde fuera. Ahora el primer reto que falla le hace olvidarlo.
+  const primero = maqD && maqD.id ? await yo("duelo", { contra: maqD.id }) : null;
+  if (primero && primero.datos && primero.datos.error) {
+    const despues = (await yo("duelos")).datos.maquina;
+    vale(!!despues && despues.id !== maqD.id,
+      "un id de maquina que ya no existe se olvida en cuanto falla, no se queda clavado");
+    const enLaBase = sql("SELECT id FROM usuarios WHERE correo = 'maquina@jrhm.local'")[0];
+    vale(!!enLaBase && !!despues && despues.id === enLaBase.id,
+      "y el que pasa a decir es el que esta de verdad en la base");
+    maqD = despues;
+  }
+
+  if (maqD && maqD.id) {
+    const idYo = sql("SELECT id FROM usuarios WHERE correo = 'maqa@ejemplo.test'")[0].id;
+    // Tres de elementos distintos, para que la partida pueda avanzar.
+    const MIAS = ["001", "002", "003"];
+    const ahoraM = Date.now();
+    for (const n of MIAS) {
+      sql("INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (" + idYo + ", '" + n + "', 'sobre', " + ahoraM + ")");
+    }
+
+    const reto = primero && primero.datos && !primero.datos.error
+      ? primero
+      : await yo("duelo", { contra: maqD.id });
+    vale(reto.datos && reto.datos.empezo === true,
+      "retar a la maquina empieza la partida sin esperar a nadie" +
+      (reto.datos && reto.datos.error ? " (" + reto.datos.error + ")" : ""));
+    if (!reto.datos || !reto.datos.id) throw new Error("sin duelo que mirar: " + JSON.stringify(reto.datos));
+    const fila = sql("SELECT mano_reta, mano_contra FROM duelos WHERE id = " + reto.datos.id)[0];
+    const suya = JSON.parse(fila.mano_contra || "[]");
+    const mia = JSON.parse(fila.mano_reta || "[]");
+    vale(suya.length === 5 && mia.length === 5, "las dos manos salen llenas (" + mia.length + " y " + suya.length + ")");
+    const fuera = suya.filter((n) => MIAS.indexOf(n) < 0);
+    vale(fuera.length === 0,
+      "y en la mano de la maquina no hay NI UNA carta que tu no tengas (" +
+      (fuera.length ? fuera.join() : "ninguna") + ")");
+    vale(mia.every((n) => MIAS.indexOf(n) >= 0), "la tuya tampoco, que sale de donde siempre");
+
+    // Y la carta que entra al acabarse una ronda sale del mismo sitio: si el
+    // relleno se olvidara del espejo, la maquina volveria al catalogo a mitad
+    // de partida y eso no se nota mirando una mano, solo jugando.
+    const puso = await yo("duelo-pone", { id: reto.datos.id, carta: mia[0] });
+    vale(puso.status === 200, "se puede poner una carta");
+    const tras = sql("SELECT mano_reta, mano_contra FROM duelos WHERE id = " + reto.datos.id)[0];
+    const suya2 = JSON.parse(tras.mano_contra || "[]");
+    vale(suya2.filter((n) => MIAS.indexOf(n) < 0).length === 0,
+      "y despues de una ronda su mano sigue sin ninguna que tu no tengas");
+
+    // Con tres cartas distintas y cinco huecos, la mano REPITE. Eso ya pasaba
+    // con las personas y es lo correcto: una coleccion corta se nota en la
+    // mano, que es justo para lo que se quito el "una de cada" el 18 dic.
+    vale(new Set(suya).size <= MIAS.length,
+      "con tres cartas, su mano de cinco repite, igual que la tuya");
+  }
 }
 
 console.log("\n--- el catálogo ---");
@@ -3938,8 +4033,9 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   vale(!/VALUES \(\d+, *'maquina@jrhm\.local'/.test(esq),
     "sin id pinchado a mano, que moveria la secuencia de los invitados");
 
-  // No tiene cartas sembradas: la mano se le echa del catalogo, asi que las
-  // tiene todas y seguira teniendolas cuando entre el set 2.
+  // No tiene cartas sembradas, y no hace falta: juega con la coleccion del
+  // rival, y el catalogo le queda de respaldo para cuando no hay rival a
+  // quien copiar.
   vale(!/INSERT INTO cartas[\s\S]{0,200}maquina/.test(esq),
     "no se le siembran cartas: las saca del catalogo");
   // SU MANO SALE DEL CATALOGO, PERO SOLO DE LO ABIERTO. Esto es lo que mas
@@ -3960,15 +4056,67 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
     /CARTAS\.filter\(\(c\) => serieAbierta\(c\.serie, ahora\)\)/.test(fuente) &&
     !/CARTAS\.map\(\(c\) => c\.num\)/.test(fuente),
     "la maquina reparte SOLO de series abiertas, nunca de una que no ha salido");
-  vale(/if \(usuario === \(await idMaquina\(db\)\)\) return reparteMaquina\(mano, cuantas\);/.test(fuente),
+  vale(/if \(usuario === \(await idMaquina\(db\)\)\) \{/.test(fuente),
     "y reparte la reconoce");
+
+  // PERO LO NORMAL YA NO ES EL CATALOGO: JUEGA CON TU COLECCION.
+  //
+  // Tenia las 55 y tu las que llevaras abiertas, y como los empates del mismo
+  // elemento los gana la de mas estrellas, eso no era un rival: era una
+  // coleccion entera contra la tuya. El unico modo de un jugador se jugaba
+  // siempre cuesta arriba.
+  vale(/const suyas = await reparte\(db, rival, mano, cuantas\);/.test(fuente),
+    "la maquina reparte de la coleccion del rival");
+  // Recursivo a proposito: asi no solo saca de tus cartas, las saca con TUS
+  // MISMAS REGLAS (el DISTINCT, el no repetir en la mano, el relleno cuando se
+  // acaban) y no hay dos repartos que puedan separarse con el tiempo.
+  vale(/async function reparte\(db, usuario, mano, cuantas, rival\)/.test(fuente),
+    "y lo hace llamandose a si misma, con las mismas reglas que tu");
+  // El respaldo importa tanto como el reparto: sin rival a quien copiar, o si
+  // al rival le borraron las cartas a media partida, una mano vacia dejaria a
+  // la maquina sin carta que poner y la partida colgada para siempre.
+  vale(/if \(rival === undefined \|\| rival === null \|\| rival === usuario\) \{/.test(fuente),
+    "sin rival a quien copiar se cae al catalogo, que es lo que hacia antes");
+  vale(/return suyas\.length \? suyas : reparteMaquina\(mano, cuantas\);/.test(fuente),
+    "y tambien si el rival se quedo sin cartas, que una mano vacia cuelga la partida");
+  // Y todos los sitios donde se reparte tienen que decirle quien es el rival:
+  // uno que se olvide deja a la maquina sacando del catalogo otra vez, y eso
+  // no se notaria mirando una partida, solo jugando muchas.
+  for (const [donde, que] of [
+    [/const suMano = await reparte\(db, contra, \[\], MANO, usuario\.id\);/, "al retarla"],
+    [/const manoReta = await reparte\(db, d\.reta, \[\], MANO, d\.contra\);/, "al aceptar un reto (quien reta)"],
+    [/const manoContra = await reparte\(db, d\.contra, \[\], MANO, d\.reta\);/, "al aceptar un reto (quien recibe)"],
+    [/nuevaR\.push\(\.\.\.\(await reparte\(db, d\.reta, nuevaR, 1, d\.contra\)\)\);/, "y la carta que entra cada ronda"],
+    [/nuevaC\.push\(\.\.\.\(await reparte\(db, d\.contra, nuevaC, 1, d\.reta\)\)\);/, "y la del otro lado"],
+  ]) vale(donde.test(fuente), "se dice quien es el rival " + que);
+  vale(!/await reparte\(db, [a-z.]+, [a-zA-Z[\]]+, (MANO|1)\)/.test(fuente),
+    "y no queda ningun reparto sin rival");
+
+  // EL ID DE LA MAQUINA SE GUARDA EN MEMORIA, Y SE SABE SOLTAR.
+  //
+  // Guardarlo ahorra una lectura por peticion y con la base al 78% de su tope
+  // eso vale la pena. Lo que no vale es que no haya vuelta atras: si la fila
+  // pasa a tener otro id —una base restaurada, un borrado— el worker manda a
+  // todo el mundo a retar a un id muerto, el VS CPU contesta "Ese invitado no
+  // existe" y no hay forma de arreglarlo desde fuera; solo esperar a que el
+  // worker se recicle por su cuenta, y nadie sabe cuando es eso.
+  vale(/function olvidaMaquina\(\) \{/.test(fuente) && /MAQ_ID = null;/.test(fuente),
+    "el worker puede soltar el id que tiene guardado");
+  vale(/if \(contra === \(await idMaquina\(db\)\)\) olvidaMaquina\(\);/.test(fuente),
+    "y lo suelta justo cuando retar a la maquina da que no existe");
+  // La lectura extra solo ocurre cuando ALGO YA FALLO: en el camino bueno la
+  // fila del rival ya se habia leido, asi que esto no cuesta nada.
+  vale(/const otro = await db\.prepare\(.SELECT id, nombre FROM usuarios WHERE id = \?.\)\.bind\(contra\)[\s\S]{0,80}?if \(!otro\) \{/.test(fuente),
+    "y solo despues de que la lectura que ya se hacia no encuentre a nadie");
   // Y las partidas que ya estaban empezadas se curan solas. RELLENANDO, que es
   // la parte delicada: quitar sin rellenar dejaria a la maquina sin carta que
   // poner y la partida colgada esperando para siempre. Eso seria peor.
-  vale(/function manoVisible\(mano\)/.test(fuente) &&
-    /return vale\.concat\(reparteMaquina\(vale, mano\.length - vale\.length\)\)/.test(fuente),
+  vale(/async function manoVisible\(db, mano, rival\)/.test(fuente) &&
+    /const nuevas = await reparte\(db, rival, vale, faltan\);/.test(fuente),
     "y una mano con cartas de una serie cerrada se limpia y se RELLENA");
-  vale(/const suMano = manoVisible\(leeLista\(d\.mano_contra\)\)/.test(fuente) &&
+  vale(/return vale\.concat\(nuevas\.length \? nuevas : reparteMaquina\(vale, faltan\)\);/.test(fuente),
+    "rellenando de lo tuyo, y del catalogo solo si de lo tuyo no sale nada");
+  vale(/const suMano = await manoVisible\(db, leeLista\(d\.mano_contra\), d\.reta\)/.test(fuente) &&
     /mano_contra = \?/.test(fuente),
     "se repasa antes de jugar, y se guarda repasada");
 

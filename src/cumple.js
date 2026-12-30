@@ -1364,8 +1364,8 @@ async function perfil(request, env) {
     .prepare('SELECT id, nombre, creado, avatar, color, correo FROM usuarios WHERE id = ?')
     .bind(id)
     .first();
-  // La maquina no tiene perfil: no es una persona, tiene todas las cartas y
-  // saldria la primera en cualquier cosa que se mire.
+  // La maquina no tiene perfil: no es una persona. No colecciona ni abre
+  // sobres, asi que no habria nada que enseñar.
   if (!fila || fila.correo === CORREO_MAQUINA) return mal('No encontramos a esa persona.', 404);
 
   // Si sois amigos. En el tuyo no se pregunta: ahi ya puedes verlo todo.
@@ -2150,9 +2150,23 @@ async function idMaquina(db) {
   return f ? f.id : null;
 }
 
-// Su mano sale del catalogo y no de la tabla de cartas: las tiene todas,
-// siempre, y cuando entre el set 2 las tendra tambien sin tocar nada. Sin
-// repetir dentro de la misma mano, igual que las de verdad.
+// SE OLVIDA DEL ID CUANDO RESULTA QUE NO EXISTE.
+//
+// Guardarlo en memoria ahorra una lectura por peticion, y con la base al 78%
+// de su tope eso vale la pena. Pero si la fila deja de tener ese id —una base
+// restaurada, un borrado— el worker seguiria mandando a todo el mundo a retar
+// a un id muerto: el VS CPU contestaria 'Ese invitado no existe' y no habria
+// manera de arreglarlo desde fuera, solo esperar a que el worker se reciclara
+// solo. Olvidarlo cuesta una lectura y SOLO cuando algo ya ha fallado.
+function olvidaMaquina() {
+  MAQ_ID = null;
+}
+
+// EL RESPALDO, no el reparto de siempre: la maquina juega con la coleccion
+// del rival (ver reparte). Esto solo se usa cuando no hay rival a quien
+// copiar, o cuando el rival se quedo sin cartas a media partida, porque una
+// mano vacia cuelga la partida y eso seria peor. Sin repetir dentro de la
+// misma mano, igual que las de verdad.
 //
 // SOLO DE SERIES ABIERTAS, y esto no es un detalle. El catalogo que recibe el
 // navegador trae nada mas lo abierto, asi que una carta de una serie que aun
@@ -2180,8 +2194,8 @@ function reparteMaquina(mano, cuantas) {
 
 // Lo que juega: una de su mano, al azar. No mira la carta que le acabas de
 // poner, que esta boca abajo, asi que decide con la misma informacion que
-// tendrias tu. Con todas las cartas ya tiene bastante ventaja en los empates
-// del mismo elemento, que los gana la de mas estrellas.
+// tendrias tu. Y juega con tu misma coleccion, asi que en los empates del
+// mismo elemento —que los gana la de mas estrellas— no parte con ventaja.
 // Quita de una mano lo que la pantalla del rival no sabria dibujar y rellena
 // el hueco con algo que si. Es para las partidas que ya estaban empezadas
 // cuando se arreglo lo de arriba, y para el dia que una serie se cierre.
@@ -2189,14 +2203,20 @@ function reparteMaquina(mano, cuantas) {
 // RELLENA, no se limita a quitar: una mano vacia dejaria a la maquina sin
 // carta que poner, y la partida colgada esperando para siempre una jugada que
 // no llega. Eso seria peor que el problema que arregla.
-function manoVisible(mano) {
+async function manoVisible(db, mano, rival) {
   const ahora = Date.now();
   const vale = mano.filter((n) => {
     const c = POR_NUM.get(n);
     return c && serieAbierta(c.serie, ahora);
   });
   if (vale.length === mano.length) return mano;
-  return vale.concat(reparteMaquina(vale, mano.length - vale.length));
+  // El hueco se rellena de la coleccion del rival, como todo lo que juega la
+  // maquina. Si de ahi no saliera nada —te borraron las cartas a media
+  // partida— se tira de la baraja entera antes que dejarla sin carta que
+  // poner, que colgaria la partida esperando una jugada que no llega.
+  const faltan = mano.length - vale.length;
+  const nuevas = await reparte(db, rival, vale, faltan);
+  return vale.concat(nuevas.length ? nuevas : reparteMaquina(vale, faltan));
 }
 
 function juegaMaquina(mano) {
@@ -2237,7 +2257,19 @@ async function partidasDeHoy(db, a, b, ahora) {
   return f.n || 0;
 }
 
-async function reparte(db, usuario, mano, cuantas) {
+// LA MAQUINA JUEGA CON TU COLECCION, NO CON TODAS LAS CARTAS.
+//
+// Tenia las 55 y tu las que llevaras abiertas. Como los empates del mismo
+// elemento los gana la de mas estrellas, eso no era un rival: era una
+// coleccion completa contra la tuya, y el unico modo de un jugador se jugaba
+// siempre cuesta arriba. Ahora reparte de LO MISMO que tu, asi que la
+// partida se decide por la mano y no por quien tiene mas cartas.
+//
+// Se hace recursivo a proposito, llamando a reparte con tu id: asi la
+// maquina no solo saca de tus cartas, las saca con TUS MISMAS REGLAS —el
+// DISTINCT, el no repetir en la mano, el relleno cuando se acaban— y no hay
+// dos repartos que puedan separarse con el tiempo.
+async function reparte(db, usuario, mano, cuantas, rival) {
   // DISTINCT: cada carta que tienes pesa una vez, tengas una copia o diez.
   //
   // Antes salia una fila por carta fisica, asi que tener tres copias de una
@@ -2259,8 +2291,16 @@ async function reparte(db, usuario, mano, cuantas) {
   //
   // De paso, forjar once copias en una STRICKE ya no te cambia las
   // probabilidades sin avisar: antes te quitaba diez papeletas de la bolsa.
-  // La maquina no tiene cartas en la tabla; las suyas son todas las que hay.
-  if (usuario === (await idMaquina(db))) return reparteMaquina(mano, cuantas);
+  // La maquina no tiene cartas en la tabla: usa las del rival. Sin rival a
+  // quien copiar —o si por lo que sea fuera ella misma— se cae a la baraja
+  // entera, que es lo que hacia siempre y deja la partida en marcha.
+  if (usuario === (await idMaquina(db))) {
+    if (rival === undefined || rival === null || rival === usuario) {
+      return reparteMaquina(mano, cuantas);
+    }
+    const suyas = await reparte(db, rival, mano, cuantas);
+    return suyas.length ? suyas : reparteMaquina(mano, cuantas);
+  }
 
   const filas = await db
     .prepare('SELECT DISTINCT num FROM cartas WHERE usuario = ? AND gold = 0')
@@ -2335,7 +2375,13 @@ async function creaDuelo(request, env, ctx) {
 
   const db = env.CUMPLE_DB;
   const otro = await db.prepare('SELECT id, nombre FROM usuarios WHERE id = ?').bind(contra).first();
-  if (!otro) return mal('Ese invitado no existe.');
+  if (!otro) {
+    // Si a quien no existe es justo al que llamamos la maquina, lo que esta
+    // viejo es lo que tenemos guardado. Se olvida: la siguiente vez que la
+    // pantalla pregunte por sus duelos ya le llegara el id bueno.
+    if (contra === (await idMaquina(db))) olvidaMaquina();
+    return mal('Ese invitado no existe.');
+  }
 
   const ahora = Date.now();
 
@@ -2349,7 +2395,8 @@ async function creaDuelo(request, env, ctx) {
   const maq = await idMaquina(db);
   const esMaquina = maq !== null && contra === maq;
 
-  // A la maquina no se le pregunta si tiene cartas: las tiene todas.
+  // A la maquina no se le pregunta si tiene cartas: juega con las tuyas, y
+  // que tengas alguna se acaba de mirar ahi arriba.
   if (!esMaquina) {
     const suyas = await db
       .prepare('SELECT COUNT(*) AS n FROM cartas WHERE usuario = ? AND gold = 0')
@@ -2409,9 +2456,10 @@ async function creaDuelo(request, env, ctx) {
   // pulse el boton, asi que la partida nace ya empezada y con las dos manos
   // echadas. Es el unico sitio donde se crea un duelo en 'jugando'.
   if (esMaquina) {
-    const miMano = await reparte(db, usuario.id, [], MANO);
+    const miMano = await reparte(db, usuario.id, [], MANO, contra);
     if (!miMano.length) return mal('Abre un sobre antes de retar a nadie.');
-    const suMano = reparteMaquina([], MANO);
+    // La suya sale de la tuya: el rival a copiar eres tu.
+    const suMano = await reparte(db, contra, [], MANO, usuario.id);
     const r = await db
       .prepare(
         `INSERT INTO duelos (reta, contra, estado, mano_reta, mano_contra, creado, movido)
@@ -2530,8 +2578,8 @@ async function respondeDuelo(request, env, ctx) {
     .first();
   if (otroJuega) return mal('Uno de los dos ya esta en una batalla.');
 
-  const manoReta = await reparte(db, d.reta, [], MANO);
-  const manoContra = await reparte(db, d.contra, [], MANO);
+  const manoReta = await reparte(db, d.reta, [], MANO, d.contra);
+  const manoContra = await reparte(db, d.contra, [], MANO, d.reta);
   if (!manoReta.length || !manoContra.length) return mal('Alguno de los dos se quedo sin cartas.');
 
   const puesto = await db
@@ -2606,7 +2654,7 @@ async function poneDuelo(request, env, ctx) {
     // La mano se repasa antes de jugar: si trae algo de una serie cerrada se
     // cambia por algo que el rival pueda ver. Se guarda ademas de usarse, que
     // si no habria que repasarla otra vez en cada ronda.
-    const suMano = manoVisible(leeLista(d.mano_contra));
+    const suMano = await manoVisible(db, leeLista(d.mano_contra), d.reta);
     const suya = juegaMaquina(suMano);
     if (suya) {
       await db
@@ -2632,8 +2680,8 @@ async function poneDuelo(request, env, ctx) {
   // Sale la carta jugada (una copia, no todas las iguales) y entra una nueva.
   const nuevaR = quitaUna(leeLista(d.mano_reta), d.pone_reta);
   const nuevaC = quitaUna(leeLista(d.mano_contra), d.pone_contra);
-  nuevaR.push(...(await reparte(db, d.reta, nuevaR, 1)));
-  nuevaC.push(...(await reparte(db, d.contra, nuevaC, 1)));
+  nuevaR.push(...(await reparte(db, d.reta, nuevaR, 1, d.contra)));
+  nuevaC.push(...(await reparte(db, d.contra, nuevaC, 1, d.reta)));
 
   const ganaReta = rondas.filter((x) => x.g === 'reta').map((x) => x.r);
   const ganaContra = rondas.filter((x) => x.g === 'contra').map((x) => x.c);

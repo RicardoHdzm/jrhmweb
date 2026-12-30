@@ -1085,6 +1085,11 @@ button.mini-c:hover,button.mini-c:focus-visible{background:#141414;outline:none;
 
    Si alguien vuelve a meter algo en esta cara, NO hay que retocar ningun
    numero: la tira cede el sitio sola. */
+/* Se probo a darle un minimo de dos filas, porque la ventana se queda en una
+   fila justa. NO SE PUEDE: el min-height:0 es lo que impide que esta tira
+   mande en el alto de la tarjeta, y con 92px el perfil crecia 22px SIEMPRE,
+   tambien sin estar editando, porque las dos caras comparten celda. Una
+   ventana corta que se desplaza es mejor que una tarjeta mas alta para todos. */
 .perf-dorso .perf-elige{margin-top:0;flex:1 1 0;min-height:0;max-height:max-content;
   overflow-y:auto;padding-right:2px}
 /* El boton y, al lado, en que estado esta. El boton dice lo que pasa al
@@ -1246,7 +1251,23 @@ button.perf-r:hover,button.perf-r:focus-visible{outline:none;border-color:var(--
    sale con borde solido, el signo en claro y el cursor de mano. Se queda como
    esta: lo unico que le faltaba era que la pista lo dijera. */
 
-.perf-elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px;margin-top:10px}
+/* LAS FILAS, A LO QUE MIDEN, Y NO A LO QUE QUEPA.
+
+   En el telefono esta rejilla vive dentro del dorso de la tarjeta, que tiene
+   el alto contado (se lo marca la cara de delante). Con las filas en auto, un
+   grid de alto fijo las reparte el hueco que hay: pedian 224px, habia 69, y
+   cada fila se quedaba en 10px. Las fichas llevan aspect-ratio, asi que
+   seguian midiendo sus 41px y se salian de su fila: las cinco filas se
+   pintaban unas ENCIMA de otras. Veintiocho parejas pisandose, medido.
+
+   min-content las clava a lo que miden y el dorso las desplaza, que para eso
+   ya tenia overflow-y:auto. align-content no sirve aqui: el problema es de
+   que tamano tiene la fila, no de donde se coloca. Probados los dos.
+
+   En escritorio no se veia porque ahi sobra alto y no habia nada que
+   repartir. */
+.perf-elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));
+  grid-auto-rows:min-content;gap:5px;margin-top:10px}
 .perf-e{aspect-ratio:16/9;border:1px solid var(--line);background:#0d0d0d;padding:0;cursor:pointer;
   overflow:hidden;position:relative}
 .perf-e img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.88)}
