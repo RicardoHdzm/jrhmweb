@@ -1030,7 +1030,7 @@ console.log("\n--- el perfil ---");
     "y en el de otra persona ni la coleccion ni el boton de compartir");
 
   // --- el color ---
-  vale(/#perf-cuerpo\{--acento:var\(--oro\)\}/.test(paginaP),
+  vale(/\.perf-carta\{--acento:var\(--oro\)\}/.test(paginaP),
     "el acento del perfil es una variable con el dorado por defecto");
   // En el cuerpo del perfil y NO en :root: fuera de aqui --oro significa
   // STRICKE, no "el color de fulano". La coleccion cuelga del panel pero fuera
@@ -1397,36 +1397,46 @@ console.log("\n--- la maquina juega con lo tuyo ---");
   let maqD = (await yo("duelos")).datos.maquina;
   vale(!!maqD && !!maqD.id, "el servidor dice contra quien se juega el VS CPU");
 
+  // LO PRIMERO, LAS CARTAS. Sin ellas cualquier reto falla por no tener con
+  // que jugar, y antes esto estaba despues: el reto de abajo fallaba por eso
+  // y la prueba del id se disparaba sin haber nada que curar.
+  const idYo = sql("SELECT id FROM usuarios WHERE correo = 'maqa@ejemplo.test'")[0].id;
+  // Tres de elementos distintos, para que la partida pueda avanzar.
+  const MIAS = ["001", "002", "003"];
+  const ahoraM = Date.now();
+  for (const n of MIAS) {
+    sql("INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (" + idYo + ", '" + n + "', 'sobre', " + ahoraM + ")");
+  }
+
   // Y AQUI SE PRUEBA QUE SE CURA SOLO.
   //
-  // Al vaciar usuarios la maquina renace con otro id, y el worker sigue con el
-  // que tenia guardado: manda a todo el mundo a retar a una fila que ya no
-  // existe. Antes se quedaba asi hasta que el worker se reciclara por su
-  // cuenta, y el VS CPU contestaba "Ese invitado no existe" sin arreglo
-  // posible desde fuera. Ahora el primer reto que falla le hace olvidarlo.
-  const primero = maqD && maqD.id ? await yo("duelo", { contra: maqD.id }) : null;
-  if (primero && primero.datos && primero.datos.error) {
+  // El worker guarda el id de la maquina en memoria para ahorrar una lectura
+  // por peticion, y con la base al 78% de su tope eso vale la pena. Lo que no
+  // valia es que no hubiera vuelta atras: si esa fila pasa a tener otro id
+  // —una base restaurada, un borrado, o esta misma suite, que vacia usuarios—
+  // el worker mandaba a todo el mundo a retar a un id muerto, el VS CPU
+  // contestaba "Ese invitado no existe" y no habia forma de arreglarlo desde
+  // fuera: solo esperar a que el worker se reciclara por su cuenta.
+  //
+  // Se le mueve el id A PROPOSITO en vez de esperar a que pase: asi esto
+  // prueba la cura siempre, y no solo los dias que el azar la provoque.
+  if (maqD && maqD.id) {
+    const viejo = maqD.id;
+    sql("UPDATE usuarios SET id = id + 1000 WHERE correo = 'maquina@jrhm.local'");
+    const enLaBase = sql("SELECT id FROM usuarios WHERE correo = 'maquina@jrhm.local'")[0].id;
+    vale(enLaBase !== viejo, "se le puede mover el id a la maquina, para probar esto");
+    const falla = await yo("duelo", { contra: viejo });
+    vale(!!(falla.datos && falla.datos.error),
+      "retar al id que ya no existe falla" +
+      (falla.datos && falla.datos.error ? " (" + falla.datos.error + ")" : ""));
     const despues = (await yo("duelos")).datos.maquina;
-    vale(!!despues && despues.id !== maqD.id,
-      "un id de maquina que ya no existe se olvida en cuanto falla, no se queda clavado");
-    const enLaBase = sql("SELECT id FROM usuarios WHERE correo = 'maquina@jrhm.local'")[0];
-    vale(!!enLaBase && !!despues && despues.id === enLaBase.id,
-      "y el que pasa a decir es el que esta de verdad en la base");
+    vale(!!despues && despues.id === enLaBase,
+      "y a la siguiente el worker ya dice el bueno: suelta el id muerto en vez de quedarse clavado");
     maqD = despues;
   }
 
   if (maqD && maqD.id) {
-    const idYo = sql("SELECT id FROM usuarios WHERE correo = 'maqa@ejemplo.test'")[0].id;
-    // Tres de elementos distintos, para que la partida pueda avanzar.
-    const MIAS = ["001", "002", "003"];
-    const ahoraM = Date.now();
-    for (const n of MIAS) {
-      sql("INSERT INTO cartas (usuario, num, origen, obtenida) VALUES (" + idYo + ", '" + n + "', 'sobre', " + ahoraM + ")");
-    }
-
-    const reto = primero && primero.datos && !primero.datos.error
-      ? primero
-      : await yo("duelo", { contra: maqD.id });
+    const reto = await yo("duelo", { contra: maqD.id });
     vale(reto.datos && reto.datos.empezo === true,
       "retar a la maquina empieza la partida sin esperar a nadie" +
       (reto.datos && reto.datos.error ? " (" + reto.datos.error + ")" : ""));
@@ -2241,7 +2251,8 @@ vale(!pagina.includes("@media (min-width:940px){ .mandos{width:920px} }"),
 }
 // El color sale del catalogo y no de la pagina: una serie nueva lo trae puesto
 // sin tocar nada aqui, y la que no trae se queda con el blanco de siempre.
-vale(/if\(s\.color\) b\.style\.setProperty\("--c", s\.color\);/.test(pagina),
+vale(/b\.style\.setProperty\("--c", s\.color\);/.test(pagina) &&
+      /b\.style\.setProperty\("--c-claro", paraClaro\(s\.color\)\);/.test(pagina),
   "cada serie pinta su boton de su color");
 vale(pagina.includes('.serie-b[aria-pressed="true"]{border-color:var(--c,var(--hot));color:var(--c,var(--hot))}'),
   "y el elegido lo usa, con el blanco de reserva");
@@ -2607,7 +2618,9 @@ vale(/\.mini-c\.repe \.mini-x\{color:var\(--hot\)\}/.test(pagina),
 // en un z-index mas alto que esa capa, asi que ahi hacen falta a mano, y
 // tienen que ser el mismo patron y no uno parecido.
 {
-  const rayas = "repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)";
+  // El color paso a variable (--sombra) con el tema claro; el patron, que
+  // es lo que esta guarda vigila, no se toco.
+  const rayas = "repeating-linear-gradient(0deg,var(--sombra) 0 1px,transparent 1px 3px)";
   vale((pagina.split(rayas).length - 1) === 4,
     "el patron de lineas esta escrito en cuatro sitios: la capa, la miniatura, la ventana del trato y la carta tapada del duelo");
   // Y cada uno en su regla. Se busca el selector y se mira si el patron cae
@@ -3450,7 +3463,11 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // Safari de incognito peta al leer y al escribir, y aqui eso tiraria el
   // repintado entero del sobre. Cada uso va dentro de su try.
   const almacen = (pagina.match(/localStorage\./g) || []).length;
-  const almacenGuardado = (pagina.match(/try\{ (?:return )?localStorage\./g) || []).length;
+  // Vale cualquier forma de meterlo en el try, no solo pegado a la llave: el
+  // de la cabecera, el que pone el tema antes de pintar, va dentro de un if.
+  // Lo que se vigila es que ninguno quede a la intemperie.
+  const almacenGuardado =
+    (pagina.match(/try\{ (?:return |if\()?localStorage\./g) || []).length;
   vale(almacen > 0 && almacen === almacenGuardado,
     "y cada uso del almacen del navegador va dentro de un try (" +
     almacenGuardado + " de " + almacen + ")");
@@ -3690,7 +3707,7 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
       // el texto (65% de 81 son 53, y el rotulo va de 59 a 72) y el rotulo sale
       // difuminado, con el fondo atravesandolo. Por eso la barra es solida y el
       // desvanecido va aparte, con alto fijo.
-      vale(/\.barra\{[^}]*background:#060606;/.test(pagina),
+      vale(/\.barra\{[^}]*background:var\(--bg\);/.test(pagina),
         "la barra de arriba es solida entera");
       vale(!/\.barra\{[^}]*linear-gradient/.test(pagina),
         "sin degradado por dentro, que en modo app se come el rotulo");
@@ -4604,8 +4621,11 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   vale(fuente.includes("const eraDuelo = !eraRegalo && dueloPendiente(usuario) > 0;") &&
     fuente.includes("WHERE usuario = ? AND abiertos < ganados"),
     "abrir uno gasta el premio, y la base impide gastarlo dos veces");
-  vale(pagina.includes(".sobre.es-duelo{--hot:#f58a20}"),
+  // El naranja vive en --batalla desde el tema claro: en el sobre es el de
+  // siempre, y fuera se oscurece para que se lea sobre claro.
+  vale(pagina.includes(".sobre.es-duelo{--hot:var(--batalla)}"),
     "el sobre de duelo es naranja");
+    vale(/--batalla:#f58a20;/.test(pagina), "y ese naranja es el de siempre");
   vale(pagina.includes('var esDuelo = !esRegalo && (SESION.duelosobre || 0) > 0;'),
     "y solo mientras le quede alguno por abrir");
   // El orden importa: el servidor gasta primero los de regalo, asi que el color
@@ -4729,11 +4749,100 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   // Los tres colores existen y son distintos entre si.
   for (const e of ELS) vale(pagina.includes(".el-" + e + "{color:"), "el color de " + e + " esta puesto");
   {
-    const cols = ELS.map((e) => (pagina.match(new RegExp("\\.el-" + e + "\\{color:(#[0-9a-f]{6})")) || [])[1]);
-    vale(new Set(cols).size === 3 && cols.every(Boolean), "y los tres son distintos");
+    // Pasaron a variable con el tema claro, asi que ahora se miran las dos
+    // paletas: tienen que ser tres distintos en cada una. En oscuro son los
+    // de siempre; en claro, los mismos tonos bajados de brillo.
+    const llaves = { PLANTA: "planta", AGUA: "agua", FUEGO: "fuego" };
+    for (const e of ELS) {
+      vale(pagina.includes(".el-" + e + "{color:var(--" + llaves[e] + ")}"),
+        "el de " + e + " sale de su variable");
+    }
+    const paleta = (desde) => {
+      const trozo = pagina.slice(pagina.indexOf(desde));
+      return ELS.map((e) =>
+        (trozo.match(new RegExp("--" + llaves[e] + ":(#[0-9a-f]{6})")) || [])[1]);
+    };
+    for (const [donde, desde] of [["en oscuro", ":root{"], ["en claro", "html.claro{"]]) {
+      const cols = paleta(desde);
+      vale(cols.every(Boolean) && new Set(cols).size === 3,
+        "y los tres son distintos " + donde);
+    }
   }
 }
 
+
+console.log("\n--- el tema claro ---");
+{
+  // EL BOTON, DONDE SE PIDIO: arriba, con musica y cerrar sesion.
+  vale(/id="tema"[^>]*aria-pressed="false"/.test(pagina), "hay boton de tema");
+  vale(pagina.indexOf('id="tema"') > pagina.indexOf('id="refresca"') &&
+    pagina.indexOf('id="tema"') < pagina.indexOf('id="salir"'),
+    "y esta entre actualizar y cerrar sesion, no en un menu aparte");
+  vale(/<g id="ico-tema">[\s\S]{0,400}?<\/g>/.test(pagina) &&
+    !/<g id="ico-tema">[\s\S]{0,400}?<(circle|ellipse|path)/.test(pagina),
+    "su icono es de rectangulos: a 11px lo redondo no se lee");
+
+  // SE APLICA ANTES DE PINTAR. Si esto baja al final de la pagina, quien lo
+  // tenga en claro ve el fogonazo negro entero antes de que se aclare.
+  const cabeza = pagina.slice(0, pagina.indexOf("<style>"));
+  vale(/localStorage\.getItem\("rickstar\.tema"\)/.test(cabeza),
+    "el tema se lee en la cabecera, antes de pintar nada");
+  vale(/catch\(e\)\{\}/.test(cabeza),
+    "y con try/catch, que localStorage revienta en el Safari de incognito");
+
+  // LAS CARTAS NO SE ACLARAN. Es lo que pidio Rick, y es lo que mas facil se
+  // deshace: basta que alguien añada una regla de carta con un gris suelto.
+  const pin = /\.flip, \.sobre[^{]*\{([\s\S]*?)\}/.exec(pagina);
+  vale(!!pin, "hay un bloque que le vuelve a fijar la paleta oscura a los objetos");
+  if (pin) {
+    for (const v of ["--bg:#060606", "--ink:#dcdcdc", "--hot:#ffffff", "--oro:#f0bf3f",
+      "--panel:#0b0b0b", "--pluma:255,255,255", "--campo:#000", "color-scheme:dark"]) {
+      vale(pin[1].indexOf(v) >= 0, "y le fija " + v);
+    }
+    for (const q of [".flip", ".sobre", ".mini-v", ".capa", ".perf-carta", ".due-tapada"]) {
+      vale(pin[0].indexOf(q) >= 0, "y alcanza a " + q);
+    }
+  }
+
+  // NINGUN COLOR SUELTO EN LAS REGLAS DE FUERA. Un gris escrito a mano es un
+  // sitio que se queda oscuro cuando todo lo demas se aclara, y no se ve
+  // hasta que alguien abre ese panel con el tema puesto.
+  const hoja = pagina.slice(pagina.indexOf("<style>"), pagina.indexOf("</style>"));
+  const desde = hoja.indexOf("html.claro{");
+  const fuera = hoja.slice(hoja.indexOf("}", hoja.indexOf("color-scheme:light;")) + 1);
+  const sueltos = [];
+  for (const m of fuera.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const sel = m[1].replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    // Lo que vive dentro de un objeto si puede llevar su color escrito: ese
+    // objeto no se aclara nunca. Van por nombre y no por un filtro ancho,
+    // porque un filtro ancho acabaria tapando justo lo que esto busca: el
+    // nombre y la fecha del perfil, por ejemplo, entran porque se pintan
+    // SOBRE la ilustracion, y su sombra tiene que ser negra en los dos temas.
+    if (/\.(flip|cara|frente|dorso|sobre|tira|cuerpo|sello|cuantas|agujero|reflejo|ventana|xp|mini-v|mini-el|capa|perf-art|perf-r|perf-e|perf-carta|perf-nom|perf-desde|ami-cara|due-tapada|gold|oro|entra|abriendo|abierto|ruido|pide|el-)/.test(sel)) continue;
+    for (const c of (m[2].match(/#[0-9a-fA-F]{3,6}\b/g) || [])) sueltos.push(sel.slice(0, 30) + " " + c);
+  }
+  vale(sueltos.length === 0,
+    "ni un color escrito a mano fuera de los objetos" +
+    (sueltos.length ? " (" + sueltos.slice(0, 4).join(", ") + ")" : ""));
+
+  // EL COLOR DE LA SERIE. Viene de los datos y esta elegido para brillar
+  // sobre negro: el cian de la Expansion da 1.35 sobre el fondo claro.
+  vale(/function paraClaro\(color\)/.test(pagina), "hay quien oscurezca un color de dato");
+  vale(/>= 4\.5/.test(pagina), "y para en cuanto llega a 4.5, no en un numero a ojo");
+  vale(/html\.claro \.pide\{color:var\(--c-claro/.test(pagina),
+    "el aviso de abrir usa el color ya oscurecido");
+  vale(/html\.claro \.serie-b\[aria-pressed="true"\]/.test(pagina),
+    "y la pestaña de la serie tambien");
+
+  // EL ACENTO DEL PERFIL. Una propiedad personalizada se resuelve DONDE SE
+  // ESCRIBE: puesta en el panel, el var(--oro) daba el dorado del tema de
+  // fuera y en claro salia #8a6a00 sobre la tarjeta negra.
+  vale(/\.perf-carta\{--acento:var\(--oro\)\}/.test(pagina),
+    "el acento por defecto se escribe en la tarjeta, no en el panel");
+  vale(/tarjeta\.style\.setProperty\("--acento"/.test(pagina) &&
+    !/^\s*cuerpo\.style\.setProperty\("--acento"/m.test(pagina),
+    "y el elegido tambien");
+}
 
 console.log("\n--- los avisos al telefono ---");
 {
