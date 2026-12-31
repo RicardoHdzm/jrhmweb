@@ -1051,13 +1051,18 @@ html.claro #tema .es-claro{display:inline}
 .gold-vacio{font-size:calc(1.8 * var(--u));color:var(--dim2);line-height:2.2;margin:0}
 
 .col-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
-/* Las reglas. Interlineado ancho porque esta fuente de pixeles cansa en
-   parrafo largo, y el numero en blanco para que se vean los cinco pasos de
-   un vistazo sin tener que leerlos. */
-.reglas-lista{margin:0;padding-left:24px;display:grid;gap:13px;
+/* EL FAQ. Interlineado ancho porque esta fuente de pixeles cansa en parrafo
+   largo, y la pregunta en blanco para poder saltar de una a otra sin leer las
+   respuestas: eso es lo que distingue un FAQ de una lista de reglas.
+
+   Cada par va en su <div> y no suelto. Un <dl> admite las dos formas pero no
+   mezcladas, y aqui hace falta envolver al menos uno —el del kit, que se
+   enseña o se esconde— asi que van envueltos todos. */
+.faq-lista{margin:0;display:grid;gap:17px;
   font-size:7px;color:var(--dim);line-height:2.4;max-width:60ch}
-.reglas-lista li::marker{color:var(--hot)}
-.reglas-lista b{color:var(--hot);font-weight:400}
+.faq-lista div[hidden]{display:none}
+.faq-lista dt{color:var(--hot)}
+.faq-lista dd{margin:5px 0 0}
 .mini-c{border:1px solid var(--line);background:var(--panel);padding:7px;display:grid;gap:6px;
   align-content:start;width:100%;text-align:left;font-family:var(--pix);color:inherit}
 /* Las que tienes son botones: abren la carta entera. Las que no, no. */
@@ -2455,7 +2460,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
       <button class="btn" id="ver-tru" type="button">INTERCAMBIOS<span class="chapa" hidden></span></button>
       <button class="btn" id="ver-due" type="button">MODO BATALLA<span class="chapa" hidden></span></button>
       <button class="btn" id="ver-lot" type="button">LOTERIA (BETA)</button>
-      <button class="btn" id="ver-reglas" type="button">REGLAS</button>
+      <button class="btn" id="ver-faq" type="button">FAQ</button>
       <!-- Los avisos al telefono estaban aqui. Se fueron al dorso del perfil,
            con el nombre, el color y el avatar: es otra cosa que se configura
            una vez y no algo que se toque jugando. MUSICA, ACTUALIZAR y CERRAR
@@ -2521,49 +2526,86 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
   </div>
 </div>
 
-<div class="col" id="reglas" hidden>
-  <div class="col-in" role="dialog" aria-label="Como se juega">
+<div class="col" id="faq" hidden>
+  <div class="col-in" role="dialog" aria-label="Preguntas frecuentes">
     <div class="col-cab">
-      <p class="col-tit">COMO SE JUEGA</p>
-      <p class="col-num" id="reglas-num"></p>
-      <button class="btn" id="reglas-cerrar" type="button">VOLVER</button>
+      <p class="col-tit">PREGUNTAS</p>
+      <p class="col-num" id="faq-num"></p>
+      <button class="btn" id="faq-cerrar" type="button">VOLVER</button>
     </div>
-    <ol class="reglas-lista">
-      <li><b>Los sobres.</b> Nuevo sobre cada cuatro horas, siempre en punto: 2:00,
-        6:00, 10:00, 14:00, 18:00 y 22:00. Si no entras no pierdes ninguno: se te
-        van guardando hasta veinticinco y los abres todos juntos cuando vuelvas.</li>
-      <li><b>Las dos series.</b> La Serie 31 y la Expansion 1. Antes de abrir
-        eliges de cual lo quieres, y se queda puesta la que elegiste la ultima
-        vez. Los sobres de regalo y los de BATALLA no dejan elegir: esos
-        reparten de las dos.</li>
-      <li><b>Las cartas.</b> Cada sobre trae una carta de su serie, al azar.</li>
-      <li><b>Las estrellas.</b> De una a cinco, y dicen lo dificil que es que
-        salga. Una de cinco estrellas sale una vez cada treinta y siete sobres
-        de la Serie 31, y una de cada veintisiete en la Expansion.</li>
-      <li><b>Los cambios.</b> Cualquier carta tuya se cambia con los demas
-        jugadores desde INTERCAMBIOS, una por una. No hace falta que la
-        tengas repetida, asi que mira bien antes de dar tu unica copia.</li>
-      <li id="regla-kit" hidden><b>El kit.</b> A una semana del evento todos
-        recibieron cinco sobres de golpe, y quien entra ahora arranca con
-        ellos.</li>
-      <li><b>Los amigos.</b> Desde AMIGOS mandas y aceptas solicitudes. De un
-        amigo ves cuantas copias tiene de cada carta, le retas sin buscarlo en
-        la lista entera y le puedes invitar a una loteria.</li>
-      <li><b>MODO BATALLA.</b> Cinco cartas en la mano, contra otro jugador o
-        contra la maquina. Manda el elemento: planta gana a agua, agua a fuego
-        y fuego a planta; si los dos son el mismo, gana la de mas estrellas.
-        Se lleva la partida quien junte tres rondas que cierren, y eso es tres
-        del mismo elemento o una de cada uno. A un mismo rival le puedes retar
-        tres veces al dia, y cada tres victorias te ganas un sobre.</li>
-      <li><b>LOTERIA (BETA).</b> Armas tu tabla con dieciseis cartas de tu propia
-        coleccion, invitas a tus amigos a una sala de dos a ocho y gana quien
-        la llene primero. Si dos la llenan en el mismo canto, ganan las dos.</li>
-      <li><b>Las STRICKES.</b> Una de cada ciento cuarenta y siete cartas sale
-        dorada. Vale cinco estrellas mas que la normal y vive en su propia
-        pestaña: no cuenta para la coleccion, y solo se cambia por otra STRICKE.</li>
-      <li><b>La forja.</b> Once copias de una misma carta se funden en una
-        STRICKE: te quedas con la tuya y las otras diez se doran.</li>
-    </ol>
+    <dl class="faq-lista">
+      <div>
+        <dt>¿Cada cuanto me toca un sobre?</dt>
+        <dd>Uno cada cuatro horas, siempre en punto: 2:00, 6:00, 10:00, 14:00,
+          18:00 y 22:00.</dd>
+      </div>
+      <div>
+        <dt>¿Pierdo los sobres si no entro?</dt>
+        <dd>No. Se te van guardando hasta veinticinco y los abres todos juntos
+          cuando vuelvas.</dd>
+      </div>
+      <div>
+        <dt>¿Puedo elegir de que serie abro?</dt>
+        <dd>Si. Hay dos, la Serie 31 y la Expansion 1, y eliges antes de abrir;
+          se queda puesta la que elegiste la ultima vez. Los sobres de regalo y
+          los de BATALLA no dejan elegir: esos reparten de las dos.</dd>
+      </div>
+      <div>
+        <dt>¿Cuantas cartas trae un sobre?</dt>
+        <dd>Una, al azar, de su serie.</dd>
+      </div>
+      <div>
+        <dt>¿Que significan las estrellas?</dt>
+        <dd>De una a cinco, y dicen lo dificil que es que salga. Una de cinco
+          estrellas sale una vez cada treinta y siete sobres de la Serie 31, y
+          una de cada veintisiete en la Expansion.</dd>
+      </div>
+      <div>
+        <dt>¿Puedo cambiar cartas con otros jugadores?</dt>
+        <dd>Si, desde INTERCAMBIOS, una por una. No hace falta que la tengas
+          repetida, asi que mira bien antes de dar tu unica copia.</dd>
+      </div>
+      <div id="faq-kit" hidden>
+        <dt>¿Que es el kit de bienvenida?</dt>
+        <dd>A una semana del evento todos recibieron cinco sobres de golpe, y
+          quien entra ahora arranca con ellos.</dd>
+      </div>
+      <div>
+        <dt>¿Para que sirve tener amigos?</dt>
+        <dd>Desde AMIGOS mandas y aceptas solicitudes. De un amigo ves cuantas
+          copias tiene de cada carta, le retas sin buscarlo en la lista entera y
+          le puedes invitar a una loteria.</dd>
+      </div>
+      <div>
+        <dt>¿Como funciona MODO BATALLA?</dt>
+        <dd>Cinco cartas en la mano, contra otro jugador o contra la maquina.
+          Manda el elemento: planta gana a agua, agua a fuego y fuego a planta;
+          si los dos son el mismo, gana la de mas estrellas. Se lleva la partida
+          quien junte tres rondas que cierren, y eso es tres del mismo elemento
+          o una de cada uno.</dd>
+      </div>
+      <div>
+        <dt>¿Cuantas veces puedo retar al mismo jugador?</dt>
+        <dd>Tres al dia. Y cada tres victorias te ganas un sobre.</dd>
+      </div>
+      <div>
+        <dt>¿Como se juega la LOTERIA (BETA)?</dt>
+        <dd>Armas tu tabla con dieciseis cartas de tu propia coleccion, invitas a
+          tus amigos a una sala de dos a ocho y gana quien la llene primero. Si
+          dos la llenan en el mismo canto, ganan las dos.</dd>
+      </div>
+      <div>
+        <dt>¿Que es una STRICKE?</dt>
+        <dd>Una carta dorada. Sale una de cada ciento cuarenta y siete, vale cinco
+          estrellas mas que la normal y vive en su propia pestaña: no cuenta para
+          la coleccion, y solo se cambia por otra STRICKE.</dd>
+      </div>
+      <div>
+        <dt>¿Puedo conseguir una STRICKE sin esperar a la suerte?</dt>
+        <dd>Si, en la forja: once copias de una misma carta se funden en una. Te
+          quedas con la tuya y las otras diez se doran.</dd>
+      </div>
+    </dl>
   </div>
 </div>
 
@@ -4694,12 +4736,12 @@ y el buscador al final. */
   addEventListener("keydown", function(ev){ if(ev.key === "Escape") capa.hidden = true; });
 })();
 
-/* ===== las reglas ===== */
+/* ===== el FAQ ===== */
 (function(){
-  var boton = document.getElementById("ver-reglas");
-  var capa = document.getElementById("reglas");
+  var boton = document.getElementById("ver-faq");
+  var capa = document.getElementById("faq");
   if(!boton || !capa) return;
-  var cerrar = document.getElementById("reglas-cerrar");
+  var cerrar = document.getElementById("faq-cerrar");
   boton.addEventListener("click", function(){ blip("sel"); capa.hidden = false; });
   cerrar.addEventListener("click", function(){ blip("tic"); capa.hidden = true; });
   // Tocar fuera no cierra: solo el boton. El porque, en el CSS de .col.
@@ -5169,7 +5211,7 @@ function pintaSobre(){
   }
   // Y cuantas cartas hay en total, que estaba escrito a mano: el servidor
   // cuenta solo las series abiertas, asi que el 24 pasa de 31 a 48 solo.
-  var rn = document.getElementById("reglas-num");
+  var rn = document.getElementById("faq-num");
   if(rn && typeof SESION.total === "number") rn.textContent = SESION.total + " cartas";
   // Y que lo diga, no solo que se vea distinto: el color solo lo entiende
   // quien ya ha visto un sobre normal, y a muchos el primero que les llega
@@ -5253,11 +5295,11 @@ function aplicaEstado(d){
   pintaBarra();
   if(!SESION.dentro) return;
   abriendoSobre = false;
-  // La regla del kit solo se cuenta cuando ya esta dando sobres. Lo decide el
+  // La pregunta del kit solo se enseña cuando ya esta dando sobres. Lo decide el
   // servidor y no el reloj del telefono, que es el mismo criterio que para
   // todo lo demas aqui.
-  var reglaKit = document.getElementById("regla-kit");
-  if(reglaKit) reglaKit.hidden = !(SESION.kit > 0);
+  var faqKit = document.getElementById("faq-kit");
+  if(faqKit) faqKit.hidden = !(SESION.kit > 0);
   // INTERCAMBIOS dice cuantas ofertas hay sin responder. Se decide aqui y no
   // al abrir el panel, que es justo lo que no se podia antes: el aviso tiene
   // que llegar sin abrirlo.

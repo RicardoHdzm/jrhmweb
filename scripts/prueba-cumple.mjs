@@ -2266,16 +2266,31 @@ vale(CATALOGO_ENTERO.series.some((s) => s.id === "exp1" && s.color === "#45f3ff"
 // miente, y nadie lo mira. Por eso lo que se comprueba aqui son los numeros, y
 // contra el catalogo de verdad, no contra otra copia escrita a mano.
 {
-  const i = pagina.indexOf('<ol class="reglas-lista">');
-  const lista = i > 0 ? pagina.slice(i, pagina.indexOf("</ol>", i)) : "";
-  vale(i > 0, "el panel de reglas sigue en su sitio");
+  const i = pagina.indexOf('<dl class="faq-lista">');
+  const lista = i > 0 ? pagina.slice(i, pagina.indexOf("</dl>", i)) : "";
+  vale(i > 0, "el panel de preguntas sigue en su sitio");
+  // Y QUE SEA UN FAQ, no la lista de antes con otro nombre. Lo que lo hace FAQ
+  // es poder saltar de pregunta en pregunta sin leer las respuestas, y eso solo
+  // pasa si las preguntas son preguntas.
+  {
+    const preg = lista.match(/<dt>[^<]*<\/dt>/g) || [];
+    vale(preg.length >= 12, "y cuenta el juego en preguntas (" + preg.length + ")");
+    vale(preg.every((p) => p.indexOf("<dt>\u00bf") === 0 && /\?<\/dt>$/.test(p)),
+      "y todas abren y cierran interrogacion, que la fuente las dibuja");
+    vale((lista.match(/<dd>/g) || []).length === preg.length,
+      "y cada una tiene su respuesta, ni una suelta");
+  }
   vale(!/diecinueve sobres/.test(lista), "ya no dice el 19 de un reparto viejo");
   vale(!/dia del evento|ultimo, a las 23:00/.test(lista),
     "ni acaba el 23, que paso hace rato");
   vale(!/31 cartas<\/p>/.test(pagina),
     "ni lleva el total escrito a mano: lo pone el servidor, que sabe que series hay");
-  for(const trozo of ["Las dos series", "Los amigos", "MODO BATALLA", "LOTERIA (BETA)"]){
-    vale(lista.includes("<b>" + trozo + ".</b>"), "las reglas cuentan " + trozo);
+  // Los temas, por su nombre tal como sale en pantalla. Antes se buscaba el
+  // rotulo en negrita de cada punto; ahora no hay rotulos, asi que se busca lo
+  // que el jugador leeria.
+  for(const trozo of ["Serie 31 y la Expansion 1", "INTERCAMBIOS", "AMIGOS",
+    "MODO BATALLA", "LOTERIA (BETA)", "STRICKE", "la forja"]){
+    vale(lista.includes(trozo), "el FAQ cuenta " + trozo);
   }
   // Los tres numeros que de verdad envejecen, cada uno contra su fuente.
   const peso = (c) => (c.rareza === 5 ? 1 : 2 * (6 - c.rareza));
@@ -3214,8 +3229,8 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     "y sigue llamandose asi con la cuenta al lado");
   vale(pagina.includes('("STRICKE" + (copias > 1 ? " x" + copias : ""))'),
     "el rotulo de la carta abierta dice STRICKE, en singular");
-  vale(/<li><b>Las STRICKES\.<\/b>/.test(pagina),
-    "y las reglas explican que son, que antes no las mencionaban");
+  vale(/<dt>\u00bfQue es una STRICKE\?<\/dt>/.test(pagina),
+    "y el FAQ explica que son, que antes no las mencionaba");
   vale(fuente.includes("'No tienes esa STRICKE.'") &&
     fuente.includes("'Esa persona no tiene esa STRICKE.'"),
     "y el worker las llama igual cuando te niega el trueque");
@@ -3241,7 +3256,8 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
     pagina.includes('id="forja-si"') && pagina.includes('id="forja-no"'),
     "y antes de fundir nada se pregunta, que no se deshace");
   vale(pagina.includes('fetch("/api/cumple/forja"'), "la pagina se lo pide al servidor");
-  vale(/<li><b>La forja\.<\/b>/.test(pagina), "y las reglas lo explican");
+  vale(/<dt>\u00bfPuedo conseguir una STRICKE sin esperar a la suerte\?<\/dt>/.test(pagina),
+    "y el FAQ lo explica");
 
   // El numero de la pagina y el del worker tienen que ser el mismo. Si se
   // separan, el boton sale cuando el servidor todavia dice que no (y el
@@ -3728,8 +3744,8 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(!pagina.includes("No se intercambian.") &&
     pagina.includes('nota.textContent = "Solo se cambian por otra STRICKE.";'),
     "la pestaña ya no dice que no se intercambian");
-  vale(/solo se cambia por otra STRICKE\.<\/li>/.test(pagina),
-    "y las reglas tampoco");
+  vale(/solo se cambia por otra STRICKE\.<\/dd>/.test(pagina),
+    "y el FAQ tampoco");
 }
 
 // --- la columna que lo guarda ---
