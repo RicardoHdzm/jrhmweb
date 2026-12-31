@@ -438,12 +438,8 @@ html.claro .sobre{--hot:var(--c-claro,var(--hot-tema))}
    sobre sin color no tiene nada que invertir: se queda claro con letra
    oscura, como el resto de la pagina. */
 html.claro .sobre.es-color{--tinte:var(--c-claro)}
-/* Lo que devuelve paraClaro("#f9ccff"): el mismo rosa con la luz bajada hasta
-   que se lee. Escrito a mano porque este sobre no pasa por el JS que calcula
-   el de las series; la suite comprueba que los dos sigan diciendo lo mismo. */
-html.claro .sobre.es-regalo{--tinte:#bd00d6}
 html.claro .sobre.es-duelo{--tinte:var(--batalla)}
-html.claro .sobre.es-color, html.claro .sobre.es-regalo, html.claro .sobre.es-duelo{
+html.claro .sobre.es-color, html.claro .sobre.es-duelo{
   /* --bg tambien: lo que se recorta contra el fondo —la chapa de 'Incluye 1
      Carta', que es un rectangulo de --hot con letra de --bg— tiene que
      recortarse contra el SOBRE, no contra la pagina, o sale blanca sobre
@@ -455,8 +451,25 @@ html.claro .sobre.es-color, html.claro .sobre.es-regalo, html.claro .sobre.es-du
    pagina: con la vuelta puesta salia blanco sobre crema y no se veia. Va del
    color del sobre, que es lo que ya hacia antes de invertir nada. */
 html.claro .sobre.es-color .pide,
-html.claro .sobre.es-regalo .pide,
 html.claro .sobre.es-duelo .pide{color:var(--tinte)}
+
+/* EL DE REGALO NO SE DA LA VUELTA (Rick, 30 dic 2026).
+
+   Invertido quedaba magenta electrico: el #f9ccff es magenta al 100% pero
+   aguado a L90, asi que al bajarle la luz aparecia el color entero y se
+   perdia justo lo que lo hacia de regalo. Aqui el rosa se queda de CUERPO,
+   tal como se eligio, y lo que cambia es la tinta, que pasa a ciruela: 10.55
+   de contraste, y sigue pareciendo papel de regalo y no un sobre mas.
+
+   Es el unico que rompe la regla de los otros dos, y es a proposito: un sobre
+   de regalo tiene que parecerse a un regalo, no a sus hermanos. El aviso de
+   abrir no necesita regla propia: cae en html.claro .pide, que sin color de
+   serie usa --ink, y aqui --ink ya es el ciruela. */
+html.claro .sobre.es-regalo{
+  --tinte:#f9ccff;
+  --bg:var(--tinte); --panel:var(--tinte); --casilla:var(--tinte); --roce:var(--tinte);
+  --hot:#45104c; --ink:#45104c; --dim:rgba(69,16,76,.78);
+  --line:rgba(69,16,76,.42); --pluma:69,16,76}
 /* LAS RAYAS DE UN HUECO VACIO.
 
    Las rayas estan para texturizar una ilustracion, como un tubo de rayos.

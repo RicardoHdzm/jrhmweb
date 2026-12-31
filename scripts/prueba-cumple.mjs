@@ -3389,11 +3389,10 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // crudo #45f3ff el blanco da 1.35 y no se lee nada; sobre el oscurecido,
   // 5.32.
   vale(pagina.includes("html.claro .sobre.es-color{--tinte:var(--c-claro)}") &&
-    pagina.includes("html.claro .sobre.es-regalo{--tinte:#bd00d6}") &&
     pagina.includes("html.claro .sobre.es-duelo{--tinte:var(--batalla)}"),
-    "cada sobre con color sabe cual es el suyo ya oscurecido");
+    "cada sobre que se invierte sabe cual es el suyo ya oscurecido");
   {
-    const vuelta = /html\.claro \.sobre\.es-color, html\.claro \.sobre\.es-regalo, html\.claro \.sobre\.es-duelo\{([\s\S]*?)\}/.exec(pagina);
+    const vuelta = /html\.claro \.sobre\.es-color, html\.claro \.sobre\.es-duelo\{([\s\S]*?)\}/.exec(pagina);
     vale(!!vuelta, "y hay un bloque que les da la vuelta");
     if (vuelta) {
       for (const v of ["--bg:var(--tinte)", "--panel:var(--tinte)", "--casilla:var(--tinte)",
@@ -3415,6 +3414,31 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   vale(/html\.claro \.sobre\.es-color \.pide,\r?\n/.test(pagina) &&
     /html\.claro \.sobre\.es-duelo \.pide\{color:var\(--tinte\)\}/.test(pagina),
     "y el aviso de abrir va del color del sobre, no del blanco de dentro");
+
+  // EL DE REGALO NO SE DA LA VUELTA (Rick, 30 dic 2026). Invertido quedaba
+  // magenta electrico: #f9ccff es magenta al 100% pero aguado a L90, asi que
+  // al bajarle la luz aparecia el color entero y se perdia lo que lo hacia de
+  // regalo. Aqui el rosa se queda de CUERPO, tal como se eligio, y lo que
+  // cambia es la tinta. Rompe la regla de los otros dos a proposito: un sobre
+  // de regalo tiene que parecerse a un regalo, no a sus hermanos.
+  {
+    const rega = /html\.claro \.sobre\.es-regalo\{([\s\S]*?)\}/.exec(pagina);
+    vale(!!rega, "el sobre de regalo tiene regla propia en claro");
+    if (rega) {
+      vale(rega[1].indexOf("--tinte:#f9ccff") >= 0,
+        "y conserva de CUERPO el rosa que se eligio, no uno calculado");
+      vale(rega[1].indexOf("--hot:#45104c") >= 0 && rega[1].indexOf("--ink:#45104c") >= 0,
+        "y lo que cambia es la tinta, que pasa a ciruela (10.55 de contraste)");
+      vale(rega[1].indexOf("--pluma:69,16,76") >= 0,
+        "y los medios tonos van de ciruela, que ahi el claro es el papel");
+      vale(rega[1].indexOf("#ffffff") < 0,
+        "y no se le cuela el blanco de los sobres que si se invierten");
+    }
+    // El aviso de abrir no necesita regla propia: cae en html.claro .pide,
+    // que sin color de serie usa --ink, y aqui --ink ya es el ciruela.
+    vale(!/html\.claro \.sobre\.es-regalo \.pide/.test(pagina),
+      "y su aviso de abrir sale solo, sin regla aparte");
+  }
 
   // El sobre no se invierte si no tiene color. La Serie 31 no lleva ninguno,
   // y la clase es justo lo que lo decide.
@@ -4938,7 +4962,11 @@ console.log("\n--- el tema claro ---");
     // El dorado de una STRICKE y el rosa del sobre de regalo son paleta
     // propia, no tema: una STRICKE es dorada en los dos, y de esos dos el
     // rosa tiene su pareja clara escrita al lado y comprobada mas arriba.
-    if (/es-gold|gold-luz|es-regalo/.test(sel)) continue;
+    if (/es-gold|gold-luz|es-regalo|es-color|es-duelo/.test(sel)) continue;
+    // es-color y es-duelo entran por lo mismo: un sobre CON color es un objeto
+    // con paleta propia, y su blanco esta comprobado aparte, dentro del bloque
+    // de la vuelta. Hasta ahora se colaban de rebote porque es-regalo iba en el
+    // mismo selector, y al sacarlo quedaron al aire.
     for (const c of (m[2].match(/#[0-9a-fA-F]{3,6}\b/g) || [])) sueltos.push(sel.slice(0, 30) + " " + c);
   }
   vale(sueltos.length === 0,
