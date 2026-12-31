@@ -98,7 +98,7 @@ try{ if(localStorage.getItem("rickstar.tema") === "claro") document.documentElem
 :root{
   --bg:#060606;
   --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
-  --hot:#ffffff;
+  --hot:#ffffff; --hot-tema:#ffffff;
   /* El dorado de las gold. Solo vive dentro de una carta gold: ahi sustituye
      a --hot y con eso se vuelve dorado todo lo que ya pintaba con ella. */
   --oro:#f0bf3f;
@@ -146,9 +146,15 @@ try{ if(localStorage.getItem("rickstar.tema") === "claro") document.documentElem
   --planta:#8fd44a; --fuego:#f0813f; --agua:#55b8f0;
   --toque:rgba(255,255,255,.18); /* el tinte de pasar por encima */
   --sombra:rgba(0,0,0,.26);
+  /* Las rayas del dorso. Sobre negro, un negro al 42% apenas se nota: es una
+     textura, no un dibujo. Sobre claro ese mismo 42% sale a pana, asi que lo
+     que se iguala es lo que SE VE, no el numero. */
+  --raya:rgba(0,0,0,.42);
   --telon:rgba(0,0,0,.93);
   --pix:'Press Start 2P','Courier New',monospace;
   color-scheme:dark;
+  --linea-oro:rgba(240,191,63,.32);
+  --brillo-oro:rgba(240,191,63,.24);
 }
 
 /* EL TEMA CLARO.
@@ -177,35 +183,48 @@ try{ if(localStorage.getItem("rickstar.tema") === "claro") document.documentElem
    propiedad personalizada la resuelve cada elemento con lo que tenga mas
    cerca: html.claro las pone en el html, y esto las vuelve a poner en la
    carta. */
-/* El marco de una ilustracion se queda oscuro porque la ilustracion lo es.
+/* LO QUE SE QUEDA OSCURO EN LOS DOS TEMAS.
+
+   Ya no son las cartas ni los sobres: Rick los quiso claros en claro (30 dic
+   2026), asi que su negro sale ahora de --campo y su gris de --casilla, y en
+   claro se vuelven blancos como el resto.
+
+   Lo que si se queda es el MARCO de una ilustracion, porque la ilustracion lo
+   es: debajo del dibujo no puede asomar blanco, y lo que se pinta encima del
+   dibujo —un nombre, una fecha— tiene que seguir siendo claro con su sombra
+   negra, en los dos temas.
    Pero un hueco VACIO no es una ilustracion: la carta que no tienes no tiene
    nada dentro, y en claro un cuadrado negro macizo pasa a ser lo que mas
    grita de la pantalla —justo al reves de lo que debe ser un hueco—. Por eso
-   el marco solo se fija cuando de verdad hay algo que enseñar. Lo mismo para
-   el retrato de un perfil sin carta (.perf-r.no). */
-.flip, .sobre, .mini-c:not(.falta) .mini-v, .capa, .perf-art, .perf-r:not(.no), .perf-e, .ami-cara,
-.due-tapada{
+   Un hueco VACIO no entra: la carta que no tienes no lleva nada dentro, y en
+   claro un cuadrado negro macizo es lo que mas grita de la pantalla. Por eso
+   el marco solo se fija cuando de verdad hay algo que enseñar, y lo mismo el
+   retrato de un perfil sin carta (.perf-r.no). */
+.mini-c:not(.falta) .mini-v, .capa, .perf-art, .perf-r:not(.no), .perf-e, .ami-cara{
   --bg:#060606;
   --ink:#dcdcdc; --dim:#8e8e8e; --dim2:#5a5a5a;
-  --hot:#ffffff;
+  --hot:#ffffff; --hot-tema:#ffffff;
   --oro:#f0bf3f;
   --bien:#6ee7a0; --mal:#e06c6c;
   --line:rgba(255,255,255,.26);
   --panel:#0b0b0b; --casilla:#0d0d0d; --roce:#141414;
   --hueco:#2f2f2f; --surco:#161616;
   --velo:rgba(255,255,255,.055); --sombra:rgba(0,0,0,.26); --telon:rgba(0,0,0,.93);
+  --raya:rgba(0,0,0,.42);
   --campo:#000; --toque:rgba(255,255,255,.18); --pluma:255,255,255; --oro-roce:#ffd76a; --batalla:#f58a20;
   --halo:0 0 16px rgba(255,255,255,.22); --halo-fuerte:0 0 22px rgba(255,255,255,.34);
   --halo-texto:0 0 16px rgba(255,255,255,.4); --oro-tenue:rgba(240,191,63,.4);
   --halo-oro:0 0 16px rgba(240,191,63,.26),inset 0 0 22px rgba(240,191,63,.08);
   --planta:#8fd44a; --fuego:#f0813f; --agua:#55b8f0;
   color-scheme:dark;
+  --linea-oro:rgba(240,191,63,.32);
+  --brillo-oro:rgba(240,191,63,.24);
 }
 
 html.claro{
   --bg:#f4f2ee;
   --ink:#1c1c1c; --dim:#5e5e5e; --dim2:#757575;
-  --hot:#000000;
+  --hot:#000000; --hot-tema:#000000;
   /* #8a6a00 pasaba el contraste pero leia a verde oliva. Este es el mismo
      tono bajado de verde: 5.00 sobre el fondo, y parece dorado. */
   --oro:#8a6000;
@@ -242,8 +261,15 @@ html.claro{
   --planta:#52792a; --fuego:#a85a2c; --agua:#367497;
   --toque:rgba(0,0,0,.10);
   --sombra:rgba(0,0,0,.14);
+  --raya:rgba(0,0,0,.07);
   --telon:rgba(244,242,238,.94);
   color-scheme:light;
+  /* Sobre crema, el dorado palido es casi el fondo: la linea se oscurece.
+     Y el halo dorado de una STRICKE tampoco se ve, asi que en claro pasa a
+     ser la misma sombra suave que lleva cualquier carta: lo que hace es
+     despegarla de la pagina, no dorarla. */
+  --linea-oro:rgba(138,96,0,.42);
+  --brillo-oro:rgba(0,0,0,.14);
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -283,7 +309,18 @@ p{margin:0}
 /* height:auto, que el logo es un rotulo ancho (1308x249) y no un cuadrado:
    forzandolo a cuadrado las letras se aplastan a un quinto y no se leen.
    Del mismo ancho que la barra, para que los dos formen un bloque. */
-.carga-logo{width:min(220px, 62vw);height:auto;display:block;image-rendering:pixelated}
+/* EL LOGO DE LA CARGA, DEL COLOR QUE TOQUE.
+
+   Era un <img>, y una imagen lleva el color dentro: en claro, un logo blanco
+   sobre fondo claro no se ve. Ahora el MISMO archivo se usa de mascara, como
+   ya se hacia en la carta, y el color lo pone el tema. El alto sale de la
+   proporcion del dibujo en vez de escribirlo a mano. */
+.carga-logo{width:min(220px, 62vw);aspect-ratio:1308/249;display:block;
+  background:var(--hot);
+  -webkit-mask-image:url(/logo.gif);mask-image:url(/logo.gif);
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  -webkit-mask-position:center;mask-position:center;
+  -webkit-mask-size:100% 100%;mask-size:100% 100%}
 .carga-barra{width:min(220px, 62vw);height:9px;border:1px solid var(--line);
   background:var(--panel);padding:2px}
 /* Arranca con algo puesto: el ancho lo maneja el JS, pero entre que llega la
@@ -305,7 +342,7 @@ p{margin:0}
 .pack{position:relative;width:min(72vw,330px);aspect-ratio:5/7;display:block}
 
 /* la tira de arriba, la que se arranca */
-.tira{position:absolute;left:0;right:0;top:0;height:13%;background:#101010;
+.tira{position:absolute;left:0;right:0;top:0;height:13%;background:var(--casilla);
   border:2px solid var(--hot);border-bottom:0;overflow:hidden;z-index:3;
   transform-origin:bottom center;
   transition:transform .55s cubic-bezier(.5,0,.3,1),opacity .45s ease .12s}
@@ -381,6 +418,45 @@ p{margin:0}
    medio—. Asi que en claro iba cian sobre blanco: 1.35. Usa el color de la
    serie ya oscurecido, el mismo que la pestaña. */
 html.claro .pide{color:var(--c-claro,var(--ink))}
+/* El color de la serie manda dentro del sobre: en oscuro crudo, en claro el
+   oscurecido. Sin serie —los de regalo y los de batalla— se queda el del
+   tema. Hace falta --hot-tema, con nombre aparte, porque --hot:var(--hot)
+   seria un ciclo y el navegador tira la regla entera. */
+.sobre{--hot:var(--serie-cruda,var(--hot-tema))}
+html.claro .sobre{--hot:var(--c-claro,var(--hot-tema))}
+
+/* EL SOBRE CON COLOR, DEL REVES, Y SOLO EN CLARO.
+
+   En oscuro se queda tal cual esta: papel negro y letra del color, que es lo
+   que lleva publicado. En claro, el color pasa a ser EL SOBRE y la letra
+   blanca encima, que es un sobre de verdad y no una hoja con tinta de color.
+
+   El color de aqui es el oscurecido, no el crudo: sobre el cian #45f3ff el
+   blanco da 1.35 y no se lee nada. Sobre el oscurecido da 5.32.
+
+   Solo entra si el sobre TIENE color. La Serie 31 no lleva ninguno, y un
+   sobre sin color no tiene nada que invertir: se queda claro con letra
+   oscura, como el resto de la pagina. */
+html.claro .sobre.es-color{--tinte:var(--c-claro)}
+/* Lo que devuelve paraClaro("#f9ccff"): el mismo rosa con la luz bajada hasta
+   que se lee. Escrito a mano porque este sobre no pasa por el JS que calcula
+   el de las series; la suite comprueba que los dos sigan diciendo lo mismo. */
+html.claro .sobre.es-regalo{--tinte:#bd00d6}
+html.claro .sobre.es-duelo{--tinte:var(--batalla)}
+html.claro .sobre.es-color, html.claro .sobre.es-regalo, html.claro .sobre.es-duelo{
+  /* --bg tambien: lo que se recorta contra el fondo —la chapa de 'Incluye 1
+     Carta', que es un rectangulo de --hot con letra de --bg— tiene que
+     recortarse contra el SOBRE, no contra la pagina, o sale blanca sobre
+     blanca. */
+  --bg:var(--tinte); --panel:var(--tinte); --casilla:var(--tinte); --roce:var(--tinte);
+  --hot:#ffffff; --ink:#ffffff; --dim:rgba(255,255,255,.78);
+  --line:rgba(255,255,255,.42); --pluma:255,255,255}
+/* Pero el aviso de abrir cuelga del sobre y se pinta FUERA de el, sobre la
+   pagina: con la vuelta puesta salia blanco sobre crema y no se veia. Va del
+   color del sobre, que es lo que ya hacia antes de invertir nada. */
+html.claro .sobre.es-color .pide,
+html.claro .sobre.es-regalo .pide,
+html.claro .sobre.es-duelo .pide{color:var(--tinte)}
 /* LAS RAYAS DE UN HUECO VACIO.
 
    Las rayas estan para texturizar una ilustracion, como un tubo de rayos.
@@ -447,7 +523,11 @@ html.claro #tema .es-claro{display:inline}
 }
 .cara{position:absolute;inset:0;backface-visibility:hidden;overflow:hidden;
   background:linear-gradient(160deg,var(--roce),var(--bg) 60%);
-  border:2px solid var(--hot);box-shadow:0 0 0 4px #000,0 0 38px rgba(var(--pluma),.14);
+  border:2px solid var(--hot);
+  /* El cerco de 4px es el hueco entre la carta y lo que hay detras, asi que
+     va del color de la pagina: en negro era eso mismo, y en claro un cerco
+     negro seria una raya donde antes no habia nada. */
+  box-shadow:0 0 0 4px var(--bg),0 0 38px rgba(var(--pluma),.14);
   padding:calc(2.4 * var(--u));display:flex;flex-direction:column;gap:calc(1.9 * var(--u))}
 /* La carta gold: el mismo barrido del sobre, un poco mas lento porque aqui
    se mira la carta y no se pasa de largo. En la paleta no hay color con el
@@ -477,8 +557,8 @@ html.claro #tema .es-claro{display:inline}
   /* Las rayas de dentro (el filo del jefe, el marco de la ventana, la franja
      y la caja de la barra) salian de --line, que es un blanco translucido.
      Se cambia aqui y se van todas detras del dorado. */
-  --line:rgba(240,191,63,.32);
-  box-shadow:0 0 0 4px #000,0 0 38px rgba(240,191,63,.24)}
+  --line:var(--linea-oro);
+  box-shadow:0 0 0 4px var(--bg),0 0 38px var(--brillo-oro)}
 .frente.es-gold .quien{text-shadow:0 0 10px rgba(240,191,63,.55)}
 /* La barra de experiencia tenia la mitad de abajo en un gris fijo, que al
    lado del dorado se leia como un filo blanco. Pasa a ser el mismo dorado
@@ -535,7 +615,7 @@ html.claro #tema .es-claro{display:inline}
 /* La ilustracion mide lo que ha medido siempre. Se probo dejarla crecer con
    el hueco que dejo la invitacion y no: la carta se desequilibra. */
 .ventana{position:relative;flex:0 0 auto;height:41%;border:1px solid var(--line);
-  background:#000;overflow:hidden}
+  background:var(--casilla);overflow:hidden}
 .ventana img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .franja{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
   column-gap:calc(1.3 * var(--u));row-gap:0;
@@ -643,7 +723,7 @@ html.claro #tema .es-claro{display:inline}
    Son negras, no blancas, y por eso no hay que repasarlas en la STRICKE:
    lo que se vuelve dorado es --hot, no el fondo. */
 .dorso-rayas{position:absolute;inset:0;
-  background:repeating-linear-gradient(0deg,rgba(0,0,0,.42) 0 1px,transparent 1px 3px)}
+  background:repeating-linear-gradient(0deg,var(--raya) 0 1px,transparent 1px 3px)}
 /* El rotulo del juego: cinco estrellas, el nombre en dos lineas y cinco
    estrellas, como en la pantalla de entrada. Alla las dos lineas miden lo
    mismo de letra; aqui RICKSTAR se ensancha hasta ABARCAR EL MISMO ANCHO
@@ -679,15 +759,15 @@ html.claro #tema .es-claro{display:inline}
    dorado es la tinta, no el fondo. Con la cuadricula si habia que
    repasarlas, porque eran blancas. */
 .dorso.es-gold{--hot:var(--oro);
-  box-shadow:0 0 0 4px #000,0 0 38px rgba(240,191,63,.24)}
+  box-shadow:0 0 0 4px var(--bg),0 0 38px var(--brillo-oro)}
 .dorso.es-gold .dorso-est{filter:drop-shadow(0 0 7px rgba(240,191,63,.5))}
 .dorso.es-gold .dorso-nom,.dorso.es-gold .dorso-nom-g{
   text-shadow:0 0 14px rgba(240,191,63,.5)}
 
 .pie{display:grid;gap:calc(1.3 * var(--u))}
-.xp{display:flex;gap:1px;height:calc(2.2 * var(--u));padding:1px;border:1px solid var(--line);background:#000}
+.xp{display:flex;gap:1px;height:calc(2.2 * var(--u));padding:1px;border:1px solid var(--line);background:var(--surco)}
 .xp i{flex:1;background:rgba(var(--pluma),.1)}
-.xp i.on{background:linear-gradient(var(--hot) 0 55%,#a3a3a3 55%)}
+.xp i.on{background:linear-gradient(var(--hot) 0 55%,var(--dim) 55%)}
 .xp i.punta{animation:late 1.1s ease-in-out infinite}
 @keyframes late{50%{opacity:.3}}
 .pie .fila{display:flex;justify-content:space-between;gap:calc(1.3 * var(--u));
@@ -1782,7 +1862,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
 .due-p-der{grid-column:3;grid-row:2}
 .due-flecha{grid-column:2;grid-row:1;align-self:center}
 .due-flecha svg{height:10px;width:auto;display:block;fill:var(--dim)}
-.due-tapada{display:grid;place-items:center;aspect-ratio:1;background:#000;
+.due-tapada{display:grid;place-items:center;aspect-ratio:1;background:var(--casilla);
   border:1px solid var(--line);position:relative;overflow:hidden}
 .due-tapada span{font-size:6px;color:var(--dim2);letter-spacing:.1em;
   text-align:center;line-height:1.9;padding:0 6px}
@@ -2014,7 +2094,7 @@ button.tru-vent:hover,button.tru-vent:focus-visible{border-color:var(--hot);
      que corra ningun script. Empieza visible; cargaFin() le pone hidden. -->
 <div class="carga" id="carga" role="status" aria-label="Cargando">
   <div class="carga-in">
-    <img class="carga-logo" src="/logo.gif" alt="JRHM" width="1308" height="249" decoding="async">
+    <span class="carga-logo" role="img" aria-label="JRHM"></span>
     <div class="carga-barra"><i id="carga-i"></i></div>
   </div>
 </div>
@@ -2994,7 +3074,14 @@ var serieLeida = false;
 // esto es de este telefono, no de esta cuenta. Quien se mete un momento en el
 // movil de un amigo no le cambia como lo ve el, y quien cierra sesion se
 // queda con el suyo puesto.
-// OSCURECE UN COLOR DE DATO HASTA QUE SE LEA SOBRE BLANCO.
+// OSCURECE UN COLOR DE DATO HASTA QUE SE LEA SOBRE BLANCO, SIN APAGARLO.
+//
+// Antes bajaba los tres canales por el mismo factor. Multiplicar no puede
+// SEPARAR dos canales que ya estaban juntos, asi que un color palido —poco
+// color y mucha luz— se volvia gris al apagarlo: el rosa #f9ccff acababa en
+// #78627a, que no es rosa. Ahora se separa el tono de la luz: el tono se
+// respeta, el color se sube si venia flojo, y lo unico que baja es la luz.
+// Ese mismo rosa sale #bd00d6, que si es rosa.
 //
 // No es un multiplicador a ojo: baja el brillo a pasos y para en cuanto el
 // contraste llega a 4.5, que es el minimo que se pide para texto. Se mide
@@ -3010,12 +3097,26 @@ function paraClaro(color){
   var m = /^#([0-9a-fA-F]{6})$/.exec(String(color).trim());
   if(!m) return color;
   var n = parseInt(m[1], 16);
-  var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  var r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  var mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn, lz = (mx + mn) / 2;
+  var h = 0;
+  if(d) h = (mx === r ? (g-b)/d + (g < b ? 6 : 0) : mx === g ? (b-r)/d + 2 : (r-g)/d + 4) / 6;
+  // El color se guarda; lo que baja es la LUZ. Y si venia descolorido se le
+  // sube, que es de donde salia el barro: un rosa palido tiene poco color y
+  // mucha luz, asi que al apagarlo quedaba un gris violaceo.
+  var sa = d ? Math.max(d / (1 - Math.abs(2*lz - 1)), 0.7) : 0;
   function luz(c){ c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); }
-  for(var k = 1; k > 0.04; k -= 0.04){
-    var rr = Math.round(r*k), gg = Math.round(g*k), bb = Math.round(b*k);
-    var l = 0.2126*luz(rr) + 0.7152*luz(gg) + 0.0722*luz(bb);
-    if((0.8891 + 0.05) / (l + 0.05) >= 4.5){
+  function canal(hh, ss, ll, q){
+    var k = (q + hh*12) % 12, a = ss * Math.min(ll, 1-ll);
+    return Math.round(255 * (ll - a * Math.max(-1, Math.min(k-3, Math.min(9-k, 1)))));
+  }
+  // De claro a oscuro, y para en el PRIMERO que se lee: ese es el mas vivo de
+  // los que valen. Al reves se llegaria al mismo contraste con un color mas
+  // apagado de lo necesario.
+  for(var l = 0.96; l > 0; l -= 0.01){
+    var rr = canal(h, sa, l, 0), gg = canal(h, sa, l, 8), bb = canal(h, sa, l, 4);
+    var lu = 0.2126*luz(rr) + 0.7152*luz(gg) + 0.0722*luz(bb);
+    if((0.8891 + 0.05) / (lu + 0.05) >= 4.5){
       return '#' + ((1<<24) + (rr<<16) + (gg<<8) + bb).toString(16).slice(1);
     }
   }
@@ -5027,12 +5128,21 @@ function pintaSobre(){
   // regalo y el de batalla mandan por encima: dicen de donde salio el sobre,
   // que es lo que no se puede adivinar mirando.
   var suya = (SESION.series || []).filter(function(s){ return s.id === serieElegida; })[0];
-  if(!esRegalo && !esDuelo && suya && suya.color){
-    sobre.style.setProperty("--hot", suya.color);
-    // Para el aviso de abrir, que cae fuera del dibujo oscuro.
+  // EL COLOR DE LA SERIE, EN LOS DOS TEMAS. Se guardan los dos y el CSS elige.
+  // La clase dice que este sobre TIENE color, que es lo que decide si en
+  // claro se le da la vuelta. La Serie 31 no tiene, asi que no se invierte.
+  var conColor = !esRegalo && !esDuelo && !!(suya && suya.color);
+  sobre.classList.toggle("es-color", conColor);
+  if(conColor){
+    sobre.style.setProperty("--serie-cruda", suya.color);
     sobre.style.setProperty("--c-claro", paraClaro(suya.color));
+  }else{
+    // Si no se quitan, al volver a la Serie 31 —que no tiene color— el sobre
+    // se queda con el de la Expansion: el elemento es el mismo y lo escrito
+    // en linea manda sobre cualquier regla.
+    sobre.style.removeProperty("--serie-cruda");
+    sobre.style.removeProperty("--c-claro");
   }
-  else sobre.style.removeProperty("--hot");
   // Y que la cara del sobre diga de cual es. Estaba escrito a mano y se
   // quedaba en "Serie 31" aunque estuvieras abriendo otra cosa.
   //

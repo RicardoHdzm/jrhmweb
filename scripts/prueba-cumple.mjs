@@ -1966,7 +1966,7 @@ vale((pagina.match(/class="casa"/g) || []).length === 1 &&
   // carta: las llevan todas las ilustraciones. Antes habia la cuadricula
   // del cuerpo de la pagina y se leia como fondo de pantalla, no como
   // carta; por eso se cambio. Si alguien la devuelve, que sea a sabiendas.
-  vale(/\.dorso-rayas\{[\s\S]{0,160}?repeating-linear-gradient\(0deg,rgba\(0,0,0,\.42\) 0 1px,transparent 1px 3px\)/.test(pagina),
+  vale(/\.dorso-rayas\{[\s\S]{0,160}?repeating-linear-gradient\(0deg,var\(--raya\) 0 1px,transparent 1px 3px\)/.test(pagina),
     "el fondo del dorso son las rayas de tubo, las mismas de las ilustraciones");
   vale(!/dorso-cuad/.test(pagina),
     "y no queda la cuadricula, que se leia como fondo de pagina");
@@ -3147,8 +3147,21 @@ vale(pagina.includes('cual.classList.toggle("es-gold", !!gold);'),
 // pelo, y se arregla redefiniendo la variable dentro de la cara.
 vale(pagina.includes(".frente.es-gold .xp i.on{background:linear-gradient(var(--oro) 0 55%,#9c7c22 55%)}"),
   "la barra de la gold es dorada tambien por abajo, sin el gris");
-vale(pagina.includes("--line:rgba(240,191,63,.32);"),
+vale(pagina.includes("--line:var(--linea-oro);"),
   "y las rayas de dentro siguen al dorado");
+// Sobre crema ese dorado palido es casi el fondo, asi que en claro se
+// oscurece. Las dos versiones tienen que existir: si alguien borra la clara,
+// el filo de una STRICKE desaparece y nadie lo ve hasta abrirla con el tema.
+vale(/--linea-oro:rgba\(240,191,63,\.32\);/.test(pagina) &&
+  /--linea-oro:rgba\(138,96,0,\.42\);/.test(pagina),
+  "y ese filo tiene version oscura y clara");
+vale(/--brillo-oro:rgba\(240,191,63,\.24\);/.test(pagina) &&
+  /--brillo-oro:rgba\(0,0,0,\.14\);/.test(pagina),
+  "y el halo de la STRICKE, que en claro pasa a ser sombra");
+// El cerco de 4px es el hueco contra lo que hay detras: del color de la
+// pagina, no negro, o en claro sale una raya donde no habia nada.
+vale(!/box-shadow:0 0 0 4px #000/.test(pagina),
+  "y ningun cerco de carta se queda negro a mano");
 {
   // Dentro de las reglas de la cara gold no puede quedar un blanco a pelo.
   const reglas = pagina.match(/\.frente\.es-gold[^{]*\{[^}]*\}/g) || [];
@@ -3369,6 +3382,51 @@ vale(pagina.includes('<div class="col-rej" id="gold-rej">'),
   // que ya pintaba de blanco pasa a pintar de rosa.
   vale(pagina.includes(".sobre.es-regalo{--hot:#f9ccff}"),
     "el sobre de regalo cambia --hot por el rosa");
+  // EL SOBRE CON COLOR, DEL REVES, Y SOLO EN CLARO. En oscuro se queda tal
+  // cual esta publicado: papel negro y letra del color. En claro el color
+  // pasa a ser EL SOBRE y la letra va blanca encima, que es lo que pidio
+  // Rick el 30 dic 2026. El tinte es el color OSCURECIDO: sobre el cian
+  // crudo #45f3ff el blanco da 1.35 y no se lee nada; sobre el oscurecido,
+  // 5.32.
+  vale(pagina.includes("html.claro .sobre.es-color{--tinte:var(--c-claro)}") &&
+    pagina.includes("html.claro .sobre.es-regalo{--tinte:#bd00d6}") &&
+    pagina.includes("html.claro .sobre.es-duelo{--tinte:var(--batalla)}"),
+    "cada sobre con color sabe cual es el suyo ya oscurecido");
+  {
+    const vuelta = /html\.claro \.sobre\.es-color, html\.claro \.sobre\.es-regalo, html\.claro \.sobre\.es-duelo\{([\s\S]*?)\}/.exec(pagina);
+    vale(!!vuelta, "y hay un bloque que les da la vuelta");
+    if (vuelta) {
+      for (const v of ["--bg:var(--tinte)", "--panel:var(--tinte)", "--casilla:var(--tinte)",
+        "--hot:#ffffff", "--ink:#ffffff", "--pluma:255,255,255"]) {
+        vale(vuelta[1].indexOf(v) >= 0, "con " + v);
+      }
+      // --bg es el que mas facil se olvida: la chapa de "Incluye 1 Carta" es
+      // un rectangulo de --hot con letra de --bg, y sin esto sale blanca
+      // sobre blanca. Se vio asi antes de arreglarlo.
+    }
+    // La vuelta SOLO existe en claro. Si alguien quita el html.claro, el
+    // sobre de oscuro —que es lo que esta publicado— cambia sin querer.
+    vale(!/[^ ]\.sobre\.es-color, \.sobre/.test(pagina),
+      "y solo en claro: en oscuro el sobre se queda como esta publicado");
+  }
+  // EL AVISO DE ABRIR SE QUEDA FUERA DE LA VUELTA. Cuelga del sobre pero se
+  // pinta FUERA de el, sobre la pagina: con la vuelta puesta heredaba el
+  // blanco y quedaba blanco sobre crema. Se vio asi antes de arreglarlo.
+  vale(/html\.claro \.sobre\.es-color \.pide,\r?\n/.test(pagina) &&
+    /html\.claro \.sobre\.es-duelo \.pide\{color:var\(--tinte\)\}/.test(pagina),
+    "y el aviso de abrir va del color del sobre, no del blanco de dentro");
+
+  // El sobre no se invierte si no tiene color. La Serie 31 no lleva ninguno,
+  // y la clase es justo lo que lo decide.
+  vale(pagina.includes('var conColor = !esRegalo && !esDuelo && !!(suya && suya.color);') &&
+    pagina.includes('sobre.classList.toggle("es-color", conColor);'),
+    "y la clase dice cuales tienen color, que son los que se invierten");
+  // Al volver a la Serie 31 hay que borrar lo escrito en linea: el elemento
+  // es el mismo, y lo de en linea manda sobre cualquier regla. Sin esto el
+  // sobre de la Serie 31 se quedaba con el cian de la Expansion.
+  vale(pagina.includes('sobre.style.removeProperty("--serie-cruda");') &&
+    pagina.includes('sobre.style.removeProperty("--c-claro");'),
+    "y el color viejo se borra al cambiar de serie");
   vale(pagina.includes('var esRegalo = (SESION.regalo || 0) > 0;') &&
     pagina.includes('sobre.classList.toggle("es-regalo", esRegalo);'),
     "y se pone solo mientras le queden de regalo por abrir");
@@ -4419,13 +4477,18 @@ for (const s of JSON.parse(readFileSync(join(RAIZ, "datos/cartas.json"), "utf8")
   // de que corra ningun script.
   vale(/<div class="carga" id="carga"[\s\S]{0,400}?carga-barra/.test(pagina),
     "la pantalla de carga viene en el HTML, no la monta el JS");
-  vale(pagina.includes('<img class="carga-logo" src="/logo.gif"'),
+  // Una imagen lleva el color dentro, asi que en claro el logo blanco se
+  // perdia contra el fondo. El mismo archivo de mascara y el color del tema.
+  vale(pagina.includes('<span class="carga-logo" role="img" aria-label="JRHM"></span>'),
     "con el logo de JRHM");
-  vale(pagina.includes("image-rendering:pixelated}"),
-    "sin emborronarle los pixeles");
+  vale(!/<img class="carga-logo"/.test(pagina),
+    "y no como imagen, que llevaria el color dentro");
+  vale(/\.carga-logo\{[\s\S]{0,260}?background:var\(--hot\)/.test(pagina) &&
+    /\.carga-logo\{[\s\S]{0,260}?mask-image:url\(\/logo\.gif\)/.test(pagina),
+    "y del color que toque, por mascara");
   // Es un rotulo ancho (1308x249). Con height fijo se aplasta a un quinto de
   // su ancho y las letras dejan de leerse, que fue justo lo que paso.
-  vale(/\.carga-logo\{width:[^;]+;height:auto/.test(pagina),
+  vale(/\.carga-logo\{width:[^;]+;aspect-ratio:1308\/249/.test(pagina),
     "y sin aplastarlo: el logo no es cuadrado");
   // Los tres hitos, en orden: catalogo, quien eres, y la ilustracion que se
   // va a ver. Una barra a tiempo fijo que acaba antes que la pagina es justo
@@ -4831,26 +4894,30 @@ console.log("\n--- el tema claro ---");
   vale(/catch\(e\)\{\}/.test(cabeza),
     "y con try/catch, que localStorage revienta en el Safari de incognito");
 
-  // LAS CARTAS NO SE ACLARAN. Es lo que pidio Rick, y es lo que mas facil se
-  // deshace: basta que alguien añada una regla de carta con un gris suelto.
-  const pin = /\.flip, \.sobre[^{]*\{([\s\S]*?)\}/.exec(pagina);
-  vale(!!pin, "hay un bloque que le vuelve a fijar la paleta oscura a los objetos");
+  // LO UNICO QUE NO SE ACLARA ES EL MARCO DE UNA ILUSTRACION.
+  //
+  // Las cartas y los sobres SI se aclaran: Rick lo cambio el 30 dic 2026,
+  // despues de haber pedido lo contrario. Lo que se queda oscuro es solo el
+  // hueco donde va un dibujo, porque el dibujo es oscuro en los dos temas y
+  // debajo de el no puede asomar blanco.
+  const pin = /\.mini-c:not\(\.falta\) \.mini-v[^{]*\{([\s\S]*?)\}/.exec(pagina);
+  vale(!!pin, "hay un bloque que le vuelve a fijar la paleta oscura al marco de un dibujo");
   if (pin) {
     for (const v of ["--bg:#060606", "--ink:#dcdcdc", "--hot:#ffffff", "--oro:#f0bf3f",
       "--panel:#0b0b0b", "--pluma:255,255,255", "--campo:#000", "color-scheme:dark"]) {
       vale(pin[1].indexOf(v) >= 0, "y le fija " + v);
     }
-    for (const q of [".flip", ".sobre", ".mini-v", ".capa", ".due-tapada"]) {
+    for (const q of [".mini-v", ".capa", ".perf-art", ".perf-r", ".perf-e", ".ami-cara"]) {
       vale(pin[0].indexOf(q) >= 0, "y alcanza a " + q);
     }
-    // PERO NO A LA TARJETA DE PERFIL. Una carta del juego se queda oscura
-    // porque su dibujo esta pensado sobre negro; la tarjeta de perfil no es
-    // una carta del juego, es una ficha, y en claro va clara. Lo que sigue
-    // oscuro ahi dentro es solo el marco de la ilustracion (.perf-art).
+    // Y NO A LO QUE ES LA CARTA. Si alguien vuelve a meter .flip o .sobre aqui,
+    // el tema claro se queda a medias otra vez: la pagina clara y las cartas
+    // negras, que es justo de lo que Rick se quejo.
+    for (const q of [".flip", ".sobre", ".due-tapada"]) {
+      vale(pin[0].indexOf(q) < 0, "y NO alcanza a " + q + ", que en claro va claro");
+    }
     vale(!/[^-]\.perf-carta\b/.test(pin[0]),
-      "y NO a la tarjeta de perfil, que en claro va clara");
-    vale(pin[0].indexOf(".perf-art") >= 0,
-      "aunque su ilustracion siga oscura, que el dibujo lo es en los dos temas");
+      "ni a la tarjeta de perfil, que es una ficha y no una carta");
   }
 
   // NINGUN COLOR SUELTO EN LAS REGLAS DE FUERA. Un gris escrito a mano es un
@@ -4867,7 +4934,11 @@ console.log("\n--- el tema claro ---");
     // porque un filtro ancho acabaria tapando justo lo que esto busca: el
     // nombre y la fecha del perfil, por ejemplo, entran porque se pintan
     // SOBRE la ilustracion, y su sombra tiene que ser negra en los dos temas.
-    if (/\.(flip|cara|frente|dorso|sobre|tira|cuerpo|sello|cuantas|agujero|reflejo|ventana|xp|mini-v|mini-el|capa|perf-art|perf-r|perf-e|perf-nom|perf-desde|ami-cara|due-tapada|gold|oro|entra|abriendo|abierto|ruido|pide|el-)/.test(sel)) continue;
+    if (/\.(ventana|mini-v|mini-el|capa|perf-art|perf-r|perf-e|perf-nom|perf-desde|ami-cara|entra|abriendo|abierto|ruido|pide|el-)/.test(sel)) continue;
+    // El dorado de una STRICKE y el rosa del sobre de regalo son paleta
+    // propia, no tema: una STRICKE es dorada en los dos, y de esos dos el
+    // rosa tiene su pareja clara escrita al lado y comprobada mas arriba.
+    if (/es-gold|gold-luz|es-regalo/.test(sel)) continue;
     for (const c of (m[2].match(/#[0-9a-fA-F]{3,6}\b/g) || [])) sueltos.push(sel.slice(0, 30) + " " + c);
   }
   vale(sueltos.length === 0,
@@ -4878,6 +4949,50 @@ console.log("\n--- el tema claro ---");
   // sobre negro: el cian de la Expansion da 1.35 sobre el fondo claro.
   vale(/function paraClaro\(color\)/.test(pagina), "hay quien oscurezca un color de dato");
   vale(/>= 4\.5/.test(pagina), "y para en cuanto llega a 4.5, no en un numero a ojo");
+  // EL COLOR NO SE PUEDE APAGAR POR EL CAMINO. La primera version multiplicaba
+  // los tres canales por el mismo factor, y eso jamas los SEPARA: un rosa
+  // palido, que ya tiene poco color y mucha luz, salia gris violaceo. Lo que
+  // baja es la luz, y al color descolorido se le sube. Sin este suelo vuelve
+  // el barro, y no se ve hasta que alguien elige el rosa.
+  vale(/Math\.max\(d \/ \(1 - Math\.abs\(2\*lz - 1\)\), 0\.7\)/.test(pagina),
+    "y le pone suelo al color, que es lo que lo salva de salir gris");
+  vale(/for\(var l = 0\.96; l > 0; l -= 0\.01\)/.test(pagina),
+    "y va de claro a oscuro, para parar en el primero que vale y no en uno mas apagado");
+
+  // EL COLOR DE LA SERIE DENTRO DEL SOBRE. El sobre ya no es negro, asi que
+  // el cian crudo que lucia sobre negro se queda en 1.35 sobre el sobre
+  // claro: el nombre del juego no se leia. Se guardan los dos y manda el CSS.
+  vale(pagina.includes('sobre.style.setProperty("--serie-cruda", suya.color);') &&
+    pagina.includes('sobre.style.setProperty("--c-claro", paraClaro(suya.color));'),
+    "el sobre guarda el color de su serie en las dos versiones");
+  vale(pagina.includes(".sobre{--hot:var(--serie-cruda,var(--hot-tema))}") &&
+    pagina.includes("html.claro .sobre{--hot:var(--c-claro,var(--hot-tema))}"),
+    "y el CSS elige cual segun el tema");
+  // --hot-tema es --hot con otro nombre, y hace falta: --hot:var(--hot) seria
+  // un ciclo y el navegador tira la regla entera, dejando el sobre sin color.
+  vale(/--hot:#ffffff; --hot-tema:#ffffff;/.test(pagina) &&
+    /--hot:#000000; --hot-tema:#000000;/.test(pagina),
+    "con un nombre al que volver sin montar un ciclo");
+  // Un sobre sin serie —el de regalo, el de batalla— cae en ese respaldo.
+  vale(pagina.includes(".sobre.es-duelo{--hot:var(--batalla)}"),
+    "y el de batalla sigue con su naranja, que ya tiene las dos versiones");
+
+  // LO QUE ERA NEGRO A MANO DENTRO DE UNA CARTA. Al dejar de fijarles la
+  // paleta, cada uno de estos se quedaba negro sobre una carta blanca.
+  for (const [regla, que] of [
+    [".tira{position:absolute;left:0;right:0;top:0;height:13%;background:var(--casilla);", "la tira de arriba"],
+    [".xp{display:flex;gap:1px;height:calc(2.2 * var(--u));padding:1px;border:1px solid var(--line);background:var(--surco)}", "el carril de la experiencia"],
+    [".xp i.on{background:linear-gradient(var(--hot) 0 55%,var(--dim) 55%)}", "y su mitad de abajo"],
+    [".due-tapada{display:grid;place-items:center;aspect-ratio:1;background:var(--casilla);", "la carta boca abajo"],
+  ]) {
+    vale(pagina.includes(regla), que + " sale de una variable, no de un negro escrito");
+  }
+  vale(/\.ventana\{[\s\S]{0,120}?background:var\(--casilla\)/.test(pagina),
+    "y el hueco de la ilustracion tambien");
+  // Las rayas del dorso: sobre negro un 42% no se nota, sobre claro sale a
+  // pana. Lo que se iguala es lo que se ve, no el numero.
+  vale(/--raya:rgba\(0,0,0,\.42\);/.test(pagina) && /--raya:rgba\(0,0,0,\.07\);/.test(pagina),
+    "y las rayas del dorso tienen su propia version clara");
   vale(/html\.claro \.pide\{color:var\(--c-claro/.test(pagina),
     "el aviso de abrir usa el color ya oscurecido");
   vale(/html\.claro \.serie-b\[aria-pressed="true"\]/.test(pagina),
